@@ -1,4 +1,5 @@
 #pragma once
+class QTimer;
 
 #include "LightingCanvas.h"
 #include "discovery/HardwareDiscovery.h"
@@ -29,6 +30,10 @@ class ComponentEditorPage;
 class LightingWindow : public QMainWindow {
     Q_OBJECT
 public:
+    // A USB device arrived or left (WM_DEVICECHANGE). Rescans once 1.5 s after the last call, and only once a
+    // scan has run, so offline planning stays as it is (owner report 2026-11-28: an unplugged keyboard stayed
+    // on the canvas until "Scan hardware").
+    void hardwareChanged();
     LightingWindow(ComponentCatalog catalog,
         std::function<QVector<ProfileCandidate>()> scan, QWidget* parent = nullptr, QVector<DeviceProfile> profiles = {}, bool automaticDiscovery = true, QString libraryPath = {});
     ~LightingWindow() override;
@@ -87,6 +92,8 @@ private:
     ChannelAssignment connectorAssignment(const QVariantMap& connector) const;
     void moveComponentToConnector(const QUuid& id, ChannelAssignment connector);
     std::function<QVector<ProfileCandidate>()> scan_;
+    QTimer* rescan_ = nullptr;
+    bool scanned_ = false;
     QFileSystemWatcher* componentWatcher_ = nullptr;
     QString legacyLibrary_;
     void reportComponentIssues();

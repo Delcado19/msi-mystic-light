@@ -315,6 +315,7 @@ private slots:
     void sessionRestoresWorkspaceTab();
     void panelsSurviveMinimizeAndClose();
     void disconnectedDevicesHidden();
+    void hotplugRescansHardware();
     void recordedWindowArtworkStartup();
     void headerArtworkFits_data();
     void headerArtworkFits();
@@ -3664,6 +3665,45 @@ void EditorTest::sessionRestoresWorkspaceTab()
     const int fallback=invalid.findChild<QTabWidget*>("lightingViews")->currentIndex();
     AppSession guarded(invalid,settings,dir.filePath("recovery.json"));guarded.restore([]{return false;});
     QCOMPARE(invalid.findChild<QTabWidget*>("lightingViews")->currentIndex(),fallback);
+}
+
+void EditorTest::hotplugRescansHardware()
+{
+    // Owner report 2026-11-28: the keyboard, unplugged and switched to its 2.4 GHz dongle, stayed on the canvas
+    // because only start-up and "Scan hardware" scanned. A device change now rescans once, after a short pause.
+    QSettings().remove("editor/disconnectedDevices");
+    const auto profile=channelProfile(); bool keyboard=true; int scans=0;
+    LightingWindow window(catalog(),[&] {
+        ++scans; QVector<ProfileCandidate> result;
+        for(const auto* path:{"fake://board","fake://keyboard"}) {
+            if(QString(path)=="fake://keyboard" && !keyboard) continue;
+            ProfileCandidate candidate; candidate.profileId=profile.id; candidate.device.path=path; result.append(candidate);
+        }
+        return result;
+    },nullptr,{profile});
+    window.show(); QVERIFY(QTest::qWaitForWindowExposed(&window)); QTRY_COMPARE(window.discoveredHardware().size(),2);
+    const auto board=window.document().addComponent("test.strip"), keys=window.document().addComponent("test.strip");
+    window.document().edit("Attach",[&](LightingState& state) {
+        ChannelAssignment one; one.endpoint="fake://board"; one.profileId=profile.id; one.channelId="Direct"; one.placements={board};
+        auto two=one; two.id=QUuid::createUuid(); two.endpoint="fake://keyboard"; two.placements={keys};
+        state.assignments={one,two};
+    });
+    auto* canvas=window.findChild<LightingCanvas*>("layoutCanvas");
+    const auto visible=[&]{ canvas->selectMany({board,keys},board); return canvas->selections(); };
+    QCOMPARE(visible(),QSet<QUuid>({board,keys}));
+    const int before=scans;
+    // Unplugging fires several device notifications; they become one scan.
+    keyboard=false; window.hardwareChanged(); window.hardwareChanged(); window.hardwareChanged();
+    QTRY_COMPARE_WITH_TIMEOUT(scans,before+1,5000); QCOMPARE(window.discoveredHardware().size(),1);
+    QCOMPARE(visible(),QSet<QUuid>({board}));
+    keyboard=true; window.hardwareChanged();
+    QTRY_COMPARE_WITH_TIMEOUT(scans,before+2,5000); QCOMPARE(visible(),QSet<QUuid>({board,keys}));
+    QCOMPARE(window.document().state().placements.size(),2);
+    window.document().history()->setClean();
+    // Offline planning (nothing scanned yet) is left alone.
+    int offlineScans=0;
+    LightingWindow offline(catalog(),[&]{ ++offlineScans; return QVector<ProfileCandidate>{}; },nullptr,{profile},false);
+    offline.hardwareChanged(); QTest::qWait(2000); QCOMPARE(offlineScans,0);
 }
 
 void EditorTest::disconnectedDevicesHidden()

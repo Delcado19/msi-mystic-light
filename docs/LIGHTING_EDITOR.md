@@ -180,7 +180,10 @@ by default; *Edit > Settings... > Disconnected devices* switches to Dim (per-use
 setting `editor/disconnectedDevices`, not stored in the project). Hidden or dimmed
 components cannot be picked on the canvas; they keep layout, effects and output data,
 and the Devices list can still select and remove them. Presence uses the exact
-profile and endpoint path of the last scan; a device on another USB port counts as
+profile and endpoint path of the last scan. Once a scan has run, plugging or unplugging
+any device (Windows `WM_DEVICECHANGE`) rescans once 1.5 s after the last notification,
+so an unplugged keyboard leaves the canvas and comes back when reconnected (owner
+report 2026-11-28). A device on another USB port counts as
 absent at its old path, and discovery adds a new placement for the new one. Without
 any scan result (offline planning, discovery off) every component shows. Merely
 selecting or attaching components never starts output. Hotplug discovery is manual;

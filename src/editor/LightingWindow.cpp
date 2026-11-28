@@ -802,6 +802,8 @@ LightingWindow::LightingWindow(ComponentCatalog catalog,
     refreshHardware->setToolTip("Refresh connected hardware and verify supported RAM identity through PawnIO. Discovery does not change colors; configured canvas output resumes automatically.");
     hardwareControls->insertLayout(3,hardwareActions);
     scan_=std::move(scan);
+    rescan_=new QTimer(this); rescan_->setSingleShot(true); rescan_->setInterval(1500);
+    connect(rescan_,&QTimer::timeout,this,&LightingWindow::scanHeaders);
     if(automaticDiscovery)QTimer::singleShot(0,this,[this] { scanHeaders(); });
 
     addToolBarBreak(Qt::TopToolBarArea);
@@ -1990,8 +1992,14 @@ void LightingWindow::restoreLegacyHardware(const QString& path)
     } catch(const std::exception& error) { findChild<QLabel*>("hardwareStatus")->setText("Restore failed: "+QString::fromUtf8(error.what())); }
 }
 
+void LightingWindow::hardwareChanged()
+{
+    if(scanned_) rescan_->start();
+}
+
 void LightingWindow::scanHeaders()
 {
+    scanned_=true;
     try {
         discovered_=scan_();
         // The service also reports devices of experimental profiles this editor has not opted into.

@@ -29,7 +29,22 @@
 #ifdef Q_OS_WIN
 #define NOMINMAX
 #include <windows.h>
+#include <dbt.h>
 namespace {
+// Any device arrival or removal (DBT_DEVNODES_CHANGED is broadcast to every top-level window); the editor
+// rescans so unplugged hardware leaves the canvas (owner report 2026-11-28).
+class DeviceChangeFilter final : public QAbstractNativeEventFilter {
+    std::function<void()> changed_;
+public:
+    explicit DeviceChangeFilter(std::function<void()> changed) : changed_(std::move(changed)) {}
+    bool nativeEventFilter(const QByteArray& type, void* message, qintptr*) override {
+        if(type=="windows_generic_MSG") {
+            const auto* msg=static_cast<const MSG*>(message);
+            if(msg->message==WM_DEVICECHANGE && msg->wParam==DBT_DEVNODES_CHANGED) changed_();
+        }
+        return false;
+    }
+};
 class PowerResumeFilter final : public QAbstractNativeEventFilter {
     std::function<void()> resumed_;
 public:
@@ -191,6 +206,10 @@ int main(int argc, char** argv)
         candidates+=scanAuxiliaryHardware(availableProfiles,true); return candidates;
     }, nullptr, availableProfiles,!serviceInstalled,componentFolder);
     window.setLegacyComponentLibrary(legacyLibrary);
+#ifdef Q_OS_WIN
+    static DeviceChangeFilter deviceChanges([&window]{window.hardwareChanged();});
+    app.installNativeEventFilter(&deviceChanges);
+#endif
     // Earlier builds kept own components in custom-components.json; projects reference them, so ask for the
     // folder now (before the session restore) instead of at the first save.
     if(componentFolder.isEmpty() && QFileInfo::exists(legacyLibrary)) { if(splash)splash->hide(); window.ensureComponentFolder(); if(splash)splash->show(); }
