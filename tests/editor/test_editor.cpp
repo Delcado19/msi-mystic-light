@@ -280,6 +280,7 @@ private slots:
     void verifiedHardwareCategories();
     void componentWiringChains();
     void componentWiringLegend();
+    void toolIconsAreVector();
     void importAndMoveKeepData();
     void componentCanvasInteractions();
     void componentCanvasLayers();
@@ -2243,6 +2244,28 @@ void EditorTest::componentWiringChains()
     canvas.setTool(ComponentCanvas::Tool::Wire); QCOMPARE(tagged("arrow"),0);
     // Destroyed with a selected LED and partner lines: the scene's teardown must not reach the canvas.
     { ComponentCanvas selected; selected.setDraft(ComponentDraft::fromDefinition(glacier)); selected.selectRows({0}); QCOMPARE(selected.selectedRows().size(),1); }
+}
+
+void EditorTest::toolIconsAreVector()
+{
+    // Owner decision 2026-11-28: tool icons are Material Symbols SVGs (shapes: our own dot layouts), sharp at
+    // 125 % instead of an upscaled 24 px drawing. Every name the code asks for has a resource.
+    const QStringList names{"add","add-effect","brush","crop","delete","duplicate","ellipse","eraser","eye","eye-off","fill","fit",
+        "fullscreen","gradient","grid","help","layer-back","layer-front","layers","line","mirror-h","mirror-v","move","open","pan",
+        "particles","path","pencil","pipette","preview-play","preview-stop","rectangle","redo","rotate","save","save-as","search",
+        "select","shape-fan","shape-lshape","shape-matrix","shape-ring","shape-strip","shape-ushape","shapes","sources","undo","wire",
+        "zoom-in","zoom-out"};
+    studioToolIcon("add"); // registers the icon resources of the static editor library
+    for (const auto& name : names) QVERIFY2(QFile::exists(":/icons/" + (name == "mirror-v" ? QString("mirror-h") : name) + ".svg"), qPrintable(name));
+    // A 30 px icon (125 %) is drawn at that size, not scaled from 24 px: its ink reaches the 30 px edges' range.
+    const auto image = studioToolIcon("search").pixmap(QSize(24, 24), 1.25).toImage(); // a 24 px button at 125 %
+    QCOMPARE(image.size(), QSize(30, 30));
+    int left = 30, right = -1, top = 30, bottom = -1;
+    for (int y = 0; y < 30; ++y) for (int x = 0; x < 30; ++x) if (qAlpha(image.pixel(x, y)) > 64) {
+        left = std::min(left, x); right = std::max(right, x); top = std::min(top, y); bottom = std::max(bottom, y); }
+    QVERIFY(right > left && bottom > top);
+    // Centred: equal margins within a pixel on both axes.
+    QVERIFY2(qAbs(left - (29 - right)) <= 1 && qAbs(top - (29 - bottom)) <= 1, qPrintable(QString("%1 %2 %3 %4").arg(left).arg(right).arg(top).arg(bottom)));
 }
 
 void EditorTest::componentWiringLegend()

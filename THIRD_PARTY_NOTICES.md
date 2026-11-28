@@ -18,11 +18,18 @@ the user's matching dynamically linked Qt SDK, under Qt's respective licenses.
 HIDAPI is separately supplied by the configured HIDAPI installation; see README.
 Research references do not add runtime code or change these licenses.
 
-Optional component metadata is read from a user's existing local VortxEngine
-installation for compatibility. Only validated selected geometry and LED mapping
-are embedded in the user's project. No SignalRGB application code, scripts,
-effects, images or binaries are distributed or executed by this integration.
-Product names identify compatible hardware; no affiliation is implied.
+The `hardware.*` files in `components/` (193 products) were converted once on
+2026-11-28 from the component metadata of a local SignalRGB 2.5.86 installation.
+They contain only product name, maker, LED count, LED positions and address
+mapping, with categories and names checked by the owner. The application no
+longer reads a SignalRGB installation. No SignalRGB application code, scripts,
+effects, images or binaries are distributed or executed. Product names identify
+compatible hardware; no affiliation is implied.
+
+Tool icons in `assets/icons/` are Material Symbols (Outlined) by Google,
+licensed under the Apache License 2.0 (`third_party/licenses/MaterialSymbols-Apache-2.0.txt`),
+copied unmodified as SVG (play and stop in the filled style) and tinted at run time.
+The `shape-*` icons are our own.
 
 Restored peripheral protocol encoders retain their GPL-2.0-or-later headers and
 OpenRGB provenance from the original Lighting Studio source worktree. They cover

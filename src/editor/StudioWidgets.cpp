@@ -1,4 +1,5 @@
-﻿#include "StudioWidgets.h"
+#include "StudioWidgets.h"
+#include <QSvgRenderer>
 #include "SnapGrid.h"
 #include "StudioTheme.h"
 #include <QEvent>
@@ -297,110 +298,27 @@ QWidget* disclosure(QVBoxLayout* layout,const QString& title,QWidget* content)
 }
 QIcon studioToolIcon(const QString& name)
 {
-    QPixmap pixmap(24,24); pixmap.fill(Qt::transparent); QPainter painter(&pixmap);
-    painter.setRenderHint(QPainter::Antialiasing); painter.setPen(QPen(QColor("#e0e8fc"),1.7,Qt::SolidLine,Qt::RoundCap,Qt::RoundJoin));
-    if(name=="preview-play") {
-        painter.setPen(Qt::NoPen);painter.setBrush(QColor("#57e389"));
-        painter.drawPolygon(QPolygonF{QPointF(6,3),QPointF(21,12),QPointF(6,21)});
-    } else if(name=="preview-stop") {
-        painter.setPen(Qt::NoPen);painter.setBrush(QColor("#ff5c68"));painter.drawRect(QRectF(4,4,16,16));
-    }
-    else if(name=="search") { painter.drawEllipse(QRectF(4,4,11,11)); painter.drawLine(QPointF(13.5,13.5),QPointF(20,20)); }
-    else if(name=="pan") {
-        QPainterPath hand;hand.moveTo(7,21);hand.lineTo(3,13);hand.quadTo(2,10,5,11);hand.lineTo(8,14);hand.lineTo(8,5);hand.quadTo(8,2,10,4);hand.lineTo(10,11);hand.lineTo(10,3);hand.quadTo(11,1,12,3);hand.lineTo(12,11);hand.lineTo(12,4);hand.quadTo(14,2,14,5);hand.lineTo(14,12);hand.lineTo(14,7);hand.quadTo(16,5,16,8);hand.lineTo(17,14);hand.quadTo(18,18,15,21);hand.closeSubpath();painter.drawPath(hand);
-    }
-    else if(name=="eye" || name=="eye-off") {
-        QPainterPath eye;eye.moveTo(2,12);eye.cubicTo(7,4,17,4,22,12);eye.cubicTo(17,20,7,20,2,12);
-        painter.drawPath(eye);painter.drawEllipse(QPointF(12,12),3,3);
-        if(name=="eye-off") {painter.setPen(QPen(QColor("#17191f"),4.5,Qt::SolidLine,Qt::RoundCap));painter.drawLine(3,3,21,21);painter.setPen(QPen(QColor("#b5c0d6"),1.7,Qt::SolidLine,Qt::RoundCap));painter.drawLine(3,3,21,21);}
-    }
-    else if(name=="zoom-in" || name=="zoom-out") {
-        painter.drawEllipse(QRectF(3,3,12,12));painter.drawLine(14,14,21,21);
-        painter.drawLine(6,9,12,9);if(name=="zoom-in")painter.drawLine(9,6,9,12);
-    }
-    else if(name=="fit") {
-        for(int i=0;i<4;++i){painter.save();painter.translate(12,12);painter.rotate(i*90);painter.drawLine(-8,-3,-8,-8);painter.drawLine(-8,-8,-3,-8);painter.restore();}
-        painter.drawRect(QRectF(8,8,8,8));
-    }
-    else if(name=="fullscreen") {
-        for(const auto corner : {QPointF(4,4),QPointF(20,4),QPointF(4,20),QPointF(20,20)}) {
-            painter.drawLine(corner,corner+QPointF(corner.x()<12 ? 5 : -5,0));
-            painter.drawLine(corner,corner+QPointF(0,corner.y()<12 ? 5 : -5));
+    // Material Symbols (Apache-2.0) and our own LED-layout shapes as SVG resources, drawn at 1x and 2x so
+    // 125 % scaling stays sharp (owner decision 2026-11-28; were 24 px hand-drawn pixmaps). mirror-v is the
+    // flip icon turned 90 degrees; play and stop keep their green and red.
+    static const bool resources=[] {Q_INIT_RESOURCE(icons);return true;}();Q_UNUSED(resources);
+    const bool vertical=name=="mirror-v";
+    QSvgRenderer svg(":/icons/"+(vertical ? QString("mirror-h") : name)+".svg");
+    if(!svg.isValid()) svg.load(QString(":/icons/crop.svg"));
+    const QColor tint=name=="preview-play" ? QColor("#57e389") : name=="preview-stop" ? QColor("#ff5c68") : QColor("#e0e8fc");
+    QIcon icon;
+    for(const int scale:{1,2}) {
+        QPixmap pixmap(24*scale,24*scale); pixmap.fill(Qt::transparent);
+        {
+            QPainter painter(&pixmap); painter.setRenderHint(QPainter::Antialiasing);
+            if(vertical) { painter.translate(12*scale,12*scale); painter.rotate(90); painter.translate(-12*scale,-12*scale); }
+            svg.render(&painter,QRectF(0,0,24*scale,24*scale));
+            painter.resetTransform(); painter.setCompositionMode(QPainter::CompositionMode_SourceIn);
+            painter.fillRect(pixmap.rect(),tint);
         }
+        pixmap.setDevicePixelRatio(scale); icon.addPixmap(pixmap);
     }
-    // Component Editor tool rail.
-    else if(name=="select") { painter.setBrush(QColor("#e0e8fc")); painter.drawPolygon(QPolygonF{QPointF(6,3),QPointF(6,19),QPointF(10,15),QPointF(13,21),QPointF(15,20),QPointF(12,14),QPointF(18,14)}); }
-    else if(name=="wire") { painter.drawLine(QPointF(5,18),QPointF(12,7)); painter.drawLine(QPointF(12,7),QPointF(19,16)); for(const auto p:{QPointF(5,18),QPointF(12,7),QPointF(19,16)}) painter.drawEllipse(p,2.5,2.5); }
-    else if(name=="duplicate") { painter.drawRoundedRect(QRectF(3,7,12,13),2,2); painter.drawRoundedRect(QRectF(9,3,12,13),2,2); }
-    else if(name=="mirror-h") { painter.drawLine(12,3,12,21); painter.drawPolygon(QPolygonF{QPointF(9,7),QPointF(3,17),QPointF(9,17)}); painter.drawPolygon(QPolygonF{QPointF(15,7),QPointF(21,17),QPointF(15,17)}); }
-    else if(name=="mirror-v") { painter.drawLine(3,12,21,12); painter.drawPolygon(QPolygonF{QPointF(7,9),QPointF(17,3),QPointF(17,9)}); painter.drawPolygon(QPolygonF{QPointF(7,15),QPointF(17,21),QPointF(17,15)}); }
-    else if(name=="rotate") { painter.drawArc(QRectF(4,4,16,16),60*16,280*16); painter.drawLine(QPointF(16,5),QPointF(19,8)); painter.drawLine(QPointF(19,8),QPointF(15,10)); }
-    else if(name=="delete") { painter.drawLine(4,6,20,6); painter.drawLine(9,6,10,3); painter.drawLine(10,3,14,3); painter.drawLine(14,3,15,6); painter.drawPolygon(QPolygonF{QPointF(6,6),QPointF(7,21),QPointF(17,21),QPointF(18,6)}); }
-    else if(name=="grid") { for(int i:{8,16}) {painter.drawLine(i,3,i,21); painter.drawLine(3,i,21,i);} }
-    // Component Editor "Add shapes" buttons: LED dots in the shape's footprint (owner request 2026-11-25).
-    else if(name.startsWith("shape-")) {
-        QList<QPointF> dots;
-        if(name=="shape-matrix") { for(int y:{5,12,19}) for(int x:{5,12,19}) dots<<QPointF(x,y); }
-        else if(name=="shape-strip") { for(int x:{3,9,15,21}) dots<<QPointF(x,12); }
-        else if(name=="shape-ring" || name=="shape-fan") { for(int i=0;i<8;++i) dots<<QPointF(12+8*std::cos(i*3.14159265358979/4),12+8*std::sin(i*3.14159265358979/4)); if(name=="shape-fan") painter.drawEllipse(QPointF(12,12),3,3); }
-        else if(name=="shape-lshape") { for(int y:{4,10,16}) dots<<QPointF(5,y); for(int x:{5,11,17}) dots<<QPointF(x,20); }
-        else if(name=="shape-ushape") { for(int y:{4,10,16}) { dots<<QPointF(4,y); dots<<QPointF(20,y); } dots<<QPointF(12,20); }
-        painter.setPen(Qt::NoPen); painter.setBrush(QColor("#e0e8fc"));
-        for(const auto& dot:dots) painter.drawEllipse(dot,2.2,2.2);
-    }
-    // Component Editor layer box (owner sketch 2026-11-25).
-    else if(name=="layers") { for(int y:{9,14}) painter.drawPolygon(QPolygonF{QPointF(7,y-4),QPointF(22,y-4),QPointF(17,y+4),QPointF(2,y+4)}); }
-    else if(name=="layer-back" || name=="layer-front") {
-        painter.setPen(Qt::NoPen); painter.setBrush(QColor("#e0e8fc"));
-        painter.drawPolygon(name=="layer-back" ? QPolygonF{QPointF(12,6),QPointF(20,17),QPointF(4,17)} : QPolygonF{QPointF(12,18),QPointF(20,7),QPointF(4,7)});
-    }
-    else if(name=="path") { QPainterPath curve; curve.moveTo(4,19); curve.cubicTo(8,4,16,20,20,5); painter.drawPath(curve); }
-    else if(name=="help") { painter.drawEllipse(QRectF(3,3,18,18)); QFont font=painter.font(); font.setPixelSize(13); font.setBold(true); painter.setFont(font); painter.drawText(QRectF(3,3,18,18),Qt::AlignCenter,"?"); }
-    else if(name=="open") { QPolygonF folder; folder<<QPointF(3,7)<<QPointF(10,7)<<QPointF(12,10)<<QPointF(21,10)<<QPointF(19,20)<<QPointF(3,20); painter.drawPolygon(folder); painter.drawLine(3,7,3,4); painter.drawLine(3,4,10,4); }
-    else if(name=="save") { painter.drawRect(4,3,16,18); painter.drawRect(7,3,10,6); painter.drawRect(7,14,10,7); }
-    else if(name=="save-as") {
-        painter.drawRect(3,3,14,18); painter.drawRect(6,3,8,6); painter.drawRect(6,14,5,7);
-        // A pencil distinguishes Save As from the adjacent plain floppy disk.
-        painter.setBrush(QColor("#24262d")); QPolygonF pencil;
-        pencil<<QPointF(11,20)<<QPointF(12,16)<<QPointF(20,8)<<QPointF(23,11)<<QPointF(15,19);
-        painter.drawPolygon(pencil); painter.drawLine(18,10,21,13);
-    }
-    else if(name=="undo" || name=="redo") { if(name=="redo") { painter.translate(24,0); painter.scale(-1,1); } QPainterPath arrow; arrow.moveTo(4,9); arrow.lineTo(13,9); arrow.cubicTo(23,9,23,20,13,20); painter.drawPath(arrow); painter.drawLine(4,9,9,4); painter.drawLine(4,9,9,14); }
-    else if(name=="move") {
-        painter.drawLine(12,3,12,21); painter.drawLine(3,12,21,12);
-        for(int i=0;i<4;++i) { painter.save(); painter.translate(12,12); painter.rotate(90*i); painter.drawLine(0,-9,-3,-6); painter.drawLine(0,-9,3,-6); painter.restore(); }
-    } else if(name=="brush") {
-        painter.drawLine(9,15,18,4); painter.drawLine(12,17,21,6); painter.drawLine(18,4,21,6);
-        painter.drawEllipse(QRectF(4,15,7,6)); painter.drawLine(4,18,2,22);
-    } else if(name=="pencil") {
-        painter.drawLine(5,19,18,4); painter.drawLine(8,21,21,6); painter.drawLine(18,4,21,6); painter.drawLine(5,19,4,22); painter.drawLine(4,22,8,21);
-    } else if(name=="line") painter.drawLine(4,20,20,4);
-    else if(name=="rectangle") painter.drawRect(QRectF(4,5,16,14));
-    else if(name=="ellipse") painter.drawEllipse(QRectF(4,4,16,16));
-    else if(name=="shapes") { QPolygonF star; for(int i=0;i<10;++i) { const double angle=i*3.141592653589793/5-3.141592653589793/2, radius=i%2 ? 4 : 10; star<<QPointF(12+radius*std::cos(angle),12+radius*std::sin(angle)); } painter.drawPolygon(star); }
-    else if(name=="particles") { painter.setBrush(QColor("#e0e8fc")); for(const auto point:{QPointF(5,5),QPointF(15,4),QPointF(21,12),QPointF(12,12),QPointF(5,19),QPointF(16,20)}) painter.drawEllipse(point,1.7,1.7); }
-    else if(name=="layers") {
-        painter.drawPolygon(QPolygonF{QPointF(12,3),QPointF(22,8),QPointF(12,13),QPointF(2,8)});
-        for(int y:{12,16})painter.drawPolyline(QPolygonF{QPointF(2,y),QPointF(12,y+5),QPointF(22,y)});
-    }
-    else if(name=="pipette") {
-        painter.drawLine(5,19,16,8);painter.drawLine(8,22,19,11);painter.drawLine(5,19,4,23);painter.drawLine(4,23,8,22);painter.drawLine(13,5,22,14);painter.drawEllipse(QRectF(16,2,6,6));
-    }
-    else if(name=="add") {painter.drawLine(12,4,12,20);painter.drawLine(4,12,20,12);}
-    // Effect library: a large and a small sparkle, read as "add an effect" rather than a bare plus.
-    else if(name=="add-effect") {
-        painter.setBrush(QColor("#e0e8fc"));
-        painter.drawPolygon(QPolygonF{QPointF(10,2),QPointF(12.2,8.8),QPointF(19,11),QPointF(12.2,13.2),QPointF(10,20),QPointF(7.8,13.2),QPointF(1,11),QPointF(7.8,8.8)});
-        painter.drawPolygon(QPolygonF{QPointF(19,14),QPointF(20,17),QPointF(23,18),QPointF(20,19),QPointF(19,22),QPointF(18,19),QPointF(15,18),QPointF(18,17)});
-    }
-    else if(name=="sources") { painter.drawRect(QRectF(3,6,12,14));painter.drawLine(6,3,18,3);painter.drawLine(18,3,18,11);painter.drawLine(15,15,23,15);painter.drawLine(19,11,19,19); }
-    else if(name=="gradient") { QLinearGradient gradient(4,12,20,12); gradient.setColorAt(0,Qt::white); gradient.setColorAt(1,QColor("#414957")); painter.setBrush(gradient); painter.drawRect(QRectF(3,5,18,14)); }
-    else if(name=="fill") { QPolygonF bucket; bucket<<QPointF(5,10)<<QPointF(12,3)<<QPointF(20,11)<<QPointF(12,19); painter.drawPolygon(bucket); painter.drawLine(4,10,14,10); painter.drawLine(19,15,21,20); }
-    else if(name=="eraser") { QPolygonF eraser; eraser<<QPointF(3,15)<<QPointF(13,4)<<QPointF(21,11)<<QPointF(12,21)<<QPointF(9,21); painter.drawPolygon(eraser); painter.drawLine(9,10,17,17); }
-    else {
-        painter.drawLine(6,2,6,18); painter.drawLine(6,18,22,18); painter.drawLine(2,6,18,6); painter.drawLine(18,6,18,22);
-    }
-    return QIcon(pixmap);
+    return icon;
 }
 
 ColorEditor::ColorEditor(QWidget* parent) : QWidget(parent)
