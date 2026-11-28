@@ -2484,6 +2484,8 @@ void EditorTest::verifiedHardwareCategories()
     }
     QVERIFY(strimer && xd5 && o11);
     QCOMPARE(hardwareCategory(*strimer),QString("Cables"));
+    // Owner 2026-11-28: the 90-degree ATX adapter belongs with the ATX/GPU streamer cables.
+    for(const auto& part:parts) if(part.name=="EZDIY-FAB ATX Connector") QCOMPARE(hardwareCategory(part),QString("Cables"));
     QCOMPARE(hardwareCategory(*xd5),QString("Pumps")); QCOMPARE(xd5->positions.size(),10);
     // A lit case strip keeps its strip drawing although "Case lighting" has no artwork of its own.
     QCOMPARE(hardwareCategory(*o11),QString("Case lighting")); QCOMPARE(hardwareArtworkCategory(*o11),QString("Strips"));
