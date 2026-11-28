@@ -26,5 +26,9 @@
     <file>photos/led_strip_rgb_fv.png</file>
     <file>photos/mouse_rgb_fv.png</file>
     <file>photos/ram_rgb_fv.png</file>
+    <file>photos/mainboard_fv.png</file>
+    <file>photos/pc_case_fv.png</file>
+    <file>photos/cpu_waterblock_fv.png</file>
+    <file>photos/gpu_waterblock_fv.png</file>
   </qresource>
 </RCC>

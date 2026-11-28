@@ -1104,6 +1104,15 @@ physical indices, custom positions, component definitions or project schemas.
 The LED editor retains draggable circles and centered wire numbers above the
 non-interactive artwork. Pickers retain each category's intended icon proportions.
 
+Owner front-view photos (`assets/hardware/photos/*_fv.png`) replace the drawing where a
+category has one: fans, strips, cables, RAM, graphics cards, keyboards, mice, AiO
+(120/240/360 by name), motherboards (`mainboard_fv`; the MSI I/O shield part keeps
+`io_shield_rgb_fv`), cases (`pc_case_fv`) and water blocks (`cpu_waterblock_fv`,
+`gpu_waterblock_fv` when the name says GPU; 2026-11-28). Only strip-like categories
+(fans, case lighting, PSU shrouds, GPU holders, light panels and towers, chairs, other)
+draw a straight row of LEDs as a strip; a water block or case never does (owner report
+2026-11-28: the Corsair GPU water block was drawn as a strip).
+
 Credits are available under Help > Artwork credits and in THIRD_PARTY_NOTICES.md.
 The fan source, pinned revision/hash and adaptation notes are in assets/hardware.
 Qt SVG renders the compiled local resources; no runtime network or icon font is

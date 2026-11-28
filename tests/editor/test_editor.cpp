@@ -283,6 +283,7 @@ private slots:
     void vendorProductsShipped();
     void builtInsDoNotCountTowardLimit();
     void verifiedHardwareCategories();
+    void productPhotosByCategory();
     void componentWiringChains();
     void componentWiringLegend();
     void toolIconsAreVector();
@@ -2445,6 +2446,27 @@ void EditorTest::componentWiringLegend()
     ComponentEditorPage again(document,shippedCatalog()); again.openLibrary("phanteks.glacier-one-360m25g2");
     QVERIFY(!again.findChild<QCheckBox*>("componentSharedLinks")->isChecked()); QCOMPARE(count(again),0);
     QSettings().remove("editor/componentSharedLinks");
+}
+
+void EditorTest::productPhotosByCategory()
+{
+    // Owner report 2026-11-28: the Corsair water blocks showed the wrong symbol (the GPU block was drawn as a
+    // strip by the collinear rule of 3401beb). Owner photos: CPU water block, PC case, mainboard.
+    const auto parts=shippedCatalog();
+    const auto byName=[&](const QString& name){ for(const auto& part:parts) if(part.name==name) return part; return ComponentDefinition{}; };
+    const auto cpu=byName("Corsair Hydro X XC7 RGB PRO CPU Water Block"), gpu=byName("Corsair GPU Water Block");
+    const auto housing=byName("be quiet! Dark Base 701 Case"), strip=byName("Lian Li O11 Dynamic Evo Front Strip");
+    QVERIFY(!cpu.id.isEmpty() && !gpu.id.isEmpty() && !housing.id.isEmpty() && !strip.id.isEmpty());
+    QCOMPARE(hardwareArtworkCategory(gpu),QString("Water blocks")); // a row of LEDs, but not a strip
+    QCOMPARE(hardwareArtworkCategory(strip),QString("Strips"));     // case lighting keeps its strip drawing
+    const auto image=[](const ComponentDefinition& part){ return hardwarePreviewPhoto(part).toImage(); };
+    QVERIFY(!image(cpu).isNull()); QVERIFY(!image(gpu).isNull()); QVERIFY(!image(housing).isNull());
+    QVERIFY(image(cpu)!=image(gpu)); // each water block has its own photo
+    QVERIFY(image(gpu)!=image(byName("Gigabyte RTX 5080 AERO OC / logo")));
+    // Mainboards get the mainboard photo; the MSI I/O shield part keeps its I/O shield photo.
+    auto board=parts.value("msi.ioshield"); QVERIFY(!board.id.isEmpty());
+    auto mainboard=board; mainboard.id="custom.board"; mainboard.name="Some board"; mainboard.category="Motherboards";
+    QVERIFY(!image(mainboard).isNull()); QVERIFY(image(mainboard)!=image(board));
 }
 
 void EditorTest::verifiedHardwareCategories()

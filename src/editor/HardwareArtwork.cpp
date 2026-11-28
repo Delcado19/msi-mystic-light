@@ -27,10 +27,11 @@ QString hardwareArtworkCategory(const ComponentDefinition& component)
     const auto identity=component.id+" "+component.name;
     if(identity.contains("strimer",Qt::CaseInsensitive) || identity.contains("strimmer",Qt::CaseInsensitive))return "Cables";
     const auto category=hardwareCategory(component);
-    // Categories without artwork of their own (Case lighting, PSU shrouds ...) still draw a straight row of
-    // LEDs as a strip, as they did while filed under Strips (2026-11-28).
-    static const QSet<QString> drawn{"Strips","RAM","Graphics cards","Keyboards","Mice","Pumps","AiO","Motherboards","Cables"};
-    if(drawn.contains(category))return category;
+    // Only parts that can physically be a bar of LEDs draw a straight row as a strip (Case lighting, PSU
+    // shrouds ... were filed under Strips before 2026-11-28). A water block, case or cooler never becomes a strip
+    // (owner report 2026-11-28: the Corsair GPU water block was drawn as one).
+    static const QSet<QString> stripLike{"Fans","Case lighting","PSU shrouds","GPU holders","Light panels","Light towers","Chairs","Other"};
+    if(!stripLike.contains(category))return category;
     QVector<QPointF> points;
     for(int i=0;i<component.positions.size();++i)
         if(!component.nonPhysicalSlots.contains(component.mapping.value(i)))points.append(component.positions[i]);
@@ -50,9 +51,13 @@ QPixmap hardwarePreviewPhoto(const ComponentDefinition& component)
     // Straight front views (owner-provided placeholders, 2026-11-26), named <part>_rgb_fv.
     static const QMap<QString,QString> photos{{"Fans","fan_120_rgb_fv"},{"Strips","led_strip_rgb_fv"},{"Cables","pc_light_cable_fv"},
         {"RAM","ram_rgb_fv"},{"Graphics cards","gpu_rgb_fv"},{"Keyboards","keyboard_rgb_fv"},
-        {"Mice","mouse_rgb_fv"},{"AiO","aio_240_rgb_fv"},{"Motherboards","io_shield_rgb_fv"}};
+        {"Mice","mouse_rgb_fv"},{"AiO","aio_240_rgb_fv"},{"Motherboards","mainboard_fv"},{"Cases","pc_case_fv"},
+        {"Water blocks","cpu_waterblock_fv"}};
     const auto category=hardwareArtworkCategory(component);
     auto name=photos.value(category);
+    // Owner photos 2026-11-28: the MSI I/O shield part lights only the I/O cover; GPU water blocks have their own.
+    if (component.id=="msi.ioshield") name="io_shield_rgb_fv";
+    if (category=="Water blocks" && component.name.contains("GPU",Qt::CaseInsensitive)) name="gpu_waterblock_fv";
     if (category=="AiO") for (const auto* length:{"120","360"})
         if (component.name.contains(length)) name=QString("aio_%1_rgb_fv").arg(length);
     if (name.isEmpty()) return {};
