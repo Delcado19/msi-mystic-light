@@ -56,10 +56,24 @@ QVector<QPointF> placedPoints(const ComponentPlacement& placement,const Componen
 
 // The user library is a folder with one JSON file per component (plan 2026-11-27 Task 3). Unreadable
 // files are skipped here; readComponentFolder() reports them so the UI can name them (Task 5).
+// Reading 500 files took ~135 ms and runs on many actions (plan 2026-11-28 Task 4), so an unchanged folder is
+// served from a cache. The key is every file's name, size and modification time plus the built-in IDs: any
+// added, changed, renamed or removed file - ours or another program's - invalidates it at the next read.
 ComponentCatalog readLibrary(const QString& folder, const ComponentCatalog& builtIn)
 {
     if (folder.isEmpty() || !QFileInfo(folder).isDir()) return {};
-    return readComponentFolder(folder, builtIn).components;
+    QCryptographicHash key(QCryptographicHash::Sha1);
+    key.addData(QDir(folder).absolutePath().toUtf8());
+    for (const auto& id : builtIn.keys()) key.addData(id.toUtf8());
+    for (const auto& entry : QDir(folder).entryInfoList({"*.json"}, QDir::Files, QDir::Name)) {
+        key.addData(entry.fileName().toUtf8());
+        key.addData(QByteArray::number(entry.size()) + ':' + QByteArray::number(entry.lastModified().toMSecsSinceEpoch()));
+    }
+    static QHash<QByteArray, ComponentCatalog> cache;
+    const auto digest = key.result();
+    if (const auto hit = cache.constFind(digest); hit != cache.cend()) return *hit;
+    if (cache.size() > 8) cache.clear(); // a handful of folders per session; bound the memory
+    return cache.insert(digest, readComponentFolder(folder, builtIn).components).value();
 }
 
 // Writes changed or new entries of the catalog into the folder. It never deletes: a file can be missing

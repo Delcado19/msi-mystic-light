@@ -252,6 +252,8 @@ private slots:
     void placementArrangementStaysInProject();
     void variantPointsBackWhenUnchanged();
     void projectsFromEarlierBuildsOpen();
+    void libraryReadCost();
+    void libraryCacheSeesExternalChanges();
     void componentEditor();
     void componentDraftOperations();
     void componentDraftLayers();
@@ -1246,6 +1248,50 @@ void EditorTest::channelControls()
     QCOMPARE(nativeEditor.assignment().native.colors.size(),2);
     nativeEditor.findChild<ColorListEditor*>("nativeColors")->setColors({QColor("#80112233")});
     QVERIFY_EXCEPTION_THROWN(nativeEditor.assignment(),std::invalid_argument);
+}
+
+void EditorTest::libraryCacheSeesExternalChanges()
+{
+    // Plan 2026-11-28 Task 4: reading 500 library files took ~135 ms and runs on many actions; an unchanged
+    // folder is now served from a cache that any added, changed or removed file invalidates at once.
+    QTemporaryDir temporary; QVERIFY(temporary.isValid());
+    const auto folder=temporary.filePath("Components"); QVERIFY(QDir().mkpath(folder));
+    auto part=catalog().first();
+    const auto put=[&](const QString& file,const ComponentDefinition& definition){
+        QFile out(folder+"/"+file); QVERIFY(out.open(QIODevice::WriteOnly|QIODevice::Truncate)); out.write(QJsonDocument(definition.toJson()).toJson()); };
+    for(int i=0;i<300;++i) { part.id=QString("custom.bulk%1").arg(i); part.name=QString("Bulk %1").arg(i); put(QString("bulk%1.json").arg(i),part); }
+    LightingDocument document(catalog(),nullptr,{},folder);
+    QElapsedTimer clock; clock.start(); QCOMPARE(document.customComponents().size(),300); const auto first=clock.nsecsElapsed();
+    clock.restart(); for(int i=0;i<10;++i) QCOMPARE(document.customComponents().size(),300); const auto cached=clock.nsecsElapsed()/10;
+    QVERIFY2(cached*5<first,qPrintable(QString("first %1 us, cached %2 us").arg(first/1000).arg(cached/1000)));
+    // Added, changed and removed files show at once.
+    part.id="custom.extra"; part.name="Extra"; put("extra.json",part);
+    QVERIFY(document.customComponents().contains("custom.extra"));
+    part.name="Extra renamed"; put("extra.json",part);
+    QCOMPARE(document.customComponents().value("custom.extra").name,QString("Extra renamed"));
+    QVERIFY(QFile::remove(folder+"/extra.json")); QVERIFY(!document.customComponents().contains("custom.extra"));
+}
+
+void EditorTest::libraryReadCost()
+{
+    // Plan 2026-11-28 Task 4: measure before caching. Records timings; asserts nothing about them.
+    QElapsedTimer clock; clock.start();
+    const auto builtIns=loadComponentCatalog(TEST_COMPONENT_DIR);
+    const auto builtInMs=clock.elapsed();
+    QTemporaryDir temporary; QVERIFY(temporary.isValid());
+    const auto folder=temporary.filePath("Components"); QVERIFY(QDir().mkpath(folder));
+    auto part=catalog().first();
+    for(int i=0;i<500;++i) { part.id=QString("custom.bulk%1").arg(i); part.name=QString("Bulk %1").arg(i);
+        QFile file(folder+QString("/bulk%1.json").arg(i)); QVERIFY(file.open(QIODevice::WriteOnly)); file.write(QJsonDocument(part.toJson()).toJson()); }
+    auto parts=catalog(); for(const auto& definition:builtIns) parts.insert(definition.id,definition);
+    LightingDocument document(parts,nullptr,{},folder);
+    clock.restart(); for(int i=0;i<20;++i) QCOMPARE(document.customComponents().size(),500);
+    const double readMs=clock.elapsed()/20.0;
+    clock.restart();
+    for(int i=0;i<5;++i) { HardwarePicker picker(parts,document.customComponents(),{},{}); QVERIFY(picker.findChild<QListWidget*>("hardwareProducts")); }
+    const double pickerMs=clock.elapsed()/5.0;
+    qInfo("libraryReadCost: %d built-ins loaded in %lld ms; 500 library files read in %.1f ms; Attach dialog with both opened in %.1f ms",
+          int(builtIns.size()),builtInMs,readMs,pickerMs);
 }
 
 void EditorTest::projectsFromEarlierBuildsOpen()
