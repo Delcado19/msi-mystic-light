@@ -3,6 +3,18 @@
 Only current state and open points. Finished work lives in the git history (this file was cut down
 on 2026-11-19; earlier entries are in `git log -p -- CONTINUE.md`).
 
+## After R49 - 2026-11-28 - one library file per product (local, not packaged)
+
+Plan `docs/superpowers/plans/2026-11-28-one-file-per-hardware.md`, Tasks 1-5:
+- d41f7cf: placement variants live in the project file; saving never writes the component folder.
+- 5a1e265: variants carry `baseId`; an arrangement edited back points at the product again.
+- ee75778: projects of earlier builds adopt library-held `instance.*`/`restored.*` copies; "Remove copies…"
+  deletes them from the folder after confirmation.
+- 0220900: the folder read is cached (500 files 135 ms -> 26 ms); lazy built-in index deferred (~60 ms).
+- Owner step after installing: open the project, save it, then Component Editor > Remove copies… (the two
+  ADATA copies and the Razer copy).
+- Not done: writeComponentFile rescans the folder per write; the Attach dialog takes ~0.8 s with ~700 products.
+
 ## After R49 - 2026-11-28 - vendor profiles shipped, verified categories (local, not packaged)
 
 - 837703e: the 193 SignalRGB-derived `hardware.*` profiles are shipped files in `components/` (written

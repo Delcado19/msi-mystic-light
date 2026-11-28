@@ -583,7 +583,20 @@ workspaces or closing the window.
   missing when opened. Built-in entries cannot be deleted.
 
 **Layout > Edit LEDs** opens the page, always in the full window, for the
-selected placement; **Apply** stores a variant for that placement only. On fixed
+selected placement; **Apply** stores a variant for that placement only. The variant lives
+in the project file (its `components` array) and names its product in `baseId`; the
+component folder keeps one file per product (owner decision 2026-11-28). Saving a
+project never writes the folder: a definition the folder holds unchanged is referenced,
+everything else a placement uses is embedded. An arrangement edited back to the
+product's points the placement at the product again and drops the variant. Projects of
+earlier builds that reference `instance.*` / `restored.*` files in the folder open
+unchanged; the copy gets a `baseId` (same LED count and mapping, same maker or name)
+and the project is marked unsaved, so the next save embeds it. **Remove copies…** in
+the Component Editor bar lists the folder's placement copies by file name and deletes
+them after confirmation; a copy the open, unsaved project still needs is not offered.
+The folder is read through a cache keyed by every file's name, size and modification
+time (500 files: ~135 ms uncached, ~26 ms cached; built-ins load in ~60 ms, so they
+are not lazily indexed). On fixed
 connectors and for devices with protocol slots (e.g. keyboards) the LED count and wire
 order are locked: only moving, mirroring and rotating remain.
 
