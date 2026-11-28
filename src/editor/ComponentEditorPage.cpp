@@ -4,6 +4,7 @@
 #include "StudioWidgets.h"
 #include "StudioTheme.h"
 #include <QAbstractButton>
+#include <QFileInfo>
 #include <QCheckBox>
 #include <QPainter>
 #include <QSettings>
@@ -103,6 +104,25 @@ ComponentEditorPage::ComponentEditorPage(LightingDocument& document, const Compo
     export_ = barButton(bar, "Show in folder", "componentShowInFolder");
     export_->setToolTip("Open the folder that holds this component's file");
     delete_ = barButton(bar, "Delete", "componentDelete");
+    auto* removeCopies = barButton(bar, "Remove copies…", "componentRemoveCopies");
+    removeCopies->setToolTip("Delete placement copies that earlier builds wrote to the component folder");
+    connect(removeCopies, &QPushButton::clicked, this, [this] {
+        // Plan 2026-11-28 Task 3: placement arrangements live in the project now; earlier builds left copies
+        // (instance.*, restored.*) as files. The open project keeps its own copy.
+        try {
+            const auto ids = document_.placementCopiesInLibrary();
+            if (ids.isEmpty()) { setMessage("No placement copies in the component folder."); return; }
+            QStringList names;
+            for (const auto& id : ids) names.append(QFileInfo(componentFilePath(document_.componentLibrary(), id)).fileName());
+            if (!confirm(QString("Delete %1 placement %2 from the component folder?\n\n%3\n\nProjects saved by this version keep "
+                                 "their own copy. Projects saved by an earlier version that you have not opened and saved "
+                                 "since will miss them.").arg(ids.size()).arg(ids.size() == 1 ? "copy" : "copies", names.join("\n"))))
+                return;
+            const int removed = document_.removePlacementCopies(ids);
+            refreshList(QString());
+            setMessage(QString("Removed %1 placement %2 from the component folder.").arg(removed).arg(removed == 1 ? "copy" : "copies"));
+        } catch (const std::exception& error) { setMessage(QString::fromUtf8(error.what())); }
+    });
     save_ = barButton(bar, "Save", "componentSave");
     save_->setProperty("primary", true);
 

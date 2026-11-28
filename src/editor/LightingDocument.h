@@ -126,6 +126,13 @@ public:
     QVector<QUuid> componentUsers(const QString& id) const;
     // Removes a library entry; throws std::invalid_argument for built-ins or definitions the open document uses.
     void removeCustomComponent(const QString& id);
+    // Library files that are placement copies (instance.* / restored.* of earlier builds, or a variant with a
+    // baseId), sorted. A copy the open document uses is left out while the document is unsaved: until it is
+    // saved, the project still needs the file (plan 2026-11-28 Task 3).
+    QStringList placementCopiesInLibrary() const;
+    // Deletes the files of those copies (only IDs placementCopiesInLibrary() lists); the document keeps its own
+    // definitions. Returns the number of files deleted.
+    int removePlacementCopies(const QStringList& ids);
     // Overwrites the library entry with the same ID (no variant fork). The open document's copy changes in
     // one undoable edit; nothing is written when channel validation fails.
     void updateCustomComponent(const ComponentDefinition& definition);

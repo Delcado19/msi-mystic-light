@@ -88,6 +88,13 @@ QString libraryLock(const QString& folder)
     return QDir(folder).filePath(".library.lock");
 }
 
+// A placement's own variant rather than a product: earlier builds wrote them to the library as instance.* (copy on
+// edit) and restored.* (legacy import); this build marks them with baseId (owner decision 2026-11-28).
+bool isPlacementCopy(const ComponentDefinition& definition)
+{
+    return !definition.baseId.isEmpty() || definition.id.startsWith("instance.") || definition.id.startsWith("restored.");
+}
+
 QString reconcileDefinition(ComponentDefinition definition, const ComponentCatalog& installed, ComponentCatalog& custom)
 {
     auto same = [&](const ComponentCatalog& catalog) {
@@ -406,6 +413,27 @@ QVector<QUuid> LightingDocument::componentUsers(const QString& id) const
     QVector<QUuid> users;
     for (const auto& placement : state_.placements) if (placement.componentId == id) users.append(placement.id);
     return users;
+}
+
+QStringList LightingDocument::placementCopiesInLibrary() const
+{
+    if (libraryPath_.isEmpty()) return {};
+    QStringList ids;
+    for (const auto& definition : readLibrary(libraryPath_, initialCatalog_))
+        if (isPlacementCopy(definition) && (history_.isClean() || componentUsers(definition.id).isEmpty())) ids.append(definition.id);
+    ids.sort();
+    return ids;
+}
+
+int LightingDocument::removePlacementCopies(const QStringList& ids)
+{
+    if (libraryPath_.isEmpty()) return 0;
+    const auto allowed = placementCopiesInLibrary();
+    QLockFile lock(libraryLock(libraryPath_));
+    if (!lock.tryLock()) throw std::runtime_error(lockFailure(lock));
+    int removed = 0;
+    for (const auto& id : ids) if (allowed.contains(id) && removeComponentFile(libraryPath_, id)) ++removed;
+    return removed;
 }
 
 void LightingDocument::removeCustomComponent(const QString& id)
@@ -879,7 +907,8 @@ void LightingDocument::save(const QString& fileName, bool markClean, const Light
         if (!playbackDefinitions && !used.isEmpty()) {
             const auto library = libraryPath_.isEmpty() ? ComponentCatalog{} : readLibrary(libraryPath_, initialCatalog_);
             for (const auto& definition : used)
-                if (!library.contains(definition.id) || library.value(definition.id).toJson() != definition.toJson())
+                if (isPlacementCopy(definition) || !library.contains(definition.id) ||
+                    library.value(definition.id).toJson() != definition.toJson())
                     components.append(definition.toJson());
         }
     }
@@ -1228,10 +1257,29 @@ void LightingDocument::load(const QString& fileName, const QJsonArray& playbackD
     validate(candidate);
     validateChannelAssignments(candidate, profiles_);
     if (migrated) writeLibrary(libraryPath_, custom);
+    // Projects of earlier builds reference placement copies held as library files. Adopt them: name the product
+    // they derive from (same LED count and mapping, and the same maker or name; first match in ID order) and
+    // leave the document unsaved, so the next save embeds them and the folder copy can be removed.
+    bool adopted = false;
+    for (const auto& placement : candidate.placements) {
+        auto copy = candidate.components.find(placement.componentId);
+        if (copy == candidate.components.end() || !copy->baseId.isEmpty() || !isPlacementCopy(*copy) || !custom.contains(copy->id)) continue;
+        adopted = true;
+        auto products = initialCatalog_;
+        for (const auto& definition : custom) if (!isPlacementCopy(definition)) products.insert(definition.id, definition);
+        for (const auto& product : std::as_const(products)) {
+            const bool sameMaker = !product.manufacturer.isEmpty() && product.manufacturer == copy->manufacturer;
+            const bool sameName = product.name.compare(copy->name, Qt::CaseInsensitive) == 0;
+            if (product.positions.size() == copy->positions.size() && product.mapping == copy->mapping && (sameMaker || sameName)) {
+                copy->baseId = product.id; break;
+            }
+        }
+    }
     // Parse/validate everything before replacing the live document and undo history.
     state_ = std::move(candidate);
     history_.clear();
     history_.setClean();
+    if (adopted) history_.resetClean();
     ++revision_; emit changed();
 }
 

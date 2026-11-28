@@ -251,6 +251,7 @@ private slots:
     void deviceLedArrangement();
     void placementArrangementStaysInProject();
     void variantPointsBackWhenUnchanged();
+    void projectsFromEarlierBuildsOpen();
     void componentEditor();
     void componentDraftOperations();
     void componentDraftLayers();
@@ -1245,6 +1246,49 @@ void EditorTest::channelControls()
     QCOMPARE(nativeEditor.assignment().native.colors.size(),2);
     nativeEditor.findChild<ColorListEditor*>("nativeColors")->setColors({QColor("#80112233")});
     QVERIFY_EXCEPTION_THROWN(nativeEditor.assignment(),std::invalid_argument);
+}
+
+void EditorTest::projectsFromEarlierBuildsOpen()
+{
+    // Plan 2026-11-28 Task 3: an R49 project references a placement copy (instance.*) held as a library file.
+    // It still opens, adopts the copy (baseId from the matching product) and asks to be saved; saving embeds
+    // the copy; "Remove placement copies…" then deletes the library file after confirmation.
+    QTemporaryDir temporary; QVERIFY(temporary.isValid());
+    const auto folder=temporary.filePath("Components"); QVERIFY(QDir().mkpath(folder));
+    auto product=catalog().first(); product.id="custom.fan"; product.name="Fan"; product.manufacturer="Maker";
+    auto copy=product; copy.id="instance.x"; copy.name="Fan #1"; copy.positions[0]+=QPointF(1,1);
+    writeComponentFile(folder,product); writeComponentFile(folder,copy);
+    const auto path=temporary.filePath("old.lighting.json");
+    {
+        LightingDocument old(catalog(),nullptr,{},folder); old.addComponent(copy.id); old.save(path);
+        // Earlier builds left the copy in the folder only: strip the embedded definitions.
+        QFile file(path); QVERIFY(file.open(QIODevice::ReadOnly)); auto root=QJsonDocument::fromJson(file.readAll()).object(); file.close();
+        root.remove("components"); QVERIFY(file.open(QIODevice::WriteOnly|QIODevice::Truncate)); file.write(QJsonDocument(root).toJson());
+    }
+    LightingDocument document(catalog(),nullptr,{},folder); document.load(path);
+    QCOMPARE(document.state().placements[0].componentId,copy.id);
+    QCOMPARE(document.catalog().value(copy.id).positions,copy.positions);
+    QCOMPARE(document.catalog().value(copy.id).baseId,product.id);
+    QVERIFY(!document.history()->isClean());
+    // While unsaved, the open project still needs the file: it is not offered for removal.
+    QVERIFY(!document.placementCopiesInLibrary().contains(copy.id));
+    document.save(path);
+    QFile saved(path); QVERIFY(saved.open(QIODevice::ReadOnly));
+    const auto embedded=QJsonDocument::fromJson(saved.readAll()).object().value("components").toArray();
+    QCOMPARE(embedded.size(),1); QCOMPARE(embedded.first().toObject().value("baseId").toString(),product.id);
+    QVERIFY(!componentFilePath(folder,copy.id).isEmpty());
+    QCOMPARE(document.placementCopiesInLibrary(),QStringList{copy.id});
+    // The page asks first; cancelling keeps the file.
+    ComponentEditorPage page(document,catalog()); page.openLibrary();
+    QString asked; bool answer=false;
+    page.confirm=[&](const QString& text){ asked=text; return answer; };
+    auto* button=page.findChild<QPushButton*>("componentRemoveCopies"); QVERIFY(button);
+    button->click(); QVERIFY2(asked.contains("Fan #1"),qPrintable(asked)); QVERIFY(!componentFilePath(folder,copy.id).isEmpty());
+    answer=true; button->click(); QVERIFY(componentFilePath(folder,copy.id).isEmpty());
+    QVERIFY(!componentFilePath(folder,product.id).isEmpty());
+    QCOMPARE(document.catalog().value(copy.id).positions,copy.positions); // the project keeps its copy
+    LightingDocument reopened(catalog(),nullptr,{},folder); reopened.load(path);
+    QCOMPARE(reopened.catalog().value(reopened.state().placements[0].componentId).positions,copy.positions);
 }
 
 void EditorTest::variantPointsBackWhenUnchanged()
