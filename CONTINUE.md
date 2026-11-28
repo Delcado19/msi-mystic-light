@@ -3,7 +3,14 @@
 Only current state and open points. Finished work lives in the git history (this file was cut down
 on 2026-11-19; earlier entries are in `git log -p -- CONTINUE.md`).
 
-## After R49 - 2026-11-28 - one library file per product (local, not packaged)
+## Build GS-06-R50 - 2026-11-28 - catalog, wiring overlay, icons, hotplug, one file per product
+
+Everything after R49 below, packaged as LightingStudio-local-r50.zip: shipped vendor catalog with verified
+categories, wiring chains with the "Shared links" legend switch, "New component…" button, Material Symbols
+icons, hotplug rescan, placement arrangements in the project with "Remove copies…", cached component folder.
+Not checked in the real app before packaging.
+
+## After R49 - 2026-11-28 - one library file per product (packaged in R50)
 
 Plan `docs/superpowers/plans/2026-11-28-one-file-per-hardware.md`, Tasks 1-5:
 - d41f7cf: placement variants live in the project file; saving never writes the component folder.
