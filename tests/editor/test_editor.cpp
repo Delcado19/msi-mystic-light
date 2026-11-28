@@ -2473,6 +2473,10 @@ void EditorTest::productPhotosByCategory()
     const auto chair=image(byName("Vertagear RGB Bottom Kit (Underglow)")); QVERIFY(!chair.isNull());
     QCOMPARE(image(byName("Vertagear PL4500 RGB Top Kit (Chair Front and Back)")),chair);
     QCOMPARE(image(byName("Vertagear SL5000 RGB Top Kit (Chair Front and Back)")),chair);
+    // Pumps (owner photo 2026-11-28); the Glacier stays an AiO with its own photo.
+    const auto pump=image(byName("DeepCool LT AIO Pump")); QVERIFY(!pump.isNull());
+    QCOMPARE(image(byName("Corsair Hydro X XD5 RGB Pump/Reservoir Combo")),pump);
+    QVERIFY(image(parts.value("phanteks.glacier-one-360m25g2"))!=pump);
     QVERIFY(image(cpu)!=image(gpu)); // each water block has its own photo
     QVERIFY(image(gpu)!=image(byName("Gigabyte RTX 5080 AERO OC / logo")));
     // Mainboards get the mainboard photo; the MSI I/O shield part keeps its I/O shield photo.
