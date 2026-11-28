@@ -2461,6 +2461,10 @@ void EditorTest::productPhotosByCategory()
     QCOMPARE(hardwareArtworkCategory(strip),QString("Strips"));     // case lighting keeps its strip drawing
     const auto image=[](const ComponentDefinition& part){ return hardwarePreviewPhoto(part).toImage(); };
     QVERIFY(!image(cpu).isNull()); QVERIFY(!image(gpu).isNull()); QVERIFY(!image(housing).isNull()); QVERIFY(!image(byName("DeepCool AK400 Heatsink")).isNull()); // CPU air coolers
+    // Owner 2026-11-28: RAM accessories show lit RAM, fan frames the fan photo.
+    QCOMPARE(image(byName("Thermaltake Pacific R1")),image(byName("ADATA XPG Lancer Blade RGB / 8 LEDs")));
+    QCOMPARE(image(byName("EZDIY-FAB ARGB DDR Memory RAM Cooler")),image(byName("ADATA XPG Lancer Blade RGB / 8 LEDs")));
+    QCOMPARE(image(byName("Phanteks Halos Lux Digital")),image(byName("Generic fan / 12 addresses")));
     QVERIFY(image(cpu)!=image(gpu)); // each water block has its own photo
     QVERIFY(image(gpu)!=image(byName("Gigabyte RTX 5080 AERO OC / logo")));
     // Mainboards get the mainboard photo; the MSI I/O shield part keeps its I/O shield photo.
