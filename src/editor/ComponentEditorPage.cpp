@@ -2,7 +2,11 @@
 #include "HardwareArtwork.h"
 #include "ComponentCanvas.h"
 #include "StudioWidgets.h"
+#include "StudioTheme.h"
 #include <QAbstractButton>
+#include <QCheckBox>
+#include <QPainter>
+#include <QSettings>
 #include <QButtonGroup>
 #include <QGraphicsEllipseItem>
 #include <QGridLayout>
@@ -36,7 +40,10 @@
 #include <stdexcept>
 
 namespace {
-const QStringList categories{"Fans", "Strips", "Mice", "Keyboards", "AiO", "Pumps", "RAM", "Graphics cards", "Motherboards", "Other"};
+// Owner-verified list 2026-11-28 added cases, cables, shrouds and more (see components/).
+const QStringList categories{"Fans", "Strips", "Mice", "Keyboards", "AiO", "Pumps", "RAM", "Graphics cards", "Motherboards",
+    "Cables", "Case lighting", "Cases", "Chairs", "CPU coolers", "Fan frames", "GPU holders", "Light panels", "Light towers",
+    "Power adapters", "PSU shrouds", "RAM accessories", "Reservoirs", "SSD heatsinks", "Water blocks", "Other"};
 
 // One undo step = the whole draft before and after a finished gesture.
 class DraftCommand : public QUndoCommand {
@@ -114,7 +121,9 @@ ComponentEditorPage::ComponentEditorPage(LightingDocument& document, const Compo
     canvas_ = new ComponentCanvas;
     auto* rail = new QWidget; rail->setObjectName("componentToolRail"); rail->setFixedWidth(44);
     body->addWidget(rail);
-    body->addWidget(canvas_, 1);
+    auto* canvasColumn = new QVBoxLayout; canvasColumn->setSpacing(6);
+    canvasColumn->addWidget(canvas_, 1); canvasColumn->addWidget(buildLegend());
+    body->addLayout(canvasColumn, 1);
 
     auto* properties = new QScrollArea; properties->setObjectName("componentProperties");
     // Wide enough for three shape buttons per row; never scroll sideways (owner review 2026-11-26).
@@ -352,9 +361,47 @@ void ComponentEditorPage::applyEdit(const ComponentDraft& after, const QString& 
     }));
 }
 
+QWidget* ComponentEditorPage::buildLegend()
+{
+    // Drawn swatches matching the canvas pens; a text glyph would not match their weight (2026-11-28).
+    const auto swatch = [this](bool chain) {
+        auto* label = new QLabel;
+        const qreal ratio = devicePixelRatioF();
+        QPixmap pixmap(QSize(26, 12) * ratio); pixmap.setDevicePixelRatio(ratio); pixmap.fill(Qt::transparent);
+        QPainter painter(&pixmap); painter.setRenderHint(QPainter::Antialiasing);
+        if (chain) {
+            painter.setPen(QPen(studioThemeColor("@surround", 230), 5, Qt::SolidLine, Qt::RoundCap)); painter.drawLine(QPointF(3, 6), QPointF(23, 6));
+            painter.setPen(QPen(studioThemeColor("@accent"), 2.5, Qt::SolidLine, Qt::RoundCap)); painter.drawLine(QPointF(3, 6), QPointF(23, 6));
+        } else {
+            painter.setPen(QPen(studioThemeColor("@secondary", 200), 1.5, Qt::DotLine)); painter.drawLine(QPointF(2, 6), QPointF(24, 6));
+        }
+        painter.end(); label->setPixmap(pixmap);
+        return label;
+    };
+    auto* legend = new QWidget; legend->setObjectName("componentWiringLegend");
+    auto* row = new QHBoxLayout(legend); row->setContentsMargins(4, 0, 4, 0); row->setSpacing(6);
+    auto* chain = swatch(true); chain->setObjectName("componentLegendChain");
+    row->addWidget(chain); row->addWidget(new QLabel("LED chain"));
+    sharedLegend_ = new QWidget; auto* shared = new QHBoxLayout(sharedLegend_);
+    shared->setContentsMargins(16, 0, 0, 0); shared->setSpacing(6);
+    shared->addWidget(swatch(false));
+    sharedLinks_ = new QCheckBox("Shared links (same address)"); sharedLinks_->setObjectName("componentSharedLinks");
+    sharedLinks_->setToolTip("LEDs that light up together. Hover or select an LED to see all of its partners.");
+    sharedLinks_->setChecked(QSettings().value("editor/componentSharedLinks", true).toBool());
+    canvas_->setSharedLinksVisible(sharedLinks_->isChecked());
+    connect(sharedLinks_, &QCheckBox::toggled, this, [this](bool visible) {
+        QSettings().setValue("editor/componentSharedLinks", visible);
+        canvas_->setSharedLinksVisible(visible);
+    });
+    shared->addWidget(sharedLinks_);
+    row->addWidget(sharedLegend_); row->addStretch();
+    return legend;
+}
+
 void ComponentEditorPage::showDraft()
 {
     canvas_->setDraft(draft_);
+    sharedLegend_->setVisible(canvas_->hasSharedAddresses());
     const bool open = entry_ != Entry::None;
     if (!countRequested_ && !draft_.positions.isEmpty()) { const QSignalBlocker block(shapeCount_); shapeCount_->setValue(int(draft_.positions.size())); }
     {

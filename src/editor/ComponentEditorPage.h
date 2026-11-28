@@ -1,4 +1,5 @@
 #pragma once
+class QCheckBox;
 #include "ComponentDraft.h"
 #include <QMessageBox>
 #include <QUndoStack>
@@ -61,6 +62,7 @@ private:
     void load(const QString& id, Entry kind);
     void applyEdit(const ComponentDraft& after, const QString& label);
     void showDraft();
+    QWidget* buildLegend(); // wiring legend under the canvas with the "Shared links" switch
     bool save();
     void removeCurrent();
     void setMessage(const QString& text);
@@ -84,6 +86,7 @@ private:
     bool countRequested_ = false; // the user typed an LED count for the next shape
     QUndoStack undo_;
     ComponentCanvas* canvas_ = nullptr;
+    QCheckBox* sharedLinks_ = nullptr; QWidget* sharedLegend_ = nullptr;
     QTreeWidget* list_ = nullptr;
     QWidget* listColumn_ = nullptr;
     QLineEdit *search_ = nullptr, *name_ = nullptr, *manufacturer_ = nullptr;

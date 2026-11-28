@@ -129,10 +129,10 @@ HardwarePicker::HardwarePicker(const ComponentCatalog& builtIn,const ComponentCa
             item->setToolTip(QString("%1 · %2 addresses").arg(c.name).arg(c.addresses()));
         }
     };
-    addSection("My components",mine); addSection("Built-in",shipped);
-    // Empty result: offer to create it, the search text becomes the name (Task 7 opens the form).
+    // While searching, the first row offers to create the searched name (Task 7 opens the form). It heads
+    // the results instead of trailing them (owner critique 2026-11-28).
     create_=new QListWidgetItem(productsList_); create_->setData(sectionRole,"create"); create_->setHidden(true);
-    newRow_=new QListWidgetItem("+ New component",productsList_); newRow_->setData(sectionRole,"create");
+    addSection("My components",mine); addSection("Built-in",shipped);
     // Quick-create form (Option A, owner 2026-11-27): type, manufacturer, name, addresses; the editor is
     // one click away for anything more complex.
     quickForm_=new QFrame; quickForm_->setObjectName("quickForm"); static_cast<QFrame*>(quickForm_)->setFrameShape(QFrame::StyledPanel);
@@ -165,12 +165,16 @@ HardwarePicker::HardwarePicker(const ComponentCatalog& builtIn,const ComponentCa
     selectionRow->addWidget(selectionName_,1); selectionRow->addWidget(selectionAddresses_);
     auto* form=new QFormLayout; root->addLayout(form);
     quantity_=new QSpinBox; quantity_->setObjectName("hardwareQuantity"); quantity_->setRange(1,64); form->addRow("Quantity",quantity_);
+    // "New component…" is a fixed button beside the dialog buttons, not the list's last row (owner critique 2026-11-28).
+    auto* buttonRow=new QHBoxLayout; root->addLayout(buttonRow);
+    auto* newComponent=new QPushButton("New component…"); newComponent->setObjectName("attachNewComponent");
+    buttonRow->addWidget(newComponent); buttonRow->addStretch(1);
     auto* buttons=new QDialogButtonBox(QDialogButtonBox::Cancel);
-    attach_=buttons->addButton("Attach",QDialogButtonBox::AcceptRole); attach_->setObjectName("confirmAddHardware"); root->addWidget(buttons);
+    attach_=buttons->addButton("Attach",QDialogButtonBox::AcceptRole); attach_->setObjectName("confirmAddHardware"); buttonRow->addWidget(buttons);
+    connect(newComponent,&QPushButton::clicked,this,[this] { showQuickForm(QString()); });
     connect(productsList_,&QListWidget::currentItemChanged,this,[this](QListWidgetItem* item) {
         if(item==create_) showQuickForm(search_->text().trimmed());
-        else if(item==newRow_) showQuickForm(QString());
-        else quickForm_->hide();
+        else if(item) quickForm_->hide();
         update();
     });
     connect(header_,&QComboBox::currentIndexChanged,this,[this] { update(); });
@@ -213,8 +217,7 @@ void HardwarePicker::filter()
     }
     if(section) section->setHidden(!sectionUsed);
     const auto text=search_->text().trimmed();
-    create_->setText(QString("+ Create \"%1\"").arg(text)); create_->setHidden(first || text.isEmpty());
-    newRow_->setHidden(!create_->isHidden());
+    create_->setText(QString("+ Create \"%1\"").arg(text)); create_->setHidden(text.isEmpty());
     if(!productsList_->currentItem() || productsList_->currentItem()->isHidden() || productsList_->currentItem()->data(Qt::UserRole).toString().isEmpty()) productsList_->setCurrentItem(first);
     update();
 }

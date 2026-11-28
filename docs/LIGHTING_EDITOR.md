@@ -524,10 +524,16 @@ workspaces or closing the window.
   grid = box select, Shift adds to the selection, right-click LED = delete, middle-drag
   or Space+drag = pan, wheel = zoom at the cursor. Moves snap to a quarter component
   unit when the Layout's snap switch is on (the dot grid shows that spacing); hold Alt
-  to ignore it. Numbers are LED addresses; the wire path is split
-  into colored runs (cyan, amber, magenta, green), and a dashed arrow marks each jump
-  between runs (a layer change or an edge longer than 2.5x the median). Dotted lines
-  join LEDs sharing an address.
+  to ignore it. Numbers are LED addresses. Each ring is one chain in the accent colour
+  with a dark halo and an arrow after its first LED; nothing joins two rings
+  (owner critique 2026-11-28). Without shared addresses the chain follows the
+  addresses; with them, the stored order starts a new ring where the address does not
+  continue (Glacier: three fans 1-6, the pump 1-8). A layer change or an edge longer
+  than 2.5x the median also ends a chain. Pale dotted **shared links** join the first
+  and last LED of each ring to the same address on the nearest ring; the
+  **Shared links** switch in the legend under the canvas hides them and is remembered.
+  A hovered or selected LED always shows lines to all of its partners. The Wire tool
+  keeps its coloured runs and dashed jump arrows.
 - **Housing frame** (Option A, 2026-11-26): each part except strips and cables has a housing frame
   (dashed), stored as the optional `housing` array `[x, y, width, height]` in component units. Parts
   saved before get it from their LED-derived frame on first open (written with the next save). LEDs
@@ -609,7 +615,8 @@ the service gets the definitions with the project (playback definitions).
 - Search: type and manufacturer are separate criteria next to the search field; both catalogs are
   searched. The list shows **My components** first, then **Built-in**, each sorted by manufacturer and
   name. The selection row shows the component name left and its addresses right.
-- **+ New component** (always at the end) or **+ Create "<text>"** (when nothing matches) opens a quick
+- The **New component…** button (bottom left) or **+ Create "<text>"** (the first row while searching)
+  opens a quick
   form: type (Fans, Strips, Ring, RAM, Other), manufacturer, name, addresses. **Create & attach** saves
   it to the component folder and attaches it; **Open in editor…** opens the Component Editor with a
   banner, where **Save & attach** saves it and brings the dialog back with the new component selected.

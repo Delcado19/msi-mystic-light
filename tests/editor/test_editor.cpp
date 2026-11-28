@@ -278,6 +278,8 @@ private slots:
     void vendorProductsShipped();
     void builtInsDoNotCountTowardLimit();
     void verifiedHardwareCategories();
+    void componentWiringChains();
+    void componentWiringLegend();
     void importAndMoveKeepData();
     void componentCanvasInteractions();
     void componentCanvasLayers();
@@ -1653,13 +1655,14 @@ void EditorTest::attachComponentDialog()
     QCOMPARE(remaining->text(),QString("114 addresses remaining"));
     auto* list=picker.findChild<QListWidget*>("hardwareProducts");
     QVERIFY(!list->currentItem());
-    QStringList order; for(int i=0;i<list->count();++i) order.append(list->item(i)->text());
+    QStringList order; for(int i=0;i<list->count();++i) if(!list->item(i)->isHidden()) order.append(list->item(i)->text());
     QCOMPARE(order.first(),QString("My components"));
     const int builtInRow=int(order.indexOf("Built-in")); QVERIFY(builtInRow>1);
     QVERIFY(order.indexOf(hardwareName(ek))>builtInRow);
     QVERIFY(order.indexOf(hardwareName(ek))<order.indexOf(hardwareName(alpha))); // EK before Zeta
-    QVERIFY(!(list->item(0)->flags() & Qt::ItemIsSelectable));
-    list->setCurrentItem(list->item(1));
+    // Row 0 is the hidden "+ Create" row; the "My components" header follows it.
+    QVERIFY(list->item(0)->isHidden()); QVERIFY(!(list->item(1)->flags() & Qt::ItemIsSelectable));
+    list->setCurrentItem(list->item(2));
     QCOMPARE(picker.findChild<QLabel*>("attachSelectionAddresses")->text(),QString("6 addresses"));
     QCOMPARE(picker.findChild<QLabel*>("attachSelectionName")->text(),hardwareName(mine));
     auto* quantity=picker.findChild<QSpinBox*>("hardwareQuantity"); quantity->setValue(2);
@@ -1692,7 +1695,15 @@ void EditorTest::attachQuickCreate()
         picker.saveComponent=[&](const ComponentDefinition& definition){ auto saved=definition; saved.id="custom.quick"; writeComponentFile(folder,saved); return saved.id; };
         auto* list=picker.findChild<QListWidget*>("hardwareProducts");
         const auto findRow=[&](const QString& text){ for(int i=0;i<list->count();++i) if(list->item(i)->text()==text) return i; return -1; };
-        QVERIFY(findRow("+ New component")>=0); // always offered
+        // Owner critique 2026-11-28: "New component…" is a fixed button, not the list's last row; while
+        // searching, "+ Create" heads the results even when products match.
+        QCOMPARE(findRow("+ New component"),-1);
+        auto* newButton=picker.findChild<QPushButton*>("attachNewComponent"); QVERIFY(newButton && newButton->isVisibleTo(&picker));
+        newButton->click(); QVERIFY(picker.findChild<QWidget*>("quickForm")->isVisibleTo(&picker));
+        QVERIFY(picker.findChild<QLineEdit*>("quickName")->text().isEmpty());
+        picker.findChild<QLineEdit*>("hardwareSearch")->setText("Test");
+        int firstVisible=-1; for(int i=0;i<list->count() && firstVisible<0;++i) if(!list->item(i)->isHidden()) firstVisible=i;
+        QCOMPARE(list->item(firstVisible)->text(),QString("+ Create \"Test\"")); QVERIFY(list->currentItem()->text()!="+ Create \"Test\"");
         picker.findChild<QLineEdit*>("hardwareSearch")->setText("Test bar");
         list->setCurrentRow(findRow("+ Create \"Test bar\""));
         auto* quickName=picker.findChild<QLineEdit*>("quickName"); QVERIFY(quickName && quickName->isVisibleTo(&picker));
@@ -2208,6 +2219,54 @@ void EditorTest::vendorProductsShipped()
     picker.findChild<QLineEdit*>("hardwareSearch")->setText("Installed fixture"); QVERIFY(!list->currentItem());
 }
 
+void EditorTest::componentWiringChains()
+{
+    // Owner critique 2026-11-28: one chain per ring in the accent colour, an arrow after LED 1, no jump
+    // arrows between rings; shared-address links only from each ring's first and last LED, hideable,
+    // while a hovered or selected LED always shows all its partners.
+    ComponentCanvas canvas; canvas.resize(640,420); canvas.show(); QVERIFY(QTest::qWaitForWindowExposed(&canvas));
+    const auto tagged=[&](const char* tag){int count=0; for(auto* item:canvas.scene()->items()) if(item->data(5).toString()==tag) ++count; return count;};
+    const auto glacier=shippedCatalog().value("phanteks.glacier-one-360m25g2"); QVERIFY(!glacier.id.isEmpty());
+    canvas.setDraft(ComponentDraft::fromDefinition(glacier));
+    QCOMPARE(tagged("chain"),3*5+7); QCOMPARE(tagged("arrow"),4); QCOMPARE(tagged("highlight"),0);
+    for(auto* item:canvas.scene()->items()) if(auto* line=qgraphicsitem_cast<QGraphicsLineItem*>(item)) QVERIFY(line->pen().style()!=Qt::DashLine);
+    const int links=tagged("shared"); QVERIFY2(links>=4 && links<=8,qPrintable(QString::number(links)));
+    canvas.setSharedLinksVisible(false); QCOMPARE(tagged("shared"),0); QCOMPARE(tagged("chain"),22);
+    // Selecting address 1 on the first fan ring shows its three partners.
+    canvas.selectRows({0}); QCOMPARE(tagged("highlight"),3);
+    canvas.selectRows({}); QCOMPARE(tagged("highlight"),0);
+    canvas.setSharedLinksVisible(true); QCOMPARE(tagged("shared"),links);
+    // Unique addresses in scrambled stored order still form one chain in address order.
+    ComponentDraft scrambled; scrambled.positions={{1,0},{2,0},{0,1},{3,1},{1,2},{2,2}}; scrambled.mapping={0,1,5,2,4,3};
+    canvas.setDraft(scrambled); QCOMPARE(tagged("chain"),5); QCOMPARE(tagged("arrow"),1); QCOMPARE(tagged("shared"),0);
+    // The Wire tool keeps its own drawing.
+    canvas.setTool(ComponentCanvas::Tool::Wire); QCOMPARE(tagged("arrow"),0);
+    // Destroyed with a selected LED and partner lines: the scene's teardown must not reach the canvas.
+    { ComponentCanvas selected; selected.setDraft(ComponentDraft::fromDefinition(glacier)); selected.selectRows({0}); QCOMPARE(selected.selectedRows().size(),1); }
+}
+
+void EditorTest::componentWiringLegend()
+{
+    // The "Shared links" switch sits in the legend under the canvas and is remembered (owner 2026-11-28).
+    LightingDocument document(shippedCatalog());
+    const auto count=[](ComponentEditorPage& page){int n=0; for(auto* item:page.findChild<ComponentCanvas*>()->scene()->items()) if(item->data(5).toString()=="shared") ++n; return n;};
+    {
+        ComponentEditorPage page(document,shippedCatalog()); page.resize(1400,800); page.show();
+        page.openLibrary("phanteks.glacier-one-360m25g2");
+        auto* shared=page.findChild<QCheckBox*>("componentSharedLinks"); QVERIFY(shared);
+        QVERIFY(shared->isVisibleTo(&page)); QVERIFY(shared->isChecked()); QVERIFY(count(page)>0);
+        shared->setChecked(false); QCOMPARE(count(page),0);
+        QVERIFY(page.findChild<QLabel*>("componentLegendChain"));
+        // Parts without shared addresses have nothing to switch.
+        page.openLibrary("test.strip"); QVERIFY(!shared->isVisibleTo(&page));
+        // The category list offers the verified categories.
+        QVERIFY(page.findChild<QComboBox*>("componentCategory")->findData("Case lighting")>=0);
+    }
+    ComponentEditorPage again(document,shippedCatalog()); again.openLibrary("phanteks.glacier-one-360m25g2");
+    QVERIFY(!again.findChild<QCheckBox*>("componentSharedLinks")->isChecked()); QCOMPARE(count(again),0);
+    QSettings().remove("editor/componentSharedLinks");
+}
+
 void EditorTest::verifiedHardwareCategories()
 {
     // Owner review 2026-11-28 of a ChatGPT-checked list: cases, cables, shrouds etc. were filed under
@@ -2355,12 +2414,13 @@ void EditorTest::componentCanvasLayers()
     QCOMPARE(pathRuns({{0,0},{1,0},{9,0}},{}),(QVector<int>{0,0})); // too few edges for a length jump
     // Path edges are drawn only between visible LEDs: no false 12 -> 25 jump while layer 2 is hidden.
     {
-        const auto lines=[&](bool dashedOnly){int count=0; for(auto* item:canvas.scene()->items()) if(auto* line=qgraphicsitem_cast<QGraphicsLineItem*>(item)) if(!dashedOnly || line->pen().style()==Qt::DashLine) ++count; return count;};
+        const auto lines=[&](bool dashedOnly){int count=0; for(auto* item:canvas.scene()->items()) if(auto* line=qgraphicsitem_cast<QGraphicsLineItem*>(item)) if(dashedOnly ? line->pen().style()==Qt::DashLine : item->data(5).toString()=="chain") ++count; return count;};
         draft=layeredFan(); canvas.setDraft(draft); canvas.setTool(ComponentCanvas::Tool::Select);
         canvas.setAllLayersVisible(false); canvas.setActiveLayer(0);
         QCOMPARE(lines(false),16); QCOMPARE(lines(true),0); // 11 front-ring + 5 centre edges
         canvas.setActiveLayer(1); QCOMPARE(lines(false),11); QCOMPARE(lines(true),0);
-        canvas.setAllLayersVisible(true); QCOMPARE(lines(false),29); QCOMPARE(lines(true),2);
+        // Jumps between rings are not drawn (owner critique 2026-11-28): 29 edges minus the 2 jumps.
+        canvas.setAllLayersVisible(true); QCOMPARE(lines(false),27); QCOMPARE(lines(true),0);
     }
     // Wire tool across layers: the pending order survives a layer switch and completes with every address.
     QVector<QVector<int>> orders;

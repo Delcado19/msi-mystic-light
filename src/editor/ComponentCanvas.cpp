@@ -51,6 +51,27 @@ QVector<int> pathRuns(const QVector<QPointF>& points, const QVector<int>& layers
     return runs;
 }
 
+QVector<QVector<int>> wiringRings(const ComponentDraft& draft)
+{
+    QVector<int> rows; QHash<int, int> uses;
+    for (int row = 0; row < draft.positions.size(); ++row) {
+        const int address = draft.mapping.value(row);
+        if (draft.nonPhysicalSlots.contains(address)) continue;
+        rows.append(row); ++uses[address];
+    }
+    const bool shared = std::any_of(uses.cbegin(), uses.cend(), [](int count) { return count > 1; });
+    if (!shared) {
+        std::stable_sort(rows.begin(), rows.end(), [&](int a, int b) { return draft.mapping.value(a) < draft.mapping.value(b); });
+        return rows.isEmpty() ? QVector<QVector<int>>{} : QVector<QVector<int>>{rows};
+    }
+    QVector<QVector<int>> rings;
+    for (const int row : rows) {
+        if (rings.isEmpty() || draft.mapping.value(row) != draft.mapping.value(rings.last().last()) + 1) rings.append(QVector<int>{});
+        rings.last().append(row);
+    }
+    return rings;
+}
+
 ComponentCanvas::ComponentCanvas(QWidget* parent) : QGraphicsView(parent)
 {
     setObjectName("componentCanvas");
@@ -62,6 +83,14 @@ ComponentCanvas::ComponentCanvas(QWidget* parent) : QGraphicsView(parent)
     setMouseTracking(true);
     setFocusPolicy(Qt::StrongFocus);
     setFrameShape(QFrame::NoFrame);
+    connect(scene(), &QGraphicsScene::selectionChanged, this, &ComponentCanvas::updateHighlight);
+}
+
+ComponentCanvas::~ComponentCanvas()
+{
+    // ~QWidget deletes the scene (a child) before ~QObject drops connections; its teardown emits
+    // selectionChanged, which must not reach this half-destroyed view.
+    disconnect(scene(), nullptr, this, nullptr);
 }
 
 void ComponentCanvas::setDraft(const ComponentDraft& draft)
@@ -112,12 +141,59 @@ QSet<int> ComponentCanvas::selectedRows() const
 
 void ComponentCanvas::selectRows(const QSet<int>& rows)
 {
+    // Each setSelected() emits selectionChanged; redrawing the partner lines there would delete items that
+    // the copied items() list still holds. Select first, redraw once.
+    rebuilding_ = true;
     for (auto* item : scene()->items())
         if (item->type() == QGraphicsEllipseItem::Type) item->setSelected(rows.contains(item->data(0).toInt()));
+    rebuilding_ = false;
+    updateHighlight();
 }
 
 void ComponentCanvas::setGridVisible(bool visible) { grid_ = visible; viewport()->update(); }
 void ComponentCanvas::setPathVisible(bool visible) { path_ = visible; rebuild(); }
+void ComponentCanvas::setSharedLinksVisible(bool visible)
+{
+    if (sharedLinks_ == visible) return;
+    const auto selection = selectedRows();
+    sharedLinks_ = visible; rebuild(); selectRows(selection);
+}
+bool ComponentCanvas::hasSharedAddresses() const
+{
+    QSet<int> seen;
+    for (int row = 0; row < draft_.positions.size(); ++row) {
+        const int address = draft_.mapping.value(row);
+        if (draft_.nonPhysicalSlots.contains(address)) continue;
+        if (seen.contains(address)) return true;
+        seen.insert(address);
+    }
+    return false;
+}
+
+void ComponentCanvas::updateHighlight()
+{
+    if (rebuilding_) return; // scene()->clear() emits selectionChanged while it deletes the items
+    for (auto* item : std::as_const(highlight_)) { scene()->removeItem(item); delete item; }
+    highlight_.clear();
+    if (!path_ || tool_ == Tool::Wire) return;
+    auto rows = selectedRows();
+    if (hoveredRow_ >= 0) rows.insert(hoveredRow_);
+    QSet<QPair<int, int>> drawn;
+    for (const int row : std::as_const(rows)) {
+        if (!visibleRows_.contains(row)) continue;
+        const int address = draft_.mapping.value(row);
+        for (auto it = visibleRows_.cbegin(); it != visibleRows_.cend(); ++it) {
+            if (it.key() == row || draft_.mapping.value(it.key()) != address) continue;
+            const QPair<int, int> pair{std::min(row, it.key()), std::max(row, it.key())};
+            if (drawn.contains(pair)) continue;
+            drawn.insert(pair);
+            QPen pen(studioThemeColor("@text", 220), 1.5, Qt::DotLine); pen.setCosmetic(true);
+            auto* line = scene()->addLine(QLineF(visibleRows_.value(row), it.value()), pen);
+            line->setZValue(0.7); line->setData(5, "highlight"); line->setAcceptedMouseButtons(Qt::NoButton);
+            highlight_.append(line);
+        }
+    }
+}
 void ComponentCanvas::setActiveLayer(int layer)
 {
     const auto selection = selectedRows();
@@ -178,7 +254,8 @@ void ComponentCanvas::rebuild()
     // clear() deletes a handle that may still be held (Ctrl+Z while dragging): forget it, and let the
     // release end that gesture without an edit (CodeRabbit PR #10, use after free).
     if (pressHandle_) { pressHandle_ = nullptr; handleCancelled_ = true; }
-    scene()->clear();
+    highlight_.clear(); visibleRows_.clear(); // clear() deletes them
+    rebuilding_ = true; scene()->clear(); rebuilding_ = false;
     const bool wiring = tool_ == Tool::Wire;
     // The wire path is computed over every layer, so a hidden layer never joins two visible LEDs with a
     // false edge (owner report 2026-11-25: SWAFAN 12 -> 25). Only edges with both ends visible are drawn.
@@ -197,6 +274,7 @@ void ComponentCanvas::rebuild()
         const bool active = layer == activeLayer_;
         if (!active && !allLayers_) continue;
         const auto point = draft_.positions[row] * unit;
+        visibleRows_.insert(row, point);
         const int pending = wiring ? int(wireOrder_.indexOf(address)) : -1;
         auto* led = new LedItem(-ledRadius, -ledRadius, 2 * ledRadius, 2 * ledRadius);
         led->setBrush(pending >= 0 ? studioThemeColor("@accent", 150) : studioThemeColor("@selected"));
@@ -217,16 +295,69 @@ void ComponentCanvas::rebuild()
         const auto size = text->boundingRect().size() * text->scale();
         text->setPos(-size.width() / 2, -size.height() / 2);
         text->setAcceptedMouseButtons(Qt::NoButton);
-        if (path_) {
+        if (path_ && wiring) {
             if (visibleFirst.contains(address)) {
                 QPen shared(studioThemeColor("@secondary", 170), 1.5, Qt::DotLine); shared.setCosmetic(true);
                 scene()->addLine(QLineF(visibleFirst.value(address), point), shared)->setZValue(0);
             } else visibleFirst.insert(address, point);
         }
     }
-    if (path_) {
-        // One color per run, dashed arrows for jumps between runs (owner request 2026-11-25). The theme has
-        // a single hue, so the run palette is local.
+    if (path_ && !wiring) {
+        // Owner critique 2026-11-28: each ring is one chain in the accent colour with a dark halo and an
+        // arrow after its first LED; no lines or arrows join rings. Jumps inside a ring (layer change,
+        // long edge, see pathRuns) end the chain as well.
+        const auto rings = wiringRings(draft_);
+        const auto accent = studioThemeColor("@accent");
+        for (const auto& ring : rings) {
+            QVector<QPointF> points; QVector<int> layers;
+            for (const int row : ring) { points.append(draft_.positions[row] * unit); layers.append(draft_.layers.value(row, 0)); }
+            const auto runs = pathRuns(points, layers);
+            bool arrowPending = true;
+            for (int i = 0; i < runs.size(); ++i) {
+                if (runs[i] < 0) { arrowPending = true; continue; }
+                if (!visibleRows_.contains(ring[i]) || !visibleRows_.contains(ring[i + 1])) continue;
+                const QLineF edge(points[i], points[i + 1]);
+                QPen halo(studioThemeColor("@surround", 230), 5, Qt::SolidLine, Qt::RoundCap); halo.setCosmetic(true);
+                auto* under = scene()->addLine(edge, halo); under->setZValue(0.4); under->setData(5, "halo");
+                QPen pen(accent, 2.5, Qt::SolidLine, Qt::RoundCap); pen.setCosmetic(true);
+                auto* line = scene()->addLine(edge, pen); line->setZValue(0.5); line->setData(5, "chain");
+                if (arrowPending && edge.length() > 0) {
+                    // Direction cue in screen pixels at the middle of the chain's first edge.
+                    auto* head = scene()->addPolygon(QPolygonF{QPointF(5, 0), QPointF(-4, -4.5), QPointF(-4, 4.5)},
+                                                     QPen(studioThemeColor("@surround", 230), 1), accent);
+                    head->setFlag(QGraphicsItem::ItemIgnoresTransformations);
+                    head->setPos(edge.pointAt(0.5)); head->setRotation(-edge.angle());
+                    head->setZValue(0.6); head->setData(5, "arrow");
+                }
+                arrowPending = false;
+            }
+        }
+        if (sharedLinks_ && rings.size() > 1) {
+            // First and last LED of each ring, linked to the same address on the nearest other ring.
+            QSet<QPair<int, int>> pairs;
+            for (int r = 0; r < rings.size(); ++r) for (const int row : {rings[r].first(), rings[r].last()}) {
+                int partner = -1; double best = 0;
+                for (int other = 0; other < rings.size(); ++other) {
+                    if (other == r) continue;
+                    for (const int candidate : rings[other]) {
+                        if (draft_.mapping.value(candidate) != draft_.mapping.value(row)) continue;
+                        const double distance = QLineF(draft_.positions[row], draft_.positions[candidate]).length();
+                        if (partner < 0 || distance < best) { partner = candidate; best = distance; }
+                    }
+                }
+                if (partner >= 0) pairs.insert({std::min(row, partner), std::max(row, partner)});
+            }
+            for (const auto& pair : std::as_const(pairs)) {
+                if (!visibleRows_.contains(pair.first) || !visibleRows_.contains(pair.second)) continue;
+                QPen pen(studioThemeColor("@secondary", 110), 1, Qt::DotLine); pen.setCosmetic(true);
+                auto* line = scene()->addLine(QLineF(visibleRows_.value(pair.first), visibleRows_.value(pair.second)), pen);
+                line->setZValue(0.1); line->setData(5, "shared");
+            }
+        }
+    }
+    if (path_ && wiring) {
+        // Wire tool: one color per run, dashed arrows for jumps between runs (owner request 2026-11-25). The
+        // theme has a single hue, so the run palette is local.
         static const QColor palette[] = {QColor("#45DDF5"), QColor("#F5B945"), QColor("#E56BF0"), QColor("#7EE06A")};
         auto order = wiring ? wireOrder_ : firstOfAddress.keys().toVector();
         order.erase(std::remove_if(order.begin(), order.end(), [&](int address) { return !firstOfAddress.contains(address); }), order.end());
@@ -378,6 +509,9 @@ void ComponentCanvas::mouseMoveEvent(QMouseEvent* event)
         event->accept(); return;
     }
     emit cursorMoved(mapToScene(position) / unit);
+    const auto* hovered = ledAt(position);
+    const int row = hovered ? hovered->data(0).toInt() : -1;
+    if (row != hoveredRow_) { hoveredRow_ = row; updateHighlight(); }
     QGraphicsView::mouseMoveEvent(event);
 }
 
@@ -462,6 +596,7 @@ void ComponentCanvas::keyReleaseEvent(QKeyEvent* event)
 void ComponentCanvas::leaveEvent(QEvent* event)
 {
     emit cursorMoved(std::nullopt);
+    if (hoveredRow_ >= 0) { hoveredRow_ = -1; updateHighlight(); }
     QGraphicsView::leaveEvent(event);
 }
 

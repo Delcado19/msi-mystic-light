@@ -7,6 +7,10 @@
 // index (>= 0) or -1 for a jump. A jump changes layer or is longer than 2.5x the median edge
 // (length jumps need at least 3 edges).
 QVector<int> pathRuns(const QVector<QPointF>& points, const QVector<int>& layers);
+// Rings of a draft for the wiring overlay (owner critique 2026-11-28), as rows. Without shared addresses
+// there is one ring in address order; with them, the stored order starts a new ring wherever the address
+// does not continue (Glacier: three fans 1-6 and the pump 1-8). Non-physical slots are left out.
+QVector<QVector<int>> wiringRings(const ComponentDraft& draft);
 
 // Component Editor drawing surface. It never owns undo state: every finished gesture is reported once
 // through draftEdited(), and the page decides whether to accept it (setDraft) and record it.
@@ -16,6 +20,7 @@ public:
     enum class Tool { Select, Wire };
     static constexpr double unit = 24; // scene pixels per component unit at 100 % zoom
     explicit ComponentCanvas(QWidget* parent = nullptr);
+    ~ComponentCanvas() override;
     void setDraft(const ComponentDraft& draft); // redraw only, no signal
     const ComponentDraft& draft() const { return draft_; }
     void setTool(Tool tool);
@@ -34,6 +39,10 @@ public:
     QString alignSelection(const QString& alignment);
     void setGridVisible(bool visible);
     void setPathVisible(bool visible);
+    // Links between LEDs that share an address (first and last LED of each ring). Hidden, the hovered or
+    // selected LED still shows all its partners (owner decision 2026-11-28).
+    void setSharedLinksVisible(bool visible);
+    bool hasSharedAddresses() const;
     // Display-only depth layers: other layers are hidden, or dimmed and locked when all are visible.
     void setActiveLayer(int layer);
     int activeLayer() const { return activeLayer_; }
@@ -58,12 +67,17 @@ protected:
     void drawBackground(QPainter* painter, const QRectF& rect) override;
 private:
     void rebuild();
+    void updateHighlight(); // partner lines of the hovered and selected LEDs
     // Inactive-layer LEDs are only found for wiring, so deletes never reach a dimmed LED.
     QGraphicsItem* ledAt(QPoint viewportPosition, bool includeInactive = false) const;
     QPointF snapped(QPointF scenePoint, Qt::KeyboardModifiers modifiers) const;
     ComponentDraft draft_;
     Tool tool_ = Tool::Select;
     bool locked_ = false, readOnly_ = false, housingLocked_ = false, grid_ = true, path_ = true, allLayers_ = false;
+    bool sharedLinks_ = true, rebuilding_ = false;
+    int hoveredRow_ = -1;
+    QHash<int, QPointF> visibleRows_; // row -> scene point of the LEDs drawn by the last rebuild
+    QList<QGraphicsItem*> highlight_;
     int activeLayer_ = 0;
     QVector<int> wireOrder_;
     QPoint pressPosition_, lastPan_;

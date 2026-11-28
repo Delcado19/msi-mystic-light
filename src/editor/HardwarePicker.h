@@ -43,7 +43,7 @@ private:
     QComboBox *header_, *category_, *manufacturer_;
     QLineEdit* search_;
     QListWidget* productsList_;
-    QListWidgetItem *create_ = nullptr, *newRow_ = nullptr;
+    QListWidgetItem *create_ = nullptr;
     QWidget* quickForm_ = nullptr;
     QLineEdit* quickName_ = nullptr;
     QComboBox* quickManufacturer_ = nullptr;
