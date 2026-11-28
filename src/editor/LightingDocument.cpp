@@ -395,28 +395,12 @@ void LightingDocument::importComponent(const QString& fileName)
 void LightingDocument::applyComponentVariant(const QUuid& id, const ComponentDefinition& definition)
 {
     const auto validated = ComponentDefinition::fromJson(definition.toJson());
-    std::unique_ptr<QLockFile> lock;
-    ComponentCatalog custom;
-    if (!libraryPath_.isEmpty()) {
-        lock=std::make_unique<QLockFile>(libraryLock(libraryPath_));
-        if (!lock->tryLock()) throw std::runtime_error(lockFailure(*lock));
-        custom=readLibrary(libraryPath_, initialCatalog_);
-    }
+    // A placement's own variant lives in the document and is saved into the project file; it never becomes a
+    // library file (owner decision 2026-11-28: one library file per product).
     edit("Apply component variant", [&](LightingState& state) {
         for (auto& placement : state.placements) if (placement.id == id) {
             if (placement.locked) throw std::invalid_argument("Unlock the component before editing");
-            if (!lock) {
-                placement.componentId=reconcileDefinition(validated,initialCatalog_,state.components);
-                return;
-            }
-            const auto variantId=reconcileDefinition(validated,initialCatalog_,custom);
-            state.components.insert(variantId,custom.value(variantId,initialCatalog_.value(variantId)));
-            placement.componentId = variantId;
-            // Reject over-capacity wiring before publishing the variant to the shared library.
-            validate(state);
-            validateChannelAssignments(state,profiles_);
-            writeLibrary(libraryPath_,custom);
-            lock.reset();
+            placement.componentId=reconcileDefinition(validated,initialCatalog_,state.components);
             return;
         }
         throw std::invalid_argument("Select a component first");
@@ -894,24 +878,15 @@ void LightingDocument::save(const QString& fileName, bool markClean, const Light
             *playbackDefinitions = {};
             for (const auto& definition : used) playbackDefinitions->append(definition.toJson());
         }
-        // Without a library and without the service hand-over (e.g. a Chase project before a component
-        // folder is chosen), the definitions travel inside the file (CodeRabbit PR #10).
-        if (!playbackDefinitions && libraryPath_.isEmpty())
-            for (const auto& definition : used) components.append(definition.toJson());
-        if (!playbackDefinitions && !libraryPath_.isEmpty() && !used.isEmpty()) {
-            QLockFile lock(libraryLock(libraryPath_));
-            if (!lock.tryLock()) throw std::runtime_error(lockFailure(lock));
-            auto custom = readLibrary(libraryPath_, initialCatalog_);
-            bool changed = false;
-            for (const auto& definition : used) {
-                if (custom.contains(definition.id) && custom.value(definition.id).toJson() != definition.toJson())
-                    throw std::invalid_argument("Save geometry as a new component variant before overwriting a definition");
-                if (!custom.contains(definition.id)) {
-                    custom.insert(definition.id, definition);
-                    changed = true;
-                }
-            }
-            if (changed) writeLibrary(libraryPath_, custom);
+        // Saving a project never writes the component folder (owner decision 2026-11-28: one library file per
+        // product). A definition the folder holds unchanged is referenced; everything else a placement uses
+        // (its own arrangement, a part without a library) travels inside the file (CodeRabbit PR #10 for the
+        // no-library case).
+        if (!playbackDefinitions && !used.isEmpty()) {
+            const auto library = libraryPath_.isEmpty() ? ComponentCatalog{} : readLibrary(libraryPath_, initialCatalog_);
+            for (const auto& definition : used)
+                if (!library.contains(definition.id) || library.value(definition.id).toJson() != definition.toJson())
+                    components.append(definition.toJson());
         }
     }
     for (const auto& layer : saved.layers) {

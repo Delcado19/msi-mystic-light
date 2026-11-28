@@ -249,6 +249,7 @@ private slots:
     void componentSampling();
     void componentAuthoring();
     void deviceLedArrangement();
+    void placementArrangementStaysInProject();
     void componentEditor();
     void componentDraftOperations();
     void componentDraftLayers();
@@ -1243,6 +1244,37 @@ void EditorTest::channelControls()
     QCOMPARE(nativeEditor.assignment().native.colors.size(),2);
     nativeEditor.findChild<ColorListEditor*>("nativeColors")->setColors({QColor("#80112233")});
     QVERIFY_EXCEPTION_THROWN(nativeEditor.assignment(),std::invalid_argument);
+}
+
+void EditorTest::placementArrangementStaysInProject()
+{
+    // Owner decision 2026-11-28 (variant 2): one library file per product; a placement's own LED arrangement
+    // lives in the project file and never adds a file to the component folder.
+    QTemporaryDir temporary; QVERIFY(temporary.isValid());
+    const auto folder=temporary.filePath("Components");
+    LightingDocument document(catalog(),nullptr,{},folder);
+    auto product=catalog().first(); product.id="custom.fan"; product.name="Fan"; document.registerComponent(product);
+    const auto files=[&]{ return QDir(folder).entryList({"*.json"},QDir::Files,QDir::Name); };
+    const auto before=files(); QCOMPARE(before.size(),1);
+    const auto a=document.addComponent(product.id), b=document.addComponent(product.id);
+    auto moved=product.positions; moved[0]+=QPointF(2,3);
+    document.setComponentGeometry(a,moved);
+    QCOMPARE(files(),before);
+    const auto variant=document.state().placements[0].componentId;
+    QVERIFY(variant!=product.id); QCOMPARE(document.state().placements[1].componentId,product.id);
+    const auto path=temporary.filePath("project.lighting.json"); document.save(path);
+    QCOMPARE(files(),before);
+    QFile file(path); QVERIFY(file.open(QIODevice::ReadOnly));
+    const auto embedded=QJsonDocument::fromJson(file.readAll()).object().value("components").toArray();
+    QCOMPARE(embedded.size(),1); QCOMPARE(embedded.first().toObject().value("id").toString(),variant);
+    QJsonArray playback; document.save(temporary.filePath("playback.json"),false,nullptr,&playback);
+    bool carried=false; for(const auto& entry:playback) carried=carried || entry.toObject().value("id").toString()==variant;
+    QVERIFY(carried);
+    LightingDocument reopened(catalog(),nullptr,{},folder); reopened.load(path);
+    QCOMPARE(reopened.catalog().value(reopened.state().placements[0].componentId).positions,moved);
+    QCOMPARE(reopened.state().placements[1].componentId,product.id);
+    QCOMPARE(reopened.catalog().value(product.id).positions,product.positions);
+    QCOMPARE(files(),before);
 }
 
 void EditorTest::deviceLedArrangement()
