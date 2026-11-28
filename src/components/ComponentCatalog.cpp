@@ -40,6 +40,11 @@ ComponentDefinition ComponentDefinition::fromJson(const QJsonObject& json)
         throw std::invalid_argument("Invalid component identity");
     component.manufacturer=json.value("manufacturer").toString().trimmed();
     component.category=json.value("category").toString().trimmed();
+    if(json.contains("baseId")) {
+        if(!json.value("baseId").isString() || json.value("baseId").toString().trimmed().isEmpty() || json.value("baseId").toString().size()>200)
+            throw std::invalid_argument("Invalid component base");
+        component.baseId=json.value("baseId").toString().trimmed();
+    }
     if(json.contains("verification")) {
         component.verification=json.value("verification").toString();
         if(!QStringList{"verified","manufacturer","unverified"}.contains(component.verification))
@@ -124,6 +129,7 @@ QJsonObject ComponentDefinition::toJson() const
     if(!manufacturer.isEmpty()) result.insert("manufacturer",manufacturer);
     if(!category.isEmpty()) result.insert("category",category);
     if(!verification.isEmpty()) result.insert("verification",verification);
+    if(!baseId.isEmpty()) result.insert("baseId",baseId);
     if (std::any_of(layers.cbegin(), layers.cend(), [](int layer) { return layer > 0; })) {
         QJsonArray values; for (int layer : layers) values.append(layer);
         result.insert("layers", values);

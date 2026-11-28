@@ -323,37 +323,16 @@ void LightingDocument::defineComponent(const ComponentDefinition& component, boo
 void LightingDocument::setComponentGeometry(const QUuid& id, const QVector<QPointF>& positions,
                                              const std::optional<QVector<int>>& layers)
 {
-    if (!libraryPath_.isEmpty()) {
-        for (const auto& placement : state_.placements) if (placement.id == id) {
-            auto definition = state_.components.value(placement.componentId);
-            if (definition.positions.size() != positions.size())
-                throw std::invalid_argument("Device LED count cannot change here");
-            definition.positions = positions;
-            if (layers) definition.layers = *layers;
-            applyComponentVariant(id, definition);
-            return;
-        }
-        throw std::invalid_argument("Select a component first");
-    }
-    edit("Edit device LED arrangement", [&](LightingState& state) {
-        auto placement = std::find_if(state.placements.begin(), state.placements.end(),
-            [&](const auto& item) { return item.id == id; });
-        if (placement == state.placements.end()) throw std::invalid_argument("Select a component first");
-        auto definition = state.components.value(placement->componentId);
-        if (positions.size() != definition.positions.size()) throw std::invalid_argument("Device LED count cannot change here");
+    for (const auto& placement : state_.placements) if (placement.id == id) {
+        auto definition = state_.components.value(placement.componentId);
+        if (definition.positions.size() != positions.size())
+            throw std::invalid_argument("Device LED count cannot change here");
         definition.positions = positions;
         if (layers) definition.layers = *layers;
-        // Copy-on-edit uses portable definitions without changing siblings or the saved project schema.
-        const QString localId = "instance." + id.toString(QUuid::WithoutBraces);
-        if (placement->componentId != localId && state.components.contains(localId))
-            throw std::invalid_argument("Device geometry ID already exists");
-        if (!state.components.contains(localId) && definitionLimitReached(state))
-            throw std::invalid_argument("Catalog limit: 256 definitions");
-        definition.id = localId;
-        definition = ComponentDefinition::fromJson(definition.toJson());
-        state.components.insert(localId, definition);
-        placement->componentId = localId;
-    });
+        applyComponentVariant(id, definition);
+        return;
+    }
+    throw std::invalid_argument("Select a component first");
 }
 
 bool LightingDocument::definitionLimitReached(const LightingState& state) const
@@ -400,7 +379,22 @@ void LightingDocument::applyComponentVariant(const QUuid& id, const ComponentDef
     edit("Apply component variant", [&](LightingState& state) {
         for (auto& placement : state.placements) if (placement.id == id) {
             if (placement.locked) throw std::invalid_argument("Unlock the component before editing");
-            placement.componentId=reconcileDefinition(validated,initialCatalog_,state.components);
+            // The variant names its product; editing a variant keeps that product (plan 2026-11-28 Task 2).
+            const auto current = state.components.value(placement.componentId);
+            const auto base = current.baseId.isEmpty() ? placement.componentId : current.baseId;
+            const auto product = state.components.value(base, initialCatalog_.value(base));
+            const auto shape = [](ComponentDefinition definition) {
+                definition.id.clear(); definition.name.clear(); definition.baseId.clear(); return definition.toJson(); };
+            const auto previous = placement.componentId;
+            if (!product.id.isEmpty() && shape(validated) == shape(product)) placement.componentId = base;
+            else {
+                auto variant = validated; variant.baseId = base;
+                placement.componentId = reconcileDefinition(variant, initialCatalog_, state.components);
+            }
+            // Drop a variant no placement uses any more.
+            if (previous != placement.componentId && !state.components.value(previous).baseId.isEmpty() &&
+                std::none_of(state.placements.cbegin(), state.placements.cend(), [&](const auto& other) { return other.componentId == previous; }))
+                state.components.remove(previous);
             return;
         }
         throw std::invalid_argument("Select a component first");

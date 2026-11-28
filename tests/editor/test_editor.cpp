@@ -250,6 +250,7 @@ private slots:
     void componentAuthoring();
     void deviceLedArrangement();
     void placementArrangementStaysInProject();
+    void variantPointsBackWhenUnchanged();
     void componentEditor();
     void componentDraftOperations();
     void componentDraftLayers();
@@ -1244,6 +1245,30 @@ void EditorTest::channelControls()
     QCOMPARE(nativeEditor.assignment().native.colors.size(),2);
     nativeEditor.findChild<ColorListEditor*>("nativeColors")->setColors({QColor("#80112233")});
     QVERIFY_EXCEPTION_THROWN(nativeEditor.assignment(),std::invalid_argument);
+}
+
+void EditorTest::variantPointsBackWhenUnchanged()
+{
+    // A placement variant names its product (baseId); an arrangement edited back to the product's points the
+    // placement at the product again and drops the variant (plan 2026-11-28 Task 2).
+    LightingDocument document(catalog());
+    const auto product=catalog().first();
+    const auto a=document.addComponent(product.id);
+    auto moved=product.positions; moved[0]+=QPointF(2,3);
+    document.setComponentGeometry(a,moved);
+    const auto variant=document.state().placements[0].componentId;
+    QVERIFY(variant!=product.id); QCOMPARE(document.catalog().value(variant).baseId,product.id);
+    // A second edit of the variant keeps the product as its base.
+    auto again=moved; again[1]+=QPointF(1,0); document.setComponentGeometry(a,again);
+    const auto second=document.state().placements[0].componentId;
+    QCOMPARE(document.catalog().value(second).baseId,product.id); QVERIFY(!document.catalog().contains(variant));
+    document.setComponentGeometry(a,product.positions);
+    QCOMPARE(document.state().placements[0].componentId,product.id);
+    for(const auto& definition:document.state().components) QVERIFY2(definition.baseId.isEmpty(),qPrintable(definition.id));
+    // The field survives a round trip; products have none.
+    auto copy=product; copy.id="custom.copy"; copy.baseId=product.id;
+    QCOMPARE(ComponentDefinition::fromJson(copy.toJson()).baseId,product.id);
+    QVERIFY(!product.toJson().contains("baseId"));
 }
 
 void EditorTest::placementArrangementStaysInProject()
