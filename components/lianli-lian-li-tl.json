@@ -2,7 +2,7 @@
     "category": "Fans",
     "id": "hardware.2d5459248f450a76",
     "ledCount": 26,
-    "manufacturer": "LianLi",
+    "manufacturer": "Lian Li",
     "mapping": [
         16,
         17,
@@ -31,7 +31,7 @@
         8,
         9
     ],
-    "name": "LianLi Lian Li TL",
+    "name": "Lian Li TL",
     "positions": [
         [
             0.75,

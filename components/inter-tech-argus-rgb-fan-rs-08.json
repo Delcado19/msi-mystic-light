@@ -2,7 +2,7 @@
     "category": "Fans",
     "id": "hardware.674f17f73512246d",
     "ledCount": 24,
-    "manufacturer": "Inter tech",
+    "manufacturer": "Inter-Tech",
     "mapping": [
         0,
         1,
@@ -29,7 +29,7 @@
         22,
         23
     ],
-    "name": "Inter tech Argus RGB-Fan RS-08",
+    "name": "Inter-Tech Argus RGB-Fan RS-08",
     "positions": [
         [
             3,

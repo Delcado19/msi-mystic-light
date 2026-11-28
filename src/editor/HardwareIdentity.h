@@ -33,10 +33,11 @@ inline QString hardwareName(const ComponentDefinition& c,int chainPosition=0)
 inline QString hardwareCategory(const ComponentDefinition& c)
 {
     const auto text=(c.id+" "+c.name).toLower();
+    // These two rules override a stored category on purpose: older copies carry stale ones (pump, GPU).
     // Imported Glacier metadata labels the lit pump zone; the product itself is an AiO.
     if(text.contains("glacier")) return "AiO";
-    // Strimer GPU power cables are lighting strips, not graphics cards.
-    if(text.contains("strimer") || text.contains("strimmer")) return "Strips";
+    // Strimer power extensions are lit cables (owner-verified list 2026-11-28; were Strips).
+    if(text.contains("strimer") || text.contains("strimmer")) return "Cables";
     if(!c.category.isEmpty()) return c.category;
     if(text.contains("pump")) return "Pumps";
     if(text.contains("aio") || text.contains("glacier")) return "AiO";

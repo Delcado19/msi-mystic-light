@@ -2,7 +2,7 @@
     "category": "Fans",
     "id": "hardware.2d0de2edb1c664cf",
     "ledCount": 12,
-    "manufacturer": "LianLi",
+    "manufacturer": "Lian Li",
     "mapping": [
         0,
         1,
@@ -17,7 +17,7 @@
         10,
         11
     ],
-    "name": "LianLi SL120 Infinity Outter",
+    "name": "Lian Li SL120 Infinity Outer",
     "positions": [
         [
             0.5454545454545454,

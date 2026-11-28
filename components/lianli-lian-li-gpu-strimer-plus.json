@@ -1,8 +1,8 @@
 {
-    "category": "Strips",
+    "category": "Cables",
     "id": "hardware.08e8181f0526979e",
     "ledCount": 27,
-    "manufacturer": "LianLi",
+    "manufacturer": "Lian Li",
     "mapping": [
         0,
         1,
@@ -32,7 +32,7 @@
         25,
         26
     ],
-    "name": "LianLi Lian Li GPU Strimer Plus",
+    "name": "Lian Li GPU Strimer Plus",
     "positions": [
         [
             0,

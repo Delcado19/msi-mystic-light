@@ -1,8 +1,8 @@
 {
-    "category": "Strips",
+    "category": "Cables",
     "id": "hardware.04c53bbb8614704e",
     "ledCount": 60,
-    "manufacturer": "LianLi",
+    "manufacturer": "Lian Li",
     "mapping": [
         0,
         1,
@@ -65,7 +65,7 @@
         58,
         59
     ],
-    "name": "LianLi Lian Li ATX Strimer Plus",
+    "name": "Lian Li ATX Strimer Plus",
     "positions": [
         [
             0,

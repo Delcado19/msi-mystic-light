@@ -2,7 +2,7 @@
     "category": "Fans",
     "id": "hardware.d9362e82d8cf6103",
     "ledCount": 54,
-    "manufacturer": "ThermalTake",
+    "manufacturer": "Thermaltake",
     "mapping": [
         4,
         3,
@@ -59,7 +59,7 @@
         12,
         13
     ],
-    "name": "ThermalTake Riing Quad v2",
+    "name": "Thermaltake Riing Quad v2",
     "positions": [
         [
             1.5652173913043477,

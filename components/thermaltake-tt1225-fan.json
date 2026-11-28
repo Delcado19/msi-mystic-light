@@ -2,7 +2,7 @@
     "category": "Fans",
     "id": "hardware.17cce062d155b00c",
     "ledCount": 9,
-    "manufacturer": "ThermalTake",
+    "manufacturer": "Thermaltake",
     "mapping": [
         4,
         5,
@@ -14,7 +14,7 @@
         0,
         8
     ],
-    "name": "ThermalTake TT1225 Fan",
+    "name": "Thermaltake TT1225 Fan",
     "positions": [
         [
             1.5,

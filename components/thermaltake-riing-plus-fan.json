@@ -2,7 +2,7 @@
     "category": "Fans",
     "id": "hardware.cbde74becbae1b8c",
     "ledCount": 12,
-    "manufacturer": "ThermalTake",
+    "manufacturer": "Thermaltake",
     "mapping": [
         1,
         2,
@@ -17,7 +17,7 @@
         8,
         7
     ],
-    "name": "ThermalTake Riing Plus Fan",
+    "name": "Thermaltake Riing Plus Fan",
     "positions": [
         [
             1.5,

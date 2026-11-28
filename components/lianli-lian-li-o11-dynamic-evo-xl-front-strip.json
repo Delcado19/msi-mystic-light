@@ -1,8 +1,8 @@
 {
-    "category": "Strips",
+    "category": "Case lighting",
     "id": "hardware.8d721fa0fd2a49d5",
     "ledCount": 25,
-    "manufacturer": "LianLi",
+    "manufacturer": "Lian Li",
     "mapping": [
         0,
         1,
@@ -30,7 +30,7 @@
         23,
         24
     ],
-    "name": "LianLi Lian Li O11 Dynamic Evo XL Front Strip",
+    "name": "Lian Li O11 Dynamic Evo XL Front Strip",
     "positions": [
         [
             0,

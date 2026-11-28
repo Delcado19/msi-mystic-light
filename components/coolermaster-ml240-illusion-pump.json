@@ -1,8 +1,8 @@
 {
-    "category": "AiO",
+    "category": "Pumps",
     "id": "hardware.db735c672375be73",
     "ledCount": 12,
-    "manufacturer": "CoolerMaster",
+    "manufacturer": "Cooler Master",
     "mapping": [
         0,
         1,
@@ -17,7 +17,7 @@
         10,
         11
     ],
-    "name": "CoolerMaster ML240 Illusion Pump",
+    "name": "Cooler Master ML240 Illusion Pump",
     "positions": [
         [
             3,

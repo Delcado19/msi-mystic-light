@@ -2,7 +2,7 @@
     "category": "Fans",
     "id": "hardware.aef8811815706871",
     "ledCount": 6,
-    "manufacturer": "CoolerMaster",
+    "manufacturer": "Cooler Master",
     "mapping": [
         0,
         5,
@@ -11,7 +11,7 @@
         2,
         3
     ],
-    "name": "CoolerMaster SickleFlow 120 ARGB",
+    "name": "Cooler Master SickleFlow 120 ARGB",
     "positions": [
         [
             1,

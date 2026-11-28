@@ -3,6 +3,24 @@
 Only current state and open points. Finished work lives in the git history (this file was cut down
 on 2026-11-19; earlier entries are in `git log -p -- CONTINUE.md`).
 
+## After R49 - 2026-11-28 - vendor profiles shipped, verified categories (local, not packaged)
+
+- 837703e: the 193 SignalRGB-derived `hardware.*` profiles are shipped files in `components/` (written
+  once by the app's former import; IDs and geometry unchanged). No run-time VortxEngine scan. The four
+  "Generic ARGB Fan" profiles are dropped. The 256-definition cap counts only project/library
+  definitions (`LightingDocument::definitionLimitReached`).
+- Next commit: categories, names and makers from the owner-checked list (ChatGPT-verified CSV plus owner
+  corrections). New categories: Cases, Case lighting, PSU shrouds, Cables, CPU coolers, Water blocks,
+  Reservoirs, GPU holders, Chairs, Light panels, Light towers, RAM accessories, Power adapters, Fan
+  frames, SSD heatsinks. The type filter lists the categories present. Strimers are Cables.
+- Unconfirmed by makers: LED counts of Enermax SquA (18), Corsair LT100 (27), Asiahorse Matrix 360
+  (32), OEM Prism 5 Pro (17), PowerColor 7800 XT Red Devil (20), and the identity of the DeepCool
+  LE520/LE720 pump (16), the XC7 RGB PRO block (16), the ROG Strix LC fan, the MSI CoreLiquid pump
+  block, the HAF 700 EVO front panel and the CoolerOne Spire and Stealth coolers.
+- Open (owner GO needed): one library file per hardware with per-placement arrangements in the project
+  (variant 2) plus a lazily loaded catalog index; Component Editor wiring lines with a "Shared links"
+  toggle in the legend; New component button; search icon.
+
 ## Build GS-06-R49 - 2026-11-28 - CodeRabbit rounds and readable component file names
 
 R48 plus the CodeRabbit PR #10 Major and Minor fixes (83f582b, a46159c, 09e38c1, c5d77c1) and

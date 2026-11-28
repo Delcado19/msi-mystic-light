@@ -1,5 +1,5 @@
 {
-    "category": "Fans",
+    "category": "CPU coolers",
     "id": "hardware.031c3355158d3d97",
     "ledCount": 6,
     "manufacturer": "CoolerOne",
@@ -11,7 +11,7 @@
         0,
         1
     ],
-    "name": "CoolerOne Spire Cpu Fan",
+    "name": "CoolerOne Spire CPU cooler",
     "positions": [
         [
             0.75,

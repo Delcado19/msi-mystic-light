@@ -277,6 +277,7 @@ private slots:
     void identifyWithoutSoftwareStaysLocal();
     void vendorProductsShipped();
     void builtInsDoNotCountTowardLimit();
+    void verifiedHardwareCategories();
     void importAndMoveKeepData();
     void componentCanvasInteractions();
     void componentCanvasLayers();
@@ -2205,6 +2206,35 @@ void EditorTest::vendorProductsShipped()
     HardwarePicker picker(catalog(),{},{});
     auto* list=picker.findChild<QListWidget*>("hardwareProducts");
     picker.findChild<QLineEdit*>("hardwareSearch")->setText("Installed fixture"); QVERIFY(!list->currentItem());
+}
+
+void EditorTest::verifiedHardwareCategories()
+{
+    // Owner review 2026-11-28 of a ChatGPT-checked list: cases, cables, shrouds etc. were filed under
+    // Other/Strips/Graphics cards.
+    const auto parts=shippedCatalog();
+    QCOMPARE(hardwareCategory(parts.value("phanteks.nv5mk2.internal-strip")),QString("PSU shrouds"));
+    QStringList brands; const ComponentDefinition* strimer=nullptr; const ComponentDefinition* xd5=nullptr; const ComponentDefinition* o11=nullptr;
+    for(const auto& part:parts) {
+        brands.append(part.manufacturer);
+        if(part.name=="Lian Li ATX Strimer Plus") strimer=&part;
+        if(part.name=="Corsair Hydro X XD5 RGB Pump/Reservoir Combo") xd5=&part;
+        if(part.name=="Lian Li O11 Dynamic Evo Front Strip") o11=&part;
+    }
+    QVERIFY(strimer && xd5 && o11);
+    QCOMPARE(hardwareCategory(*strimer),QString("Cables"));
+    QCOMPARE(hardwareCategory(*xd5),QString("Pumps")); QCOMPARE(xd5->positions.size(),10);
+    // A lit case strip keeps its strip drawing although "Case lighting" has no artwork of its own.
+    QCOMPARE(hardwareCategory(*o11),QString("Case lighting")); QCOMPARE(hardwareArtworkCategory(*o11),QString("Strips"));
+    for(const auto* raw:{"LianLi","CoolerMaster","ThermalTake","MagniumGear"}) QVERIFY2(!brands.contains(raw),raw);
+    // The type filter lists the categories present, "Other" last.
+    auto listed=parts; auto other=parts.first(); other.id="custom.other"; other.category="Other"; listed.insert(other.id,other);
+    HardwarePicker picker(listed,{},{});
+    auto* type=picker.findChild<QComboBox*>("hardwareCategory");
+    QStringList types; for(int i=0;i<type->count();++i) types.append(type->itemText(i));
+    for(const auto* name:{"Cases","Case lighting","PSU shrouds","Cables","CPU coolers","Light towers","SSD heatsinks"})
+        QVERIFY2(types.contains(name),name);
+    QCOMPARE(types.first(),QString("All types")); QCOMPARE(types.last(),QString("Other"));
 }
 
 void EditorTest::builtInsDoNotCountTowardLimit()
@@ -4710,7 +4740,7 @@ void EditorTest::hardwareIdentityAndSave()
     picker.findChild<QLineEdit*>("hardwareSearch")->setText("NV5 MKII");
     QVERIFY(products->currentItem() && !products->currentItem()->isHidden());
     const auto nv5=picker.component();
-    QCOMPARE(nv5.addresses(),16);QCOMPARE(hardwareCategory(nv5),QString("Strips"));QCOMPARE(hardwareManufacturer(nv5),QString("Phanteks"));
+    QCOMPARE(nv5.addresses(),16);QCOMPARE(hardwareCategory(nv5),QString("PSU shrouds"));QCOMPARE(hardwareManufacturer(nv5),QString("Phanteks"));
     QTemporaryDir directory;LightingWindow window(catalog(),[] {return QVector<ProfileCandidate>{};});
     window.document().addComponent("test.strip");
     const auto first=directory.filePath("first.lighting.json"), second=directory.filePath("second.lighting.json");
@@ -5149,10 +5179,10 @@ void EditorTest::denseHardwareArtwork()
 {
     ComponentDefinition strimer;strimer.id="fixture.strimer";strimer.name="Lian Li GPU Strimer Plus";strimer.category="Strips";
     for(int i=0;i<27;++i){strimer.positions.append({3.*i/26,0});strimer.mapping.append(i);}
-    QCOMPARE(hardwareCategory(strimer),QString("Strips"));QCOMPARE(hardwareArtworkCategory(strimer),QString("Cables"));
+    QCOMPARE(hardwareCategory(strimer),QString("Cables"));QCOMPARE(hardwareArtworkCategory(strimer),QString("Cables"));
     auto duplicatedBrand=strimer;duplicatedBrand.manufacturer="LianLi";duplicatedBrand.name="LianLi Lian Li GPU Strimer Plus";
     QCOMPARE(hardwareName(duplicatedBrand),QString("Lian Li GPU Strimer Plus"));
-    auto legacy=strimer;legacy.category="Graphics cards";QCOMPARE(hardwareCategory(legacy),QString("Strips"));
+    auto legacy=strimer;legacy.category="Graphics cards";QCOMPARE(hardwareCategory(legacy),QString("Cables"));
     QVERIFY(hardwarePreviewLedRadius(strimer,{1,1})<1.);
     for(const auto scale:{QSizeF(.1,.1),QSizeF(1,1),QSizeF(5,.2)})
         QVERIFY(hardwarePreviewLedRadius(strimer,scale)*2.3<60.*scale.width()/26.);

@@ -1,4 +1,5 @@
 #include "HardwareArtwork.h"
+#include <QSet>
 #include "ComponentDraft.h"
 #include <QHash>
 #include "HardwareIdentity.h"
@@ -26,7 +27,10 @@ QString hardwareArtworkCategory(const ComponentDefinition& component)
     const auto identity=component.id+" "+component.name;
     if(identity.contains("strimer",Qt::CaseInsensitive) || identity.contains("strimmer",Qt::CaseInsensitive))return "Cables";
     const auto category=hardwareCategory(component);
-    if(category!="Fans")return category;
+    // Categories without artwork of their own (Case lighting, PSU shrouds ...) still draw a straight row of
+    // LEDs as a strip, as they did while filed under Strips (2026-11-28).
+    static const QSet<QString> drawn{"Strips","RAM","Graphics cards","Keyboards","Mice","Pumps","AiO","Motherboards","Cables"};
+    if(drawn.contains(category))return category;
     QVector<QPointF> points;
     for(int i=0;i<component.positions.size();++i)
         if(!component.nonPhysicalSlots.contains(component.mapping.value(i)))points.append(component.positions[i]);

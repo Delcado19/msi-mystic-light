@@ -2,7 +2,7 @@
     "category": "Fans",
     "id": "hardware.1afa6877aa1b394b",
     "ledCount": 8,
-    "manufacturer": "LianLi",
+    "manufacturer": "Lian Li",
     "mapping": [
         0,
         1,
@@ -13,7 +13,7 @@
         6,
         7
     ],
-    "name": "LianLi SL140 Infinity Inner",
+    "name": "Lian Li SL140 Infinity Inner",
     "positions": [
         [
             0,

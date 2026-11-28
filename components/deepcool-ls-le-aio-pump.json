@@ -1,5 +1,5 @@
 {
-    "category": "AiO",
+    "category": "Pumps",
     "id": "hardware.32a0fa07edb880e5",
     "ledCount": 16,
     "manufacturer": "DeepCool",
@@ -21,7 +21,7 @@
         0,
         15
     ],
-    "name": "DeepCool LS LE AIO Pump",
+    "name": "DeepCool LE520 / LE720 AIO Pump",
     "positions": [
         [
             0,

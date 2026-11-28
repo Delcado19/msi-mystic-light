@@ -1,8 +1,8 @@
 {
-    "category": "Other",
+    "category": "Cases",
     "id": "hardware.9ffbc41d112c50b6",
     "ledCount": 74,
-    "manufacturer": "MagniumGear",
+    "manufacturer": "Magnium Gear",
     "mapping": [
         0,
         1,
@@ -79,7 +79,7 @@
         72,
         73
     ],
-    "name": "MagniumGear Magnium gear Neo Qube 2",
+    "name": "Magnium Gear Neo Qube 2",
     "positions": [
         [
             0,

@@ -2,7 +2,7 @@
     "category": "Fans",
     "id": "hardware.d9a5df995ee6735a",
     "ledCount": 24,
-    "manufacturer": "CoolerMaster",
+    "manufacturer": "Cooler Master",
     "mapping": [
         7,
         6,
@@ -29,7 +29,7 @@
         9,
         8
     ],
-    "name": "CoolerMaster MasterFan 140 Halo",
+    "name": "Cooler Master MasterFan 140 Halo",
     "positions": [
         [
             1.6363636363636362,

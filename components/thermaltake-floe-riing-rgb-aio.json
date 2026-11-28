@@ -2,7 +2,7 @@
     "category": "AiO",
     "id": "hardware.af701437f8b68df9",
     "ledCount": 6,
-    "manufacturer": "ThermalTake",
+    "manufacturer": "Thermaltake",
     "mapping": [
         3,
         4,
@@ -11,7 +11,7 @@
         1,
         0
     ],
-    "name": "ThermalTake Floe Riing RGB AIO",
+    "name": "Thermaltake Floe Riing RGB AIO",
     "positions": [
         [
             1,

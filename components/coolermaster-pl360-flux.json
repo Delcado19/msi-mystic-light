@@ -2,7 +2,7 @@
     "category": "AiO",
     "id": "hardware.604e79b658d77b3e",
     "ledCount": 12,
-    "manufacturer": "CoolerMaster",
+    "manufacturer": "Cooler Master",
     "mapping": [
         0,
         1,
@@ -17,7 +17,7 @@
         10,
         11
     ],
-    "name": "CoolerMaster PL360 Flux",
+    "name": "Cooler Master PL360 Flux",
     "positions": [
         [
             3,

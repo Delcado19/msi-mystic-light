@@ -2,7 +2,7 @@
     "category": "Fans",
     "id": "hardware.8ae7a129eda8cece",
     "ledCount": 30,
-    "manufacturer": "CoolerMaster",
+    "manufacturer": "Cooler Master",
     "mapping": [
         0,
         1,
@@ -35,7 +35,7 @@
         28,
         29
     ],
-    "name": "CoolerMaster Master Fan MF120 Prismatic",
+    "name": "Cooler Master Master Fan MF120 Prismatic",
     "positions": [
         [
             3,

@@ -2,7 +2,7 @@
     "category": "Fans",
     "id": "hardware.026aa8bf86cc1ba3",
     "ledCount": 8,
-    "manufacturer": "CoolerMaster",
+    "manufacturer": "Cooler Master",
     "mapping": [
         6,
         7,
@@ -13,7 +13,7 @@
         3,
         2
     ],
-    "name": "CoolerMaster MasterFan 120AB",
+    "name": "Cooler Master MasterFan 120AB",
     "positions": [
         [
             1,

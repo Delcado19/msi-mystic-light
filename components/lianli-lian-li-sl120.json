@@ -2,7 +2,7 @@
     "category": "Fans",
     "id": "hardware.5c0f289e08013728",
     "ledCount": 16,
-    "manufacturer": "LianLi",
+    "manufacturer": "Lian Li",
     "mapping": [
         0,
         1,
@@ -21,7 +21,7 @@
         14,
         15
     ],
-    "name": "LianLi Lian Li SL120",
+    "name": "Lian Li SL120",
     "positions": [
         [
             0,

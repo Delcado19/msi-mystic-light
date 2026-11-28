@@ -1,8 +1,8 @@
 {
-    "category": "AiO",
+    "category": "Pumps",
     "id": "hardware.4459b46f91cba670",
     "ledCount": 10,
-    "manufacturer": "CoolerMaster",
+    "manufacturer": "Cooler Master",
     "mapping": [
         4,
         3,
@@ -15,7 +15,7 @@
         8,
         9
     ],
-    "name": "CoolerMaster ML240 RGB Pump",
+    "name": "Cooler Master ML240 RGB Pump",
     "positions": [
         [
             0.75,

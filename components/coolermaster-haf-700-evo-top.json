@@ -1,8 +1,8 @@
 {
-    "category": "Other",
+    "category": "Case lighting",
     "id": "hardware.da08e88cd5111b29",
     "ledCount": 6,
-    "manufacturer": "CoolerMaster",
+    "manufacturer": "Cooler Master",
     "mapping": [
         0,
         1,
@@ -11,7 +11,7 @@
         4,
         5
     ],
-    "name": "CoolerMaster HAF 700 Evo Top",
+    "name": "Cooler Master HAF 700 EVO front panel (top)",
     "positions": [
         [
             0,

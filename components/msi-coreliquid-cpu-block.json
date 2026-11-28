@@ -1,5 +1,5 @@
 {
-    "category": "AiO",
+    "category": "Pumps",
     "id": "hardware.d6cacf8ea934b5b1",
     "layers": [
         0,
@@ -25,7 +25,7 @@
         7,
         8
     ],
-    "name": "MSI CoreLiquid CPU Block",
+    "name": "MSI CoreLiquid pump block",
     "positions": [
         [
             0,

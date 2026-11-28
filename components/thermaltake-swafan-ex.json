@@ -2,7 +2,7 @@
     "category": "Fans",
     "id": "hardware.62e54546309feda7",
     "ledCount": 20,
-    "manufacturer": "ThermalTake",
+    "manufacturer": "Thermaltake",
     "mapping": [
         13,
         12,
@@ -25,7 +25,7 @@
         5,
         6
     ],
-    "name": "ThermalTake SWAFAN EX",
+    "name": "Thermaltake SWAFAN EX",
     "positions": [
         [
             1.5,

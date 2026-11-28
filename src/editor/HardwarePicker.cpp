@@ -93,7 +93,10 @@ HardwarePicker::HardwarePicker(const ComponentCatalog& builtIn,const ComponentCa
     auto* searchBar=new QFrame; searchBar->setObjectName("attachSearchBar"); searchBar->setFrameShape(QFrame::StyledPanel);
     auto* searchLayout=new QHBoxLayout(searchBar); searchLayout->setContentsMargins(4,4,4,4); searchLayout->setSpacing(4);
     category_=new QComboBox; category_->setObjectName("hardwareCategory"); category_->setAccessibleName("Component type");
-    category_->addItems({"All types","Fans","Strips","Mice","Keyboards","AiO","Pumps","RAM","Graphics cards","Motherboards","Other"});
+    // The categories present, alphabetical with "Other" last (owner-verified list 2026-11-28 added many).
+    QStringList present; for(const auto& c:products_) if(!present.contains(hardwareCategory(c))) present.append(hardwareCategory(c));
+    present.sort(Qt::CaseInsensitive); if(present.removeAll("Other")) present.append("Other");
+    category_->addItem("All types"); category_->addItems(present);
     manufacturer_=new QComboBox; manufacturer_->setObjectName("hardwareManufacturer"); manufacturer_->setAccessibleName("Manufacturer"); manufacturer_->addItem("All manufacturers");
     QStringList brands; for(const auto& c:products_) if(!brands.contains(hardwareManufacturer(c))) brands.append(hardwareManufacturer(c));
     brands.sort(Qt::CaseInsensitive); manufacturer_->addItems(brands);

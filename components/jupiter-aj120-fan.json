@@ -2,7 +2,7 @@
     "category": "Fans",
     "id": "hardware.d8fe96172ce95cd5",
     "ledCount": 6,
-    "manufacturer": "Jupiter",
+    "manufacturer": "InWin",
     "mapping": [
         4,
         3,
@@ -11,7 +11,7 @@
         0,
         1
     ],
-    "name": "Jupiter AJ120 Fan",
+    "name": "InWin Jupiter AJ120 Fan",
     "positions": [
         [
             0.75,

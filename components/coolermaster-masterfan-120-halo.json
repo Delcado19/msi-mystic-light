@@ -2,7 +2,7 @@
     "category": "Fans",
     "id": "hardware.07457a3ed4460b85",
     "ledCount": 24,
-    "manufacturer": "CoolerMaster",
+    "manufacturer": "Cooler Master",
     "mapping": [
         7,
         6,
@@ -29,7 +29,7 @@
         9,
         8
     ],
-    "name": "CoolerMaster MasterFan 120 Halo",
+    "name": "Cooler Master MasterFan 120 Halo",
     "positions": [
         [
             1.6363636363636362,

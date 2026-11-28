@@ -1,8 +1,8 @@
 {
-    "category": "Other",
+    "category": "RAM accessories",
     "id": "hardware.17e16901fd361626",
     "ledCount": 36,
-    "manufacturer": "ThermalTake",
+    "manufacturer": "Thermaltake",
     "mapping": [
         0,
         1,
@@ -41,7 +41,7 @@
         34,
         35
     ],
-    "name": "ThermalTake Pacific R1",
+    "name": "Thermaltake Pacific R1",
     "positions": [
         [
             0,
