@@ -1,0 +1,57 @@
+{
+    "category": "Strips",
+    "id": "hardware.6ce7661e6dc53877",
+    "ledCount": 9,
+    "manufacturer": "DeepCool",
+    "mapping": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+    ],
+    "name": "DeepCool GH-01 A-RGB",
+    "positions": [
+        [
+            0,
+            0
+        ],
+        [
+            0.375,
+            0
+        ],
+        [
+            0.75,
+            0
+        ],
+        [
+            1.125,
+            0
+        ],
+        [
+            1.5,
+            0
+        ],
+        [
+            1.875,
+            0
+        ],
+        [
+            2.25,
+            0
+        ],
+        [
+            2.625,
+            0
+        ],
+        [
+            3,
+            0
+        ]
+    ],
+    "schemaVersion": 1
+}

@@ -1,0 +1,17 @@
+{
+    "category": "Other",
+    "id": "hardware.92e0d4821d163281",
+    "ledCount": 1,
+    "manufacturer": "Nanoleaf",
+    "mapping": [
+        0
+    ],
+    "name": "Nanoleaf Panel",
+    "positions": [
+        [
+            0,
+            0
+        ]
+    ],
+    "schemaVersion": 1
+}

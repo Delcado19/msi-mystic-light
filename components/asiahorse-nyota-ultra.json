@@ -1,0 +1,57 @@
+{
+    "category": "Fans",
+    "id": "hardware.5b865bff24563601",
+    "ledCount": 9,
+    "manufacturer": "Asiahorse",
+    "mapping": [
+        0,
+        8,
+        1,
+        7,
+        2,
+        3,
+        4,
+        5,
+        6
+    ],
+    "name": "Asiahorse Nyota Ultra",
+    "positions": [
+        [
+            0,
+            0
+        ],
+        [
+            3,
+            0
+        ],
+        [
+            0.375,
+            0.375
+        ],
+        [
+            2.625,
+            0.375
+        ],
+        [
+            0.75,
+            0.75
+        ],
+        [
+            1.125,
+            0.75
+        ],
+        [
+            1.5,
+            0.75
+        ],
+        [
+            1.875,
+            0.75
+        ],
+        [
+            2.25,
+            0.75
+        ]
+    ],
+    "schemaVersion": 1
+}

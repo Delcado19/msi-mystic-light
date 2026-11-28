@@ -76,7 +76,7 @@ QStringList importLegacyHardware(LightingDocument& document,const QString& path,
                 auto definition=ComponentDefinition::fromJson({{"schemaVersion",1},{"id",id},
                     {"name",component.value("DisplayName").toString(component.value("ProductName").toString())},
                     {"ledCount",component.value("LedCount")},{"mapping",component.value("LedMapping")},{"positions",points}});
-                if(state.components.size()>=256) throw std::runtime_error("Component catalog limit reached");
+                if(document.definitionLimitReached(state)) throw std::runtime_error("Component catalog limit reached");
                 QRectF localBounds;
                 for(const auto point:definition.positions) localBounds=localBounds.united(QRectF(point,QSizeF(.0001,.0001)));
                 const auto center=localBounds.center();

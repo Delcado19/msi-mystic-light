@@ -1,0 +1,42 @@
+{
+    "category": "Other",
+    "id": "hardware.b28dce4e8fe7bfbc",
+    "ledCount": 6,
+    "manufacturer": "Asiahorse",
+    "mapping": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+    ],
+    "name": "Asiahorse Hydrus",
+    "positions": [
+        [
+            0,
+            0
+        ],
+        [
+            0,
+            0.6
+        ],
+        [
+            0,
+            1.2
+        ],
+        [
+            0,
+            1.7999999999999998
+        ],
+        [
+            0,
+            2.4
+        ],
+        [
+            0,
+            3
+        ]
+    ],
+    "schemaVersion": 1
+}

@@ -275,7 +275,8 @@ private slots:
     void quickCreateShowsSavedButNotFitting();
     void chaseDisablesUnusedMotion();
     void identifyWithoutSoftwareStaysLocal();
-    void stackedVendorLedsStayAvailable();
+    void vendorProductsShipped();
+    void builtInsDoNotCountTowardLimit();
     void importAndMoveKeepData();
     void componentCanvasInteractions();
     void componentCanvasLayers();
@@ -379,41 +380,17 @@ void EditorTest::periodicEffectsAndGradientStops()
 }
 void EditorTest::hardwareLibrary()
 {
-    QTemporaryDir directory; const auto original=qgetenv("LOCALAPPDATA");
-    const auto restore=qScopeGuard([&] { qputenv("LOCALAPPDATA",original); }); qputenv("LOCALAPPDATA",directory.path().toUtf8());
-    const auto folder=directory.filePath("VortxEngine/app-2.0.0/Signal-x64/Components"); QVERIFY(QDir().mkpath(folder));
-    const QJsonObject source{{"ProductName","Fixture fan"},{"Brand","Test brand"},{"Type","Fan"},{"LedCount",3},
-        {"LedCoordinates",QJsonArray{QJsonArray{100,200},QJsonArray{300,200},QJsonArray{200,400}}},{"LedMapping",QJsonArray{2,0,1}}};
-    auto write=[&](const QString& name,const QJsonObject& data) { QFile file(folder+"/"+name+".json"); QVERIFY(file.open(QIODevice::WriteOnly)); file.write(QJsonDocument(data).toJson()); };
-    write("valid",source);
-    auto strip=source;strip["ProductName"]="Bent fixture strip";strip["Type"]="Strip";write("strip",strip);
-    auto cable=source;cable["ProductName"]="Lian Li GPU Strimer Plus fixture";cable["Type"]="Cable";write("cable",cable);
-    auto d30=source;d30["ProductName"]="Phantek D30-120";d30["Brand"]="Phanteks";write("d30",d30);
-    auto reverse=source;reverse["ProductName"]="Fixture fan Reverse";write("reverse",reverse);
-    auto invalid=source; invalid.insert("ProductName","Malformed mapping"); invalid.insert("LedMapping",QJsonArray{2,2,0}); write("invalid",invalid);
-    auto dedicated=source; dedicated.insert("ProductName","Dedicated RAM"); dedicated.insert("Type","RAM"); write("dedicated",dedicated);
-    HardwarePicker picker(catalog(),{{"Header",{{"channelId","Direct"}},12}},{{"channelId","Direct"}});
+    auto parts=catalog();
+    auto fan=ComponentDefinition::fromJson({{"schemaVersion",1},{"id","hardware.fixture"},{"name","Fixture fan"},{"ledCount",3},
+        {"positions",QJsonArray{QJsonArray{0,0},QJsonArray{3,0},QJsonArray{1.5,3}}},{"mapping",QJsonArray{2,0,1}}});
+    fan.manufacturer="Test brand"; fan.category="Fans"; parts.insert(fan.id,fan);
+    HardwarePicker picker(parts,{{"Header",{{"channelId","Direct"}},12}},{{"channelId","Direct"}});
     auto* list=picker.findChild<QListWidget*>("hardwareProducts");
     picker.findChild<QLineEdit*>("hardwareSearch")->setText("Fixture fan"); QVERIFY(list->currentItem());
-    const auto component=picker.component(); QCOMPARE(component.mapping,QVector<int>({2,0,1})); QCOMPARE(component.positions.size(),3);
-    for(const auto& point:component.positions) QVERIFY(point.x()>=0 && point.x()<=3 && point.y()>=0 && point.y()<=3);
+    QCOMPARE(picker.component().mapping,QVector<int>({2,0,1}));
     picker.findChild<QSpinBox*>("hardwareQuantity")->setValue(5); QVERIFY(!picker.findChild<QPushButton*>("confirmAddHardware")->isEnabled());
-    picker.findChild<QLineEdit*>("hardwareSearch")->setText("Malformed mapping"); QVERIFY(!list->currentItem());
-    picker.findChild<QLineEdit*>("hardwareSearch")->setText("Dedicated RAM"); QVERIFY(!list->currentItem());
-    auto* brand=picker.findChild<QComboBox*>("hardwareManufacturer");brand->setCurrentText("Test brand");
-    picker.findChild<QLineEdit*>("hardwareSearch")->setText("Bent fixture strip");QVERIFY(list->currentItem());
-    const auto straight=picker.component();QCOMPARE(straight.mapping,QVector<int>({2,0,1}));
-    QCOMPARE(straight.positions,QVector<QPointF>({{0,0},{1.5,0},{3,0}}));QCOMPARE(straight.manufacturer,QString("Test brand"));
-    picker.findChild<QLineEdit*>("hardwareSearch")->setText("Strimer Plus fixture");QVERIFY(list->currentItem());
-    const auto rows=picker.component();QCOMPARE(hardwareArtworkCategory(rows),QString("Cables"));
-    QCOMPARE(rows.positions,QVector<QPointF>({{0,0},{3,0},{1.5,3}}));QCOMPARE(rows.mapping,QVector<int>({2,0,1}));
-    auto* category=picker.findChild<QComboBox*>("hardwareCategory");category->setCurrentText("Fans");QVERIFY(!list->currentItem());
-    category->setCurrentText("All hardware");brand->setCurrentText("Phanteks");
-    picker.findChild<QLineEdit*>("hardwareSearch")->setText("D30-120");QVERIFY(list->currentItem());
-    QVERIFY(!list->currentItem()->text().contains("Phanteks Phanteks"));
-    const auto round=picker.component();QCOMPARE(round.mapping,QVector<int>({2,0,1}));
-    for(const auto& point:round.positions) QVERIFY(qAbs(QLineF(point,QPointF(1.3,1.3)).length()-1.3)<.0001);
-    brand->setCurrentText("All manufacturers");picker.findChild<QLineEdit*>("hardwareSearch")->setText("Reverse");QVERIFY(!list->currentItem());
+    auto* category=picker.findChild<QComboBox*>("hardwareCategory");category->setCurrentText("Strips");QVERIFY(!list->currentItem());
+    category->setCurrentIndex(0);auto* brand=picker.findChild<QComboBox*>("hardwareManufacturer");brand->setCurrentText("Test brand");QVERIFY(list->currentItem());
 }
 
 void EditorTest::drawingAndAnimationRegressions()
@@ -1574,9 +1551,6 @@ void EditorTest::builtInCatalogFromFiles()
     for(const auto* id:{"generic.fan.6","generic.fan.8","generic.fan.12","generic.fan.16","generic.strip.8","generic.strip.30","generic.strip.60"})
         QVERIFY2(files.contains(id),id);
     QVERIFY(files.value("generic.fan.6").verification.isEmpty());
-    // Only imports of locally installed vendor metadata ("hardware.*") may be added on top.
-    for(const auto& id:hardwareProducts(files).keys()) QVERIFY2(files.contains(id) || id.startsWith("hardware."),qPrintable(id));
-    for(const auto& id:hardwareProducts(catalog()).keys()) QVERIFY2(id=="test.strip" || id.startsWith("hardware."),qPrintable(id));
     // Round trip keeps the field, and an unknown value is rejected.
     QCOMPARE(ComponentDefinition::fromJson(m25.toJson()).verification,QString("verified"));
     auto json=m25.toJson(); json.insert("verification","maybe");
@@ -2205,20 +2179,44 @@ void EditorTest::identifyWithoutSoftwareStaysLocal()
     window.document().history()->setClean();
 }
 
-void EditorTest::stackedVendorLedsStayAvailable()
+void EditorTest::vendorProductsShipped()
 {
-    // CodeRabbit PR #10 #21: 17+ LEDs on one coordinate exceed the 0..15 layer range; keep the product without layers.
+    // Owner decision 2026-11-28: the vendor profiles formerly read from a local SignalRGB install at run time are
+    // shipped files now; their hardware.* IDs stay, so placed parts keep resolving. The four "Generic ARGB Fan"
+    // profiles were dropped in favour of our generic fans.
+    const auto parts=shippedCatalog(); int vendor=0;
+    for(const auto& part:parts) {
+        if(part.id.startsWith("hardware.")) ++vendor;
+        QVERIFY2(!part.name.startsWith("Generic ARGB Fan") && !part.name.contains("Reverse",Qt::CaseInsensitive),qPrintable(part.name));
+    }
+    QCOMPARE(vendor,193);
+    // The D30 keeps the fan ring the former import built for it.
+    const auto d30=parts.value("hardware.46d5089bf8b021e5"); QCOMPARE(d30.positions.size(),15);
+    for(const auto& point:d30.positions) QVERIFY(qAbs(QLineF(point,QPointF(1.3,1.3)).length()-1.3)<.0001);
+    // A local SignalRGB install no longer adds anything.
     QTemporaryDir temporary; QVERIFY(temporary.isValid());
-    const auto folder=temporary.filePath("VortxEngine/app-1.0.0/Signal-x64/Components"); QVERIFY(QDir().mkpath(folder));
-    QJsonArray coordinates,mapping; for(int i=0;i<20;++i){coordinates.append(QJsonArray{0,0});mapping.append(i);}
-    { QFile out(folder+"/stack.json"); QVERIFY(out.open(QIODevice::WriteOnly));
-      out.write(QJsonDocument(QJsonObject{{"ProductName","Stack Ring"},{"Brand","Test"},{"Type","Fan"},{"LedCount",20},
-          {"LedCoordinates",coordinates},{"LedMapping",mapping}}).toJson()); }
+    const auto folder=temporary.filePath("VortxEngine/app-9.0.0/Signal-x64/Components"); QVERIFY(QDir().mkpath(folder));
+    { QFile out(folder+"/fixture.json"); QVERIFY(out.open(QIODevice::WriteOnly));
+      out.write(QJsonDocument(QJsonObject{{"ProductName","Installed fixture"},{"Brand","Test"},{"Type","Fan"},{"LedCount",3},
+          {"LedCoordinates",QJsonArray{QJsonArray{0,0},QJsonArray{1,0},QJsonArray{2,0}}},{"LedMapping",QJsonArray{0,1,2}}}).toJson()); }
     const auto previous=qgetenv("LOCALAPPDATA");
     const auto restore=qScopeGuard([previous]{qputenv("LOCALAPPDATA",previous);});
     qputenv("LOCALAPPDATA",QDir::toNativeSeparators(temporary.path()).toLocal8Bit());
-    bool found=false; for(const auto& product:hardwareProducts(catalog())) found=found || product.name=="Test Stack Ring";
-    QVERIFY(found);
+    HardwarePicker picker(catalog(),{},{});
+    auto* list=picker.findChild<QListWidget*>("hardwareProducts");
+    picker.findChild<QLineEdit*>("hardwareSearch")->setText("Installed fixture"); QVERIFY(!list->currentItem());
+}
+
+void EditorTest::builtInsDoNotCountTowardLimit()
+{
+    // The 256 cap guards definitions from projects and the user's folder (schema 7, "256 definitions per document");
+    // shipped built-ins counted against it once the library moved out of projects (2026-11-28).
+    auto parts=catalog(); const auto base=parts.first();
+    for(int i=0;i<300;++i) { auto part=base; part.id=QString("bulk.%1").arg(i); parts.insert(part.id,part); }
+    LightingDocument document(parts);
+    for(int i=0;i<256;++i) { auto part=base; part.id=QString("custom.%1").arg(i); document.defineComponent(part); }
+    auto extra=base; extra.id="custom.extra";
+    QVERIFY_EXCEPTION_THROWN(document.defineComponent(extra),std::invalid_argument);
 }
 
 void EditorTest::componentCanvasInteractions()
@@ -2446,7 +2444,7 @@ void EditorTest::glacierOneProduct()
 {
     // Owner hardware test 2026-11-26: 8 addresses; three fan rings share 1-6, the pump ring uses 1-8.
     auto parts=shippedCatalog(); auto copy=parts.first(); copy.id="instance.glacier"; parts.insert(copy.id,copy);
-    const auto products=hardwareProducts(parts);
+    const auto& products=parts;
     QVERIFY(products.contains("phanteks.glacier-one-360m25g2"));
     const auto aio=products.value("phanteks.glacier-one-360m25g2");
     QCOMPARE(aio.addresses(),8); QCOMPARE(aio.positions.size(),26); QCOMPARE(aio.category,QString("AiO"));

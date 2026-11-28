@@ -1,0 +1,42 @@
+{
+    "category": "AiO",
+    "id": "hardware.af701437f8b68df9",
+    "ledCount": 6,
+    "manufacturer": "ThermalTake",
+    "mapping": [
+        3,
+        4,
+        2,
+        5,
+        1,
+        0
+    ],
+    "name": "ThermalTake Floe Riing RGB AIO",
+    "positions": [
+        [
+            1,
+            0
+        ],
+        [
+            2,
+            0
+        ],
+        [
+            0,
+            1
+        ],
+        [
+            3,
+            1
+        ],
+        [
+            1,
+            2
+        ],
+        [
+            2,
+            2
+        ]
+    ],
+    "schemaVersion": 1
+}

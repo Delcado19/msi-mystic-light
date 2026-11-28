@@ -1,0 +1,52 @@
+{
+    "category": "Fans",
+    "id": "hardware.88e4439834a2ce72",
+    "ledCount": 8,
+    "manufacturer": "CoolerOne",
+    "mapping": [
+        0,
+        7,
+        1,
+        6,
+        2,
+        5,
+        3,
+        4
+    ],
+    "name": "CoolerOne Stealth Cpu Fan",
+    "positions": [
+        [
+            1,
+            0
+        ],
+        [
+            2,
+            0
+        ],
+        [
+            0,
+            1
+        ],
+        [
+            3,
+            1
+        ],
+        [
+            0,
+            2
+        ],
+        [
+            3,
+            2
+        ],
+        [
+            1,
+            3
+        ],
+        [
+            2,
+            3
+        ]
+    ],
+    "schemaVersion": 1
+}

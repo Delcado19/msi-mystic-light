@@ -1,0 +1,32 @@
+{
+    "category": "Fans",
+    "id": "hardware.4be77d5d9410286a",
+    "ledCount": 4,
+    "manufacturer": "Corsair",
+    "mapping": [
+        0,
+        3,
+        1,
+        2
+    ],
+    "name": "Corsair ML Fan",
+    "positions": [
+        [
+            1.5,
+            0
+        ],
+        [
+            0,
+            1.5
+        ],
+        [
+            3,
+            1.5
+        ],
+        [
+            1.5,
+            3
+        ]
+    ],
+    "schemaVersion": 1
+}

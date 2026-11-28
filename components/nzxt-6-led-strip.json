@@ -1,0 +1,42 @@
+{
+    "category": "Strips",
+    "id": "hardware.76e0846f741fbc37",
+    "ledCount": 6,
+    "manufacturer": "NZXT",
+    "mapping": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+    ],
+    "name": "NZXT 6 Led Strip",
+    "positions": [
+        [
+            0,
+            0
+        ],
+        [
+            0.6,
+            0
+        ],
+        [
+            1.2,
+            0
+        ],
+        [
+            1.8,
+            0
+        ],
+        [
+            2.4,
+            0
+        ],
+        [
+            3,
+            0
+        ]
+    ],
+    "schemaVersion": 1
+}

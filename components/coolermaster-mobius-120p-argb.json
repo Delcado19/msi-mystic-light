@@ -1,0 +1,52 @@
+{
+    "category": "Fans",
+    "id": "hardware.1adb7bb6c1fdfb2a",
+    "ledCount": 8,
+    "manufacturer": "CoolerMaster",
+    "mapping": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+    ],
+    "name": "CoolerMaster Mobius 120P ARGB",
+    "positions": [
+        [
+            2.25,
+            2.25
+        ],
+        [
+            3,
+            1.5
+        ],
+        [
+            2.25,
+            0.75
+        ],
+        [
+            1.5,
+            0
+        ],
+        [
+            0.75,
+            0.75
+        ],
+        [
+            0,
+            1.5
+        ],
+        [
+            0.75,
+            2.25
+        ],
+        [
+            1.5,
+            3
+        ]
+    ],
+    "schemaVersion": 1
+}

@@ -1,0 +1,42 @@
+{
+    "category": "Fans",
+    "id": "hardware.d8fe96172ce95cd5",
+    "ledCount": 6,
+    "manufacturer": "Jupiter",
+    "mapping": [
+        4,
+        3,
+        5,
+        2,
+        0,
+        1
+    ],
+    "name": "Jupiter AJ120 Fan",
+    "positions": [
+        [
+            0.75,
+            0
+        ],
+        [
+            2.25,
+            0
+        ],
+        [
+            0,
+            1.5
+        ],
+        [
+            3,
+            1.5
+        ],
+        [
+            0.75,
+            3
+        ],
+        [
+            2.25,
+            3
+        ]
+    ],
+    "schemaVersion": 1
+}

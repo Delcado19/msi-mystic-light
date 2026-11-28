@@ -1,0 +1,37 @@
+{
+    "category": "Other",
+    "id": "hardware.0c299055aba54609",
+    "ledCount": 5,
+    "manufacturer": "EZDIY-FAB",
+    "mapping": [
+        0,
+        1,
+        2,
+        3,
+        4
+    ],
+    "name": "EZDIY-FAB ATX Connector",
+    "positions": [
+        [
+            0,
+            3
+        ],
+        [
+            0,
+            2.25
+        ],
+        [
+            0,
+            1.5
+        ],
+        [
+            0,
+            0.75
+        ],
+        [
+            0,
+            0
+        ]
+    ],
+    "schemaVersion": 1
+}

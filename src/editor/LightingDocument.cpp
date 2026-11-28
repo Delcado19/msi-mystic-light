@@ -154,7 +154,6 @@ MissingComponents::MissingComponents(QStringList missing)
 LightingDocument::LightingDocument(ComponentCatalog catalog, QObject* parent, QVector<DeviceProfile> profiles, QString libraryPath)
     : QObject(parent), profiles_(std::move(profiles)), initialCatalog_(std::move(catalog)), libraryPath_(std::move(libraryPath))
 {
-    if (initialCatalog_.size() > 256) throw std::invalid_argument("Catalog limit: 256 definitions");
     state_.components = initialCatalog_;
     // Raster snapshots share storage until modified; bound retained mask history.
     history_.setUndoLimit(40);
@@ -315,7 +314,7 @@ void LightingDocument::defineComponent(const ComponentDefinition& component, boo
     const auto validated = ComponentDefinition::fromJson(component.toJson());
     if (catalog().contains(validated.id) != replace)
         throw std::invalid_argument(replace ? "Unknown component ID" : "Duplicate component ID");
-    if (!replace && catalog().size() >= 256) throw std::invalid_argument("Catalog limit: 256 definitions");
+    if (!replace && definitionLimitReached(state_)) throw std::invalid_argument("Catalog limit: 256 definitions");
     edit(replace ? "Edit component definition" : "Add component definition", [&](LightingState& state) {
         state.components.insert(validated.id, validated);
     });
@@ -348,13 +347,21 @@ void LightingDocument::setComponentGeometry(const QUuid& id, const QVector<QPoin
         const QString localId = "instance." + id.toString(QUuid::WithoutBraces);
         if (placement->componentId != localId && state.components.contains(localId))
             throw std::invalid_argument("Device geometry ID already exists");
-        if (!state.components.contains(localId) && state.components.size() >= 256)
+        if (!state.components.contains(localId) && definitionLimitReached(state))
             throw std::invalid_argument("Catalog limit: 256 definitions");
         definition.id = localId;
         definition = ComponentDefinition::fromJson(definition.toJson());
         state.components.insert(localId, definition);
         placement->componentId = localId;
     });
+}
+
+bool LightingDocument::definitionLimitReached(const LightingState& state) const
+{
+    qsizetype added = 0;
+    for (auto it = state.components.cbegin(); it != state.components.cend(); ++it)
+        if (!initialCatalog_.contains(it.key())) ++added;
+    return added >= 256;
 }
 
 ComponentCatalog LightingDocument::customComponents() const

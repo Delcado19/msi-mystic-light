@@ -1,0 +1,52 @@
+{
+    "category": "Fans",
+    "id": "hardware.b5e2baad94ab088d",
+    "ledCount": 8,
+    "manufacturer": "Asiahorse",
+    "mapping": [
+        0,
+        7,
+        1,
+        6,
+        2,
+        3,
+        4,
+        5
+    ],
+    "name": "Asiahorse Cosmiq",
+    "positions": [
+        [
+            0,
+            0
+        ],
+        [
+            3,
+            0
+        ],
+        [
+            0,
+            0.6
+        ],
+        [
+            3,
+            0.6
+        ],
+        [
+            0.6,
+            1.2
+        ],
+        [
+            1.2,
+            1.2
+        ],
+        [
+            1.7999999999999998,
+            1.2
+        ],
+        [
+            2.4,
+            1.2
+        ]
+    ],
+    "schemaVersion": 1
+}

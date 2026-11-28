@@ -1,0 +1,57 @@
+{
+    "category": "AiO",
+    "id": "hardware.b29f5e29889a5ddb",
+    "ledCount": 9,
+    "manufacturer": "GAMDIAS",
+    "mapping": [
+        7,
+        8,
+        0,
+        6,
+        1,
+        5,
+        2,
+        4,
+        3
+    ],
+    "name": "GAMDIAS E2 CHIONE Pump",
+    "positions": [
+        [
+            0,
+            0
+        ],
+        [
+            1,
+            0
+        ],
+        [
+            2,
+            0
+        ],
+        [
+            0,
+            1
+        ],
+        [
+            3,
+            1
+        ],
+        [
+            0,
+            2
+        ],
+        [
+            3,
+            2
+        ],
+        [
+            1,
+            3
+        ],
+        [
+            2,
+            3
+        ]
+    ],
+    "schemaVersion": 1
+}

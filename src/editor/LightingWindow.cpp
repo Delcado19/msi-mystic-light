@@ -2146,7 +2146,7 @@ void LightingWindow::addHeaderComponents(const QString& preselect)
         auto component=picker.component(); const int count=picker.quantity();
         if (document_.hasComponentLibrary() && !document_.catalog().contains(component.id)) component.id=document_.registerComponent(component);
         document_.edit("Attach hardware",[&](LightingState& state) {
-            if(!state.components.contains(component.id) && state.components.size()>=256) throw std::invalid_argument("Component definition limit reached");
+            if(!state.components.contains(component.id) && document_.definitionLimitReached(state)) throw std::invalid_argument("Component definition limit reached");
             if(!state.components.contains(component.id)) state.components.insert(component.id,component);
             auto updated=assignment;
             QRectF bounds; for(const auto& point:component.positions) bounds=bounds.united(QRectF(point,QSizeF(.001,.001)));
@@ -2248,7 +2248,7 @@ ComponentEditorPage* LightingWindow::componentPage()
 {
     // Built lazily: the built-in product list reads installed component metadata from disk.
     if (!componentPage_) {
-        componentPage_=new ComponentEditorPage(document_,hardwareProducts(document_.installedCatalog()),applicationPages_);
+        componentPage_=new ComponentEditorPage(document_,document_.installedCatalog(),applicationPages_);
         componentPage_->ensureLibrary=[this] { return ensureComponentFolder(); };
         undoGroup_->addStack(componentPage_->undoStack());
         applicationPages_->addWidget(componentPage_);

@@ -6,16 +6,12 @@
 #include <QButtonGroup>
 #include <QToolButton>
 #include <QComboBox>
-#include <QCryptographicHash>
 #include <QDialogButtonBox>
-#include <QDirIterator>
-#include <QFile>
 #include <QFormLayout>
 #include <QStyle>
 #include <QStandardItemModel>
 #include <QHBoxLayout>
 #include <QFrame>
-#include <QJsonArray>
 #include <QJsonDocument>
 #include <QLabel>
 #include <QLineEdit>
@@ -26,21 +22,11 @@
 #include <QSet>
 #include <QSpinBox>
 #include <QVBoxLayout>
-#include <QVersionNumber>
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
 
 namespace {
-ComponentDefinition generic(const QString& id,const QString& name,int count,bool fan)
-{
-    ComponentDefinition c; c.id=id; c.name=name;
-    for(int i=0;i<count;++i) {
-        const double angle=6.283185307179586*i/count;
-        c.positions.append(fan ? QPointF(1.3+1.3*std::cos(angle),1.3+1.3*std::sin(angle)) : QPointF(i*.4,0)); c.mapping.append(i);
-    }
-    return c;
-}
 QIcon productIcon(const ComponentDefinition& c)
 {
     QPixmap pixmap(112,88);pixmap.fill(Qt::transparent);QPainter painter(&pixmap);
@@ -65,73 +51,6 @@ QIcon productIcon(const ComponentDefinition& c)
     } else drawHardwareArtwork(painter,category,bounds);
     return QIcon(pixmap);
 }
-void installedProducts(ComponentCatalog& products)
-{
-    QDir engine(qEnvironmentVariable("LOCALAPPDATA")+"/VortxEngine");
-    auto versions=engine.entryList({"app-*"},QDir::Dirs|QDir::NoDotAndDotDot);
-    std::sort(versions.begin(),versions.end(),[](const QString& a,const QString& b) { return QVersionNumber::fromString(a.mid(4))>QVersionNumber::fromString(b.mid(4)); });
-    for(const auto& version:versions) {
-        const auto directory=engine.filePath(version+"/Signal-x64/Components"); if(!QDir(directory).exists()) continue;
-        QDirIterator files(directory,{"*.json"},QDir::Files,QDirIterator::Subdirectories);
-        while(files.hasNext() && products.size()<2000) {
-            QFile file(files.next()); if(file.size()>128*1024 || !file.open(QIODevice::ReadOnly)) continue;
-            const auto bytes=file.read(128*1024+1); if(bytes.size()>128*1024 || file.error()!=QFileDevice::NoError) continue; const auto json=QJsonDocument::fromJson(bytes).object();
-            const auto product=json.value("ProductName").toString().trimmed(), brand=json.value("Brand").toString().trimmed();
-            if(product.isEmpty()) continue;
-            if(product.contains("Reverse",Qt::CaseInsensitive)) continue;
-            const auto displayName=(product.startsWith(brand,Qt::CaseInsensitive) || (brand=="Phanteks" && product.startsWith("Phantek ",Qt::CaseInsensitive)) ? product : brand+" "+product).trimmed().left(160);
-            const auto count=json.value("LedCount"); const double number=count.toDouble(-1);
-            if(number<1 || number>120 || std::floor(number)!=number) continue;
-            const auto type=json.value("Type").toString().toLower();
-            if(type.contains("ram") || type.contains("gpu") || type.contains("motherboard")) continue;
-            auto coordinates=json.value("LedCoordinates").toArray(), mapping=json.value("LedMapping").toArray();
-            if(coordinates.size()<number || mapping.size()<number) continue;
-            while(coordinates.size()>number) coordinates.removeLast(); while(mapping.size()>number) mapping.removeLast();
-            try {
-                // Import only validated geometry/mapping metadata. No upstream images, scripts or drivers are copied.
-                auto c=ComponentDefinition::fromJson({{"schemaVersion",1},{"id","hardware."+QString::fromLatin1(QCryptographicHash::hash(bytes,QCryptographicHash::Sha256).toHex().left(16))},
-                    {"name",displayName}, {"ledCount",number},{"positions",coordinates},{"mapping",mapping}});
-                double left=1e100,top=1e100,right=-1e100,bottom=-1e100;
-                for(const auto& point:c.positions) {
-                    if(std::abs(point.x())>100000 || std::abs(point.y())>100000) throw std::invalid_argument("Invalid product coordinates");
-                    left=std::min(left,point.x()); top=std::min(top,point.y()); right=std::max(right,point.x()); bottom=std::max(bottom,point.y());
-                }
-                const double scale=3.0/std::max(1.0,std::max(right-left,bottom-top));
-                for(auto& point:c.positions) point=(point-QPointF(left,top))*scale;
-                c.manufacturer=brand.isEmpty() ? "Generic" : brand;
-                c.category=type.contains("fan") ? "Fans" : type.contains("strip") ? "Strips" : type.contains("keyboard") ? "Keyboards" : type.contains("mouse") ? "Mice" : type.contains("aio") ? "AiO" : type.contains("pump") ? "Pumps" : hardwareCategory(c);
-                // The local D30 metadata is a narrow strip diagram; use a fan footprint, preserving addresses and permutation.
-                if(product.contains("D30-120",Qt::CaseInsensitive)) {
-                    const auto ring=generic(c.id,c.name,int(c.positions.size()),true); c.positions=ring.positions;
-                }
-                // Multi-row Strimer cables retain their physical rows; only ordinary strips use a straight template.
-                if(c.category=="Strips" && hardwareArtworkCategory(c)!="Cables") {
-                    for(int i=0;i<c.positions.size();++i) c.positions[i]={3.0*i/std::max(1,int(c.positions.size())-1),0};
-                }
-                // LEDs on an identical coordinate sit behind each other (SWAFAN and Freezer 36 rings, CoreLiquid
-                // LED 4/5, Vertagear SL5000): keep positions for sampling, separate them by layer. Computed after
-                // the D30/strip templates, which make every position distinct.
-                // More than 16 LEDs on one point exceed the 0..15 layer range: keep the product without layers
-                // instead of dropping it in the catch below (CodeRabbit PR #10).
-                const auto layers=overlapLayers(c.positions);
-                if(std::all_of(layers.cbegin(),layers.cend(),[](int layer){return layer<=15;})) c.layers=layers;
-                products.insert(c.id,ComponentDefinition::fromJson(c.toJson()));
-            } catch(const std::exception&) { /* Malformed local metadata is not a usable hardware definition. */ }
-        }
-        break;
-    }
-}
-}
-ComponentCatalog hardwareProducts(const ComponentCatalog& catalog)
-{
-    // Built-in definitions are shipped files in components/ only (plan 2026-11-27 Task 4); the code adds
-    // just the validated imports of locally installed vendor metadata ("hardware.*").
-    auto products=catalog;
-    installedProducts(products);
-    for(auto it=products.begin();it!=products.end();) {
-        if(hardwareCategory(*it)=="Fans" && it->name.contains("Reverse",Qt::CaseInsensitive)) it=products.erase(it); else ++it;
-    }
-    return products;
 }
 namespace {
 constexpr int sectionRole = Qt::UserRole + 1; // "section" header rows, "create" row
@@ -147,7 +66,8 @@ HardwarePicker::HardwarePicker(const ComponentCatalog& builtIn,const ComponentCa
     :QDialog(parent),headers_(headers)
 {
     setObjectName("hardwarePicker"); setWindowTitle("Attach component"); resize(720,680);
-    products_=hardwareProducts(builtIn);
+    // Vendor profiles are shipped files since 2026-11-28 (owner decision); no local SignalRGB install is read.
+    products_=builtIn;
     for(const auto& definition:user) { products_.insert(definition.id,definition); user_.insert(definition.id); }
     // Per-placement copies (instance.*, restored.*) are variants of placed parts, not products to add;
     // they showed one AiO twice in Add hardware (owner finding 2026-11-26). They stay in the Component Editor.

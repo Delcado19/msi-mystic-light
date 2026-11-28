@@ -1,0 +1,52 @@
+{
+    "category": "Fans",
+    "id": "hardware.2842ce8c309a783d",
+    "ledCount": 8,
+    "manufacturer": "Valkyrie",
+    "mapping": [
+        0,
+        7,
+        1,
+        6,
+        2,
+        5,
+        3,
+        4
+    ],
+    "name": "Valkyrie X12 Fan",
+    "positions": [
+        [
+            1,
+            0
+        ],
+        [
+            2,
+            0
+        ],
+        [
+            0,
+            1
+        ],
+        [
+            3,
+            1
+        ],
+        [
+            0,
+            2
+        ],
+        [
+            3,
+            2
+        ],
+        [
+            1,
+            3
+        ],
+        [
+            2,
+            3
+        ]
+    ],
+    "schemaVersion": 1
+}

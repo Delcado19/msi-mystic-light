@@ -107,6 +107,9 @@ public:
     QUuid creationParent(const QUuid& selection) const;
     QUuid importImage(const QString& fileName, const QUuid& parent = {});
     void defineComponent(const ComponentDefinition& component, bool replace = false);
+    // True when state holds 256 definitions besides the shipped built-ins. The cap guards what projects and the
+    // user's folder bring in (schema 7, "256 definitions per document"); built-ins are trusted files (2026-11-28).
+    bool definitionLimitReached(const LightingState& state) const;
     // Isolates geometry for one placement; physical LED count and wire order stay unchanged.
     // Display layers (Component Editor) are replaced when given, otherwise kept.
     void setComponentGeometry(const QUuid& placement, const QVector<QPointF>& positions,

@@ -125,10 +125,16 @@ exit is at 6 o'clock. The first pair is near 5 and 7 o'clock, the second near
 layout, assign four M25 instances and the strip to start at address 1. See
 [JARGB2 topology](JARGB2_TOPOLOGY_TEST.md) for the observations.
 
-Installed metadata is read from the newest installed VortxEngine component folder,
-with bounded reads and topology validation. No upstream scripts, effects, drivers,
-artwork or network resources are loaded. Imported geometry is normalized to layout
-units without changing LED order. A selected external product is registered in the per-user library when it is added.
+Vendor products (`hardware.*`) are shipped files in `components/` since 2026-11-28.
+They were converted once from the SignalRGB 2.5.86 component metadata (geometry,
+mapping and LED count only; no scripts, effects, drivers or artwork) by the app's
+former import, so positions, layers and IDs are unchanged and placed parts keep
+resolving. The app no longer reads a local SignalRGB installation. The four
+"Generic ARGB Fan" profiles were dropped in favour of the built-in generic fans.
+
+The 256-definition cap counts only definitions that a project or the user's folder
+brings in, not the shipped built-ins (schema 7 introduced it as "256 definitions per
+document"; it became app-wide when the library moved out of projects).
 
 Each accepted quantity is one validated undo transaction. Header capacity and fixed
 counts are checked in the picker and by the document. Wiring reorders a
@@ -558,9 +564,9 @@ workspaces or closing the window.
   can still click them). Ctrl+PgUp / Ctrl+PgDn move the selection one layer back or
   front. Layers are stored as the optional `layers` array of a definition and only
   written when an LED is on a layer above 1; empty layers are dropped on save. The
-  SignalRGB import puts the n-th LED on an already used coordinate on layer n (SWAFAN,
-  ARCTIC Freezer 36, MSI CoreLiquid block, Vertagear SL5000). Layout and Effects ignore
-  layers.
+  shipped vendor files keep the layers the former SignalRGB import gave them: the n-th
+  LED on an already used coordinate sits on layer n (SWAFAN, ARCTIC Freezer 36, MSI
+  CoreLiquid block, Vertagear SL5000). Layout and Effects ignore layers.
 - **Save** overwrites the selected library entry in place (it no longer forks
   `<id>.<hash>` variants); the open layout's copy updates in the same undoable edit.
 - **Delete** removes a library entry after confirmation. It is refused while the open
@@ -1060,10 +1066,9 @@ bar appears. It remains hidden when navigation is unnecessary.
 
 Hardware display names omit Black/White housing color. The picker merges entries
 only when the normalized model, LED geometry, mapping and other metadata match.
-Saved component IDs, geometry and mappings are unchanged. The picker reads validated
-geometry from the latest locally installed SignalRGB Components directory; this is
-not a bundled SignalRGB driver or comprehensive device support. On the development
-machine, the filtered picker exposes 197 imported definitions after deduplication.
+Saved component IDs, geometry and mappings are unchanged. The 193 shipped vendor
+definitions are geometry only; they are not a bundled SignalRGB driver or
+comprehensive device support.
 
 ### Detailed hardware artwork
 

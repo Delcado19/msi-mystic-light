@@ -1,0 +1,68 @@
+{
+    "category": "AiO",
+    "id": "hardware.d6cacf8ea934b5b1",
+    "layers": [
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0
+    ],
+    "ledCount": 9,
+    "manufacturer": "MSI",
+    "mapping": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+    ],
+    "name": "MSI CoreLiquid CPU Block",
+    "positions": [
+        [
+            0,
+            0
+        ],
+        [
+            1.5,
+            0
+        ],
+        [
+            3,
+            0
+        ],
+        [
+            1.5,
+            1.5
+        ],
+        [
+            1.5,
+            1.5
+        ],
+        [
+            0,
+            1.5
+        ],
+        [
+            0,
+            3
+        ],
+        [
+            1.5,
+            3
+        ],
+        [
+            3,
+            3
+        ]
+    ],
+    "schemaVersion": 1
+}

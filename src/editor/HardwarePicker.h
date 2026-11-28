@@ -11,9 +11,6 @@ class QPushButton;
 class QSpinBox;
 #include <QSet>
 #include <functional>
-// Every built-in product the picker offers: the given catalog plus validated imports of locally installed
-// SignalRGB metadata ("hardware.*"), without reverse fan variants. Built-ins themselves are files only.
-ComponentCatalog hardwareProducts(const ComponentCatalog& catalog);
 // One header in the Attach dialog. kind is "5 V ARGB" / "12 V RGB"; an unsupported header is listed but
 // cannot be chosen, with reason as its tooltip (plan 2026-11-27 Task 6).
 struct HeaderChoice { QString name; QVariantMap identity; int remaining=0, required=0; QString kind; bool supported=true; QString reason; };

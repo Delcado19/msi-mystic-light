@@ -1,0 +1,52 @@
+{
+    "category": "Fans",
+    "id": "hardware.19cf6a37d069c6dd",
+    "ledCount": 8,
+    "manufacturer": "Corsair",
+    "mapping": [
+        6,
+        7,
+        5,
+        0,
+        4,
+        1,
+        3,
+        2
+    ],
+    "name": "Corsair ML Fan - 8 Led",
+    "positions": [
+        [
+            1,
+            0
+        ],
+        [
+            2,
+            0
+        ],
+        [
+            0,
+            1
+        ],
+        [
+            3,
+            1
+        ],
+        [
+            0,
+            2
+        ],
+        [
+            3,
+            2
+        ],
+        [
+            1,
+            3
+        ],
+        [
+            2,
+            3
+        ]
+    ],
+    "schemaVersion": 1
+}

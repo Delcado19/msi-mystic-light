@@ -1,0 +1,52 @@
+{
+    "category": "Fans",
+    "id": "hardware.a0bfca94c2a4d117",
+    "ledCount": 8,
+    "manufacturer": "Jungle Leopard",
+    "mapping": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+    ],
+    "name": "Jungle Leopard Interstellar V3",
+    "positions": [
+        [
+            0.6,
+            0
+        ],
+        [
+            0.3,
+            0.3
+        ],
+        [
+            0,
+            0.6
+        ],
+        [
+            0,
+            1.2
+        ],
+        [
+            0,
+            1.7999999999999998
+        ],
+        [
+            0,
+            2.4
+        ],
+        [
+            0.3,
+            2.6999999999999997
+        ],
+        [
+            0.6,
+            3
+        ]
+    ],
+    "schemaVersion": 1
+}
