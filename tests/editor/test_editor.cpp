@@ -2465,6 +2465,14 @@ void EditorTest::productPhotosByCategory()
     QCOMPARE(image(byName("Thermaltake Pacific R1")),image(byName("ADATA XPG Lancer Blade RGB / 8 LEDs")));
     QCOMPARE(image(byName("EZDIY-FAB ARGB DDR Memory RAM Cooler")),image(byName("ADATA XPG Lancer Blade RGB / 8 LEDs")));
     QCOMPARE(image(byName("Phanteks Halos Lux Digital")),image(byName("Generic fan / 12 addresses")));
+    // Light panels (owner photo 2026-11-28), also the LC100 whose LEDs sit in one row.
+    const auto panel=image(byName("Nanoleaf Panel")); QVERIFY(!panel.isNull());
+    QCOMPARE(image(byName("Corsair LC100 Panel")),panel); QCOMPARE(image(byName("Misc Hexagon Wall Panel")),panel);
+    QVERIFY(!image(byName("Xilence M.2 ARGB Cover")).isNull()); // SSD heatsink (owner photo 2026-11-28)
+    // Chair lighting kits show the chair (owner photo 2026-11-28), also when their LEDs sit in one row.
+    const auto chair=image(byName("Vertagear RGB Bottom Kit (Underglow)")); QVERIFY(!chair.isNull());
+    QCOMPARE(image(byName("Vertagear PL4500 RGB Top Kit (Chair Front and Back)")),chair);
+    QCOMPARE(image(byName("Vertagear SL5000 RGB Top Kit (Chair Front and Back)")),chair);
     QVERIFY(image(cpu)!=image(gpu)); // each water block has its own photo
     QVERIFY(image(gpu)!=image(byName("Gigabyte RTX 5080 AERO OC / logo")));
     // Mainboards get the mainboard photo; the MSI I/O shield part keeps its I/O shield photo.

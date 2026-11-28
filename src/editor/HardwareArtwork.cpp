@@ -30,7 +30,7 @@ QString hardwareArtworkCategory(const ComponentDefinition& component)
     // Only parts that can physically be a bar of LEDs draw a straight row as a strip (Case lighting, PSU
     // shrouds ... were filed under Strips before 2026-11-28). A water block, case or cooler never becomes a strip
     // (owner report 2026-11-28: the Corsair GPU water block was drawn as one).
-    static const QSet<QString> stripLike{"Fans","Case lighting","PSU shrouds","GPU holders","Light panels","Light towers","Chairs","Other"};
+    static const QSet<QString> stripLike{"Fans","Case lighting","PSU shrouds","GPU holders","Light towers","Other"};
     if(!stripLike.contains(category))return category;
     QVector<QPointF> points;
     for(int i=0;i<component.positions.size();++i)
@@ -53,7 +53,7 @@ QPixmap hardwarePreviewPhoto(const ComponentDefinition& component)
         {"RAM","ram_rgb_fv"},{"Graphics cards","gpu_rgb_fv"},{"Keyboards","keyboard_rgb_fv"},
         {"Mice","mouse_rgb_fv"},{"AiO","aio_240_rgb_fv"},{"Motherboards","mainboard_fv"},{"Cases","pc_case_fv"},
         {"Water blocks","cpu_waterblock_fv"},{"CPU coolers","cpu_cooler_fv"},
-        {"RAM accessories","ram_rgb_fv"},{"Fan frames","fan_120_rgb_fv"}};
+        {"RAM accessories","ram_rgb_fv"},{"Fan frames","fan_120_rgb_fv"},{"Light panels","wall_panel_fv"},{"SSD heatsinks","ssd_cooler_fv"},{"Chairs","gaming_chair_fv"}};
     const auto category=hardwareArtworkCategory(component);
     auto name=photos.value(category);
     // Owner photos 2026-11-28: the MSI I/O shield part lights only the I/O cover; GPU water blocks have their own.
