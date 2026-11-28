@@ -92,6 +92,41 @@ Wireless findings 2026-11-26 (owner present; raw captures stay local because the
   (`ScreenLight`, 480x270 every 33 ms into a colour grid) exists but has no visible UI entry; where its
   output goes was not traced.
 
+Owner research review 2026-11-28 (owner files: engineering brief, German research report, FCC RF exposure
+report SSP24100166-3E, FCC internal photos of FCC ID 2AY3H-AK35IV3; kept local). The brief did not inspect
+this repository; its "highest priority" test (music sync over the dongle) was already done here with a
+negative result (levels, no colours), and its open wireless questions are answered by the firmware
+analysis above.
+- FCC model scope: main model AK35I V3 MAX; AK35I V4 is one of eight listed series models. Everything below
+  is REFERENCE (V3 MAX sample, hardware V1.0), not verified on the owner's V4. FCC report: DC 3.7 V battery,
+  8000 mAh, USB 5 V charging, BLE and 2.4 GHz RF, PCB antenna, 2402-2480 MHz. The V4 is advertised with
+  10,000 mAh, so its packs differ.
+- Main MCU: the USB daughterboard is printed "SG8961-HFD80CP100-TYPE_C", the same HFD80CP100 that
+  fpb/ajazz-ak820-pro documents for the AK820 Pro (described there as an SN32F299 clone); this matches the
+  SN32F29x image in the vendor updater. Main PCB "SG-00283 Ver:02 / SG98I-RGB-HFD", dated 2024-08-15, with
+  a separate radio module (QFN, crystal, PCB antenna), a Puya SPI flash (U6), an SOIC-8 U11 that looks like
+  an 8563-type RTC (INFERRED from the photo) and BAT/CAP/NUM indicator LEDs. Display "N14-2413THBIG09-C08",
+  1.14 inch TFT.
+- Batteries (REFERENCE): two Li-ion packs type 606090 (6 x 60 x 90 mm), 4000 mAh, 3.7 V, 14.8 Wh, charge
+  limit 4.2 V, maker Shenzhen Hengchuang Energy, produced 2024-07/08, each with its own protection board and
+  a small plug. One pack has three wires (red +, black -, yellow, most likely an NTC), the other two. Packs
+  appear replaceable without soldering; confirm type, size, plug and pinout on the V4 before ordering.
+- USB-C and two slide switches sit on the daughterboard, joined to the main PCB by a ribbon cable.
+- Charger IC: near the ribbon connector on the main PCB (inductor, tantalum capacitors); not legible on
+  any photo. Whether it stops below 100 % or bypasses the battery on USB is unknown. The owner suspects no
+  charge limit; keeping the cable plugged in for live RGB holds the battery at full charge.
+- OpenRGB MR !3397 (Corsair K70 Core RGB TKL Wireless through the Slipstream receiver): fixes host-side
+  addressing (control flag 0x08 vs. data), separate TX/RX buffers, endpoint re-open after sleep and
+  keepalive/re-init after wake. Not merged in upstream OpenRGB as of 2026-11-28 (no 2B00/2B02 in the
+  CorsairPeripheralV2 detector; generic Slipstream support exists). Not transferable to this keyboard:
+  Corsair firmware has a volatile software mode over RF, the AK35I V4 wireless dispatcher has none (see the
+  firmware analysis above). The sleep, re-open and keepalive lessons apply to our wired driver.
+- Custom firmware is the only theoretical route to live wireless RGB (same MCU as the AK820 Pro, which has
+  a QMK port). Rough limit: 32-byte RF frames, the vendor's per-key table needs 22 packets in ~0.5 s and
+  music packets arrive every 30 ms; a 105-key frame needs about 15 packets, so about 2 frames/s
+  (estimate, not measured), plus the risk of an unrecoverable keyboard (bootloader and recovery unknown).
+  Not pursued.
+
 ## 2. Identity, transport, exact matching
 
 | Property | Wired | Receiver |
