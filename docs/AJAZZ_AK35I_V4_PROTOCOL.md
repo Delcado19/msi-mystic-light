@@ -130,8 +130,11 @@ analysis above.
   dark; after switching to the dongle the keyboard showed its stored lighting (uniform built-in mode), not the
   last USB frame. The volatile USB frame is NOT kept on battery, so there is no flash-free static colour over RF.
 - Owner test 2026-11-28 (vendor software over the dongle): a User Lighting per-key table, then Lighting Mode
-  Breath: Breath lights every key in its own effect colour; the stored per-key colours are not used. Other
-  effects (Ripples, Flowing, ...) not tested yet.
+  Breath: Breath lights every key in its own effect colour; the stored per-key colours are not used. Follow-up
+  the same day (Esc red, Space green, numpad Enter blue; effects with Colorful off and a magenta colour,
+  reactive effects triggered by key presses): every effect tried replaced the whole keyboard's lighting; none
+  animated the stored per-key colours. Built-in effects and the per-key table are separate colour sources,
+  so "own colours plus built-in motion over RF" is not available on this firmware.
 
 ## 2. Identity, transport, exact matching
 
