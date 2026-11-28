@@ -30,5 +30,6 @@
     <file>photos/pc_case_fv.png</file>
     <file>photos/cpu_waterblock_fv.png</file>
     <file>photos/gpu_waterblock_fv.png</file>
+    <file>photos/cpu_cooler_fv.png</file>
   </qresource>
 </RCC>

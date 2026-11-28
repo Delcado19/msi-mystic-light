@@ -2460,7 +2460,7 @@ void EditorTest::productPhotosByCategory()
     QCOMPARE(hardwareArtworkCategory(gpu),QString("Water blocks")); // a row of LEDs, but not a strip
     QCOMPARE(hardwareArtworkCategory(strip),QString("Strips"));     // case lighting keeps its strip drawing
     const auto image=[](const ComponentDefinition& part){ return hardwarePreviewPhoto(part).toImage(); };
-    QVERIFY(!image(cpu).isNull()); QVERIFY(!image(gpu).isNull()); QVERIFY(!image(housing).isNull());
+    QVERIFY(!image(cpu).isNull()); QVERIFY(!image(gpu).isNull()); QVERIFY(!image(housing).isNull()); QVERIFY(!image(byName("DeepCool AK400 Heatsink")).isNull()); // CPU air coolers
     QVERIFY(image(cpu)!=image(gpu)); // each water block has its own photo
     QVERIFY(image(gpu)!=image(byName("Gigabyte RTX 5080 AERO OC / logo")));
     // Mainboards get the mainboard photo; the MSI I/O shield part keeps its I/O shield photo.
