@@ -1013,12 +1013,16 @@ void LightingDocument::load(const QString& fileName, const QJsonArray& playbackD
     std::unique_ptr<QLockFile> migrationLock;
     auto custom = readLibrary(libraryPath_, initialCatalog_);
     bool migrated = false;
+    QSet<QString> embedded; // definitions the project file itself brings along
     if (schema >= 25) {
         // Embedded definitions (saved without a library) are handled like the service's playback ones.
         auto bundledDefinitions = playbackDefinitions;
         if (root.contains("components")) {
             if (!root.value("components").isArray()) throw std::invalid_argument("Invalid embedded component catalog");
-            for (const auto& entry : root.value("components").toArray()) bundledDefinitions.append(entry);
+            for (const auto& entry : root.value("components").toArray()) {
+                bundledDefinitions.append(entry);
+                embedded.insert(entry.toObject().value("id").toString());
+            }
         }
         if (bundledDefinitions.size() > 256) throw std::invalid_argument("Too many playback component definitions");
         QSet<QString> bundled;
@@ -1277,7 +1281,10 @@ void LightingDocument::load(const QString& fileName, const QJsonArray& playbackD
     bool adopted = false;
     for (const auto& placement : candidate.placements) {
         auto copy = candidate.components.find(placement.componentId);
-        if (copy == candidate.components.end() || !copy->baseId.isEmpty() || !isPlacementCopy(*copy) || !custom.contains(copy->id)) continue;
+        // Only copies the folder alone holds; an embedded copy is already adopted (else an unmatched one would
+        // mark the project unsaved on every open, final review 2026-11-28).
+        if (copy == candidate.components.end() || !copy->baseId.isEmpty() || !isPlacementCopy(*copy) ||
+            !custom.contains(copy->id) || embedded.contains(copy->id)) continue;
         adopted = true;
         auto products = initialCatalog_;
         for (const auto& definition : custom) if (!isPlacementCopy(definition)) products.insert(definition.id, definition);

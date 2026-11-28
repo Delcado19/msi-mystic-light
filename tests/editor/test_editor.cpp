@@ -1335,6 +1335,15 @@ void EditorTest::projectsFromEarlierBuildsOpen()
     QCOMPARE(document.catalog().value(copy.id).positions,copy.positions); // the project keeps its copy
     LightingDocument reopened(catalog(),nullptr,{},folder); reopened.load(path);
     QCOMPARE(reopened.catalog().value(reopened.state().placements[0].componentId).positions,copy.positions);
+    // A copy without a matching product, already embedded but still in the folder too: opening must not mark
+    // the project unsaved every time (final review 2026-11-28).
+    auto orphan=copy; orphan.id="restored.y"; orphan.name="Unknown mouse"; orphan.manufacturer.clear(); orphan.mapping={0,1,2};
+    orphan.positions={{0,0},{1,0},{2,0}}; writeComponentFile(folder,orphan);
+    const auto second=temporary.filePath("orphan.lighting.json");
+    { LightingDocument made(catalog(),nullptr,{},folder); made.addComponent(orphan.id); made.save(second); }
+    LightingDocument orphanOpen(catalog(),nullptr,{},folder); orphanOpen.load(second);
+    QVERIFY(orphanOpen.catalog().value(orphan.id).baseId.isEmpty());
+    QVERIFY(orphanOpen.history()->isClean());
 }
 
 void EditorTest::variantPointsBackWhenUnchanged()
