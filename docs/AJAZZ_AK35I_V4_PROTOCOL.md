@@ -8,7 +8,7 @@ Primary goal: expose the 105 independently addressable keyboard LEDs to Lighting
 
 Evidence labels: VERIFIED = actual AK35I V4 response or source configuration directly inspected; CAPTURED = observed vendor-driver packet exchange on this device, not a new implementation hardware test; INFERRED = interpretation requiring validation; REFERENCE = another model, never sufficient for V4 support; PROPOSED = implementation decision. A successful START handshake proves protocol family access, not full compatibility. Do not silently promote inferred fields or another model's capability to verified.
 
-This is the proprietary (non-QMK) ISO keyboard, sold as AK35I V4 / AK35I V4 Tri-Mode. Vendor installer mislabels it AK45I V4; do not infer hardware identity from installer name. Owner tested wired USB and 2.4 GHz typing after update. Vendor firmware changed USB bcdDevice 0102 to 0109; the owner recovered the wireless pairing after update. No further flash is necessary or authorized. RGB capture fixtures were acquired before the firmware update unless independently proven otherwise; repeat RGB validation on 0109. OpenKey USB handshake was obtained after update. No native Lighting Studio output has yet been hardware-tested.
+This is the proprietary (non-QMK) ISO keyboard, sold as AK35I V4 / AK35I V4 Tri-Mode. Vendor installer mislabels it AK45I V4; do not infer hardware identity from installer name. Owner tested wired USB and 2.4 GHz typing after update. Vendor firmware changed USB bcdDevice 0102 to 0109; the owner recovered the wireless pairing after update. No further flash is necessary or authorized. RGB capture fixtures were acquired before the firmware update unless independently proven otherwise; repeat RGB validation on 0109. OpenKey USB handshake was obtained after update. (Status 2026-11-25; wired output was hardware-tested on 2026-11-26, see Phase B below.)
 
 Implementation status (2026-11-26): Phase A done offline. Encoder and ACK check
 (`src/protocol/AjazzAk35iV4Protocol.*`, test `ajazz_ak35i_v4_protocol`), scripted fake HID, driver branch in
@@ -28,8 +28,8 @@ a full transaction takes ~36 ms (about 27 frames/s at most); the keyboard period
 status 00 (re-reading after a few ms often clears it) or FF for up to ~2 s, then recovers by itself. The
 driver skips busy frames instead of failing them (fault only after 150 in a row); before, each busy
 answer faulted the output and the reconnect left the keys black for ~3 s.
-Not yet tested: full key map on 0109, 2.4 GHz dongle
-(0C45:FEFE, needs its own capture) and Bluetooth (no data).
+Not yet tested: full key map on 0109. The 2.4 GHz dongle and Bluetooth were investigated on 2026-11-26
+(next paragraph): no volatile per-key path over either.
 
 Wireless findings 2026-11-26 (owner present; raw captures stay local because they contain keystrokes):
 - Bluetooth: the keyboard pairs as BLE HID "AK35i BT-1", 0C45:FEFE rev 0138, with only standard
@@ -40,7 +40,7 @@ Wireless findings 2026-11-26 (owner present; raw captures stay local because the
   characteristic FEE1 (read, write, write-without-response; no notify), read value empty. Controlled
   test: keyboard set to static red over the dongle, switched to Bluetooth (stayed red), then the byte-exact
   dongle "static green" packet written to FEE1 with response: write accepted, nothing readable, keyboard
-  STAYED RED. FEE1 does not accept the dongle command format. The vendor PC software has no Bluetooth
+  STAYED RED. That one static colour packet had no effect in that state; no working Bluetooth lighting path is known (a wider claim is not proven). The vendor PC software has no Bluetooth
   mode at all (`config.xml` lists USB and 2.4G only), so there is no reference to capture. Lighting
   control over Bluetooth is unsupported; no further blind writes.
 - Keyboard firmware analysis (2026-11-26, for interoperability, nothing copied): the vendor updater
@@ -50,7 +50,7 @@ Wireless findings 2026-11-26 (owner present; raw captures stay local because the
   opcodes 02, 03, 05 (mode/colour), 07, 09, 0b (music), 0c (clock, key byte 0x5a), 0d, 0f, 10, 12, 14,
   1f, 20 (battery), 7f and 0x80-0x8f (TFT image data to external SPI flash at 0x6f0000). Opcode 14 (per-key
   table) erases the internal flash page on every 1 KiB boundary and writes the table to flash: streaming
-  it would wear the flash. Opcode 0b (music) sets a 22 x 6 cell grid live without flash writes, but only
+  it would wear the flash. Opcode 0b (music) sets a 22 x 6 cell grid live without flash writes (whether cells are freely addressable or column levels is not established), but only
   on/off per cell with a firmware colour scheme selected by one byte (no RGB). No other live per-key
   colour path exists in the wireless dispatcher; per-key real-time RGB is a USB-only feature of this
   firmware. Conclusion: the Lighting Studio canvas cannot be shown on this keyboard over 2.4 GHz or
@@ -101,7 +101,7 @@ analysis above.
   is REFERENCE (V3 MAX sample, hardware V1.0), not verified on the owner's V4. FCC report: DC 3.7 V battery,
   8000 mAh, USB 5 V charging, BLE and 2.4 GHz RF, PCB antenna, 2402-2480 MHz. The V4 is advertised with
   10,000 mAh, so its packs differ.
-- Main MCU: the USB daughterboard is printed "SG8961-HFD80CP100-TYPE_C", the same HFD80CP100 that
+- Main MCU (reference sample, INFERRED for the V4): the USB daughterboard is printed "SG8961-HFD80CP100-TYPE_C", the same HFD80CP100 that
   fpb/ajazz-ak820-pro documents for the AK820 Pro (described there as an SN32F299 clone); this matches the
   SN32F29x image in the vendor updater. Main PCB "SG-00283 Ver:02 / SG98I-RGB-HFD", dated 2024-08-15, with
   a separate radio module (QFN, crystal, PCB antenna), a Puya SPI flash (U6), an SOIC-8 U11 that looks like
@@ -123,9 +123,15 @@ analysis above.
   firmware analysis above). The sleep, re-open and keepalive lessons apply to our wired driver.
 - Custom firmware is the only theoretical route to live wireless RGB (same MCU as the AK820 Pro, which has
   a QMK port). Rough limit: 32-byte RF frames, the vendor's per-key table needs 22 packets in ~0.5 s and
-  music packets arrive every 30 ms; a 105-key frame needs about 15 packets, so about 2 frames/s
+  music packets arrive every 30 ms (a host timer, not a measured RF limit); a 105-key frame needs about 15 packets, so about 2 frames/s
   (estimate, not measured), plus the risk of an unrecoverable keyboard (bootloader and recovery unknown).
   Not pursued.
+- Flash write budget for the per-key table (opcode 14), Codex review 2026-11-28: the V4's internal flash
+  endurance and the pages touched per table write are unknown. As a planning value, assume 10,000 erase cycles:
+  one automatic write per minute would reach that in about a week of continuous use. Any Lighting Studio feature
+  that writes the table must do so only on an explicit owner action, skip unchanged tables, and stay well below
+  one write per day on average. Never stream animation frames through this path. Whether the mode command
+  (opcode 05) also writes flash is untested.
 - Owner test 2026-11-28 (wired live output from Lighting Studio, then Stop, then cable unplugged): the keys went
   dark; after switching to the dongle the keyboard showed its stored lighting (uniform built-in mode), not the
   last USB frame. The volatile USB frame is NOT kept on battery, so there is no flash-free static colour over RF.
@@ -134,7 +140,10 @@ analysis above.
   the same day (Esc red, Space green, numpad Enter blue; effects with Colorful off and a magenta colour,
   reactive effects triggered by key presses): every effect tried replaced the whole keyboard's lighting; none
   animated the stored per-key colours. Built-in effects and the per-key table are separate colour sources,
-  so "own colours plus built-in motion over RF" is not available on this firmware.
+  so "own colours plus built-in motion over RF" is not available on this firmware. Switching back to User
+  Lighting afterwards showed the stored pattern again: built-in effects do not erase the per-key table.
+  Whether the vendor software re-sent the table on that switch or only the mode command (`05 .. 80`) was not
+  captured.
 
 ## 2. Identity, transport, exact matching
 
@@ -143,7 +152,7 @@ analysis above.
 | VID:PID | 0C45:8009 | 0C45:FEFE |
 | Product | USB KEYBOARD | 2.4G Dongle (some API reports blank) |
 | OpenKey | sonix-feature, VERIFIED handshake | no matching adapter, LOW confidence |
-| RGB support | candidate | unknown / disabled |
+| RGB support | live per-key, hardware-tested | static per-key table (persistent) and built-in effects only; no live RGB |
 
 VID/PID is shared by other AJAZZ keyboards including AK820 MAX PLUS and AK35I V3 MAX. Do NOT automatically assign V4 from this alone. Select explicit user-approved model/profile, validate exact path and descriptor before writing, and reject ambiguous physical instances. An identical descriptor fingerprint is not proof of exact model. Product name and bcdDevice are supplementary, not unique. OpenKey does not expose bcdDevice on WebHID.
 
@@ -257,7 +266,7 @@ Definition of done (MVP): existing editor can assign 105 physical keyboard LEDs 
 
 Vendor XML: screen width240 height135, RGB565 little endian observed, 64800 bytes/frame, gif_headlength256, gif_maxframes135, gif_count1. TFT command 04 72 with block count at offsets8–9 LE, data chunks4096 on FF68, ACK input 01 5A 02 observed. Header first byte frame count, following delay bytes, FF padding; delay 2ms/unit inferred from V3 and matching 05 for 10ms GIF frame; slot field and last block/padding still need validation. Clock-related 00 01 5A date/time packet observed; do not implement from this incomplete description. Generic OpenKey profile advertises 128x128 and 255 frames; wrong for V4, never use it for uploads.
 
-OpenKey manifest labels many other functions WRITE_ONLY (keymap, Fn, macros, global effects, sleep, locks); UI mirrors last write, not hardware state. Readback only documented for per-key colors on AK820, not a complete backup. No firmware/bootloader/erase commands in OpenKey adapter. Battery via receiver 20 01 response byte index varies across references, not verified for V4. QMK/VIA FF60:0061 collection absent; normal browser key tester not proof of VIA. Declared USB interval 1ms in generic AK820 profile is not measured V4 polling or RGB rate.
+OpenKey manifest labels many other functions WRITE_ONLY (keymap, Fn, macros, global effects, sleep, locks); UI mirrors last write, not hardware state. Readback only documented for per-key colors on AK820, not a complete backup. No firmware/bootloader/erase commands in OpenKey adapter. Battery via receiver: `20 01`, reply byte 3 = percent, polled every 15 s by the vendor software (CAPTURED on the V4 dongle 2026-11-26). QMK/VIA FF60:0061 collection absent; normal browser key tester not proof of VIA. Declared USB interval 1ms in generic AK820 profile is not measured V4 polling or RGB rate.
 
 ## 11. Provenance and open items
 
