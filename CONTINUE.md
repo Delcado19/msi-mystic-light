@@ -1,7 +1,52 @@
-# Continue here - state 2026-11-19
+# Continue here - state 2026-11-29
 
 Only current state and open points. Finished work lives in the git history (this file was cut down
-on 2026-11-19; earlier entries are in `git log -p -- CONTINUE.md`).
+on 2026-11-19; earlier entries are in `git log -p -- CONTINUE.md`). Read "Start here" first; the build
+sections below it are history.
+
+## Start here - state 2026-11-29
+
+Branch `feat/lighting-studio-ux-redesign`, PR #10 (draft, title still says GS-06-R34; description outdated).
+Everything is pushed up to `72a76bc`; CI green on the last four pushes. Working tree clean except the owner's
+untracked `scripts/boot_cpu_trace.ps1` (never commit it). Build: `build\r36-build.cmd`; tests:
+`build\r36-ctest.cmd` (23 tests, all green at `72a76bc`). Last ZIP: `Downloads\LightingStudio-local-r50.zip`
+(GS-06-R50, built from `43fb50f`, SHA-256 25029f50...862c1). Nothing of R50 or later was checked in the
+real app; the owner tests it.
+
+Done 2026-11-28 (details in the sections below and in `git log`):
+- Vendor catalog: 193 SignalRGB-derived profiles shipped as `components/*.json`, owner-verified categories,
+  no run-time SignalRGB read, 256 cap counts only project/library definitions.
+- Component Editor: one wiring chain per ring, "Shared links" switch in the legend, "New component…"
+  button in the Attach dialog, Material Symbols tool icons (Apache-2.0, THIRD_PARTY_NOTICES).
+- Hotplug: WM_DEVICECHANGE rescans hardware, unplugged devices leave the canvas.
+- One library file per product (plan `docs/superpowers/plans/2026-11-28-one-file-per-hardware.md`):
+  placement variants live in the project (`baseId`), "Remove copies…", cached component folder.
+- Owner photos: every one of the 212 built-ins shows a photo (`assets/hardware/photos/*_fv.png`);
+  EZDIY-FAB ATX Connector is a Cable; only strip-like categories draw a row of LEDs as a strip.
+- AK35I V4 keyboard research (`docs/AJAZZ_AK35I_V4_PROTOCOL.md`): no live RGB over 2.4 GHz/BT; the last
+  USB frame is not kept after unplugging; built-in effects never animate the stored per-key table; the
+  table survives effect switches; flash write budget for the table (explicit action only, well below
+  one write per day). Hardware reference from FCC photos (V3 MAX, not V4).
+- Global rule added for all projects (`~/.claude/CLAUDE.md` and `~/.codex/AGENTS.md`, Rule Zero 9):
+  read and analyse every supplied source completely.
+
+Owner steps after installing the next build:
+1. Open the project, save it, then Component Editor > "Remove copies…" (two ADATA copies, the Razer copy).
+2. Check: new catalog and photos, wiring overlay and "Shared links", search lens at 125 %, keyboard
+   unplug/replug (does live output resume by itself? untested), hardware photos in Layout/Devices.
+
+Open, in the owner's priority order:
+1. ZIP R51 (photos after R50) when the owner asks; push only after approval.
+2. Keyboard: optional "save a still frame to the keyboard" (opcode 14, explicit action, rate-limited; needs an
+   owner hardware test); charge measurement with a USB meter; VBUS-blocking adapter test; letter to AJAZZ
+   ("Charging While Using" in the shop images vs. "cable only for charging" in the vendor software).
+3. PR #10: update the description; `@coderabbitai review` only with approval.
+4. Deferred: other board vendors/driver overview; MSI profiles for ~40 boards of the 0DB0:0076 family;
+   Issue #8 (pinwheel); CodeRabbit #1/#2/#24; maxLeds 120 vs 240 (hardware test); live JRGB; power
+   warning; GitLab mirror question; writeComponentFile rescans the folder per write; Attach dialog
+   ~0.8 s with ~700 products; 256 cap not checked when a new variant is created.
+5. OpenRGB + Effects/VisualMap plugins (sibling folder `../OpenRGB`): updated to upstream on 2026-11-28,
+   pushed to the owner's GitLab forks; backup branches `backup/master-before-update-2026-11-28`; not compiled.
 
 ## Build GS-06-R50 - 2026-11-28 - catalog, wiring overlay, icons, hotplug, one file per product
 
