@@ -586,7 +586,8 @@ release (`vX.Y.Z`, last: `v0.1.0`); "stable" means the latest release, not `mast
 - Redesign branch: Devices starts with connector setup and offline planning. Layout and Effects
   are direct workspaces. Custom components and Custom effects are stored per user.
   Projects reference components, and service playback carries the required definitions.
-  Identify and the Phanteks M25 address mapping still need physical qualification for this build.
+  Identify still needs physical qualification for this build; the Phanteks M25 fans are tested on
+  hardware (owner, 2026-11-29).
 - Conflict detection gaps: interrupt-transfer writes (Vulcan), occasional writers, RAM/GPU; the
   periodic guard skips driven endpoints; hung discovery scan; portable mode keeps its name list;
   OutputPanel joins workers like the old service did. Vendor suites needed for macros (MSI

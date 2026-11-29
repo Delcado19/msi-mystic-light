@@ -650,6 +650,46 @@ QImage renderMask(const EffectLayer& layer, double seconds)
     return mask;
 }
 
+// Palette loop colour at phase (loops per second x time), shared by rendered effects and Chase.
+static QColor paletteColor(const EffectLayer& layer, double phase)
+{
+    const int size=layer.colorCycle.size();
+    // Reserve the legacy closing segment; moving stops changes timing without changing loop speed.
+    auto stop=[&](int i) { return layer.colorCyclePositions.isEmpty() ? i/double(size) : layer.colorCyclePositions[i]*(size-1)/double(size); };
+    phase=std::fmod(phase,1.0);
+    int a=size-1,b=0; double start=stop(a),finish=stop(0)+1;
+    if(phase<stop(0)) phase+=1;
+    else for(int i=0;i+1<size;++i) if(phase<stop(i+1)) {a=i;b=i+1;start=stop(a);finish=stop(b);break;}
+    return QColor::fromRgba(qUnpremultiply(interpolate(qPremultiply(layer.colorCycle[a].rgba()),
+        qPremultiply(layer.colorCycle[b].rgba()),(phase-start)/(finish-start))));
+}
+
+static QColor rotatedHue(const EffectLayer& layer, QColor color, double seconds)
+{
+    float h, s, v, a; color.getHsvF(&h, &s, &v, &a);
+    if (h < 0) return color; // Achromatic colors stay achromatic.
+    h = std::fmod(h + layer.hueShift * seconds / 360.0, 1.0);
+    return QColor::fromHsvF(h < 0 ? h + 1 : h, s, v, a);
+}
+
+// Pulse and breathe as a 0..1 factor.
+static double intensity(const EffectLayer& layer, double seconds)
+{
+    double coverage = layer.pulse > 0 ? (1 + std::cos(2*pi*layer.pulse*seconds))/2 : 1;
+    if (layer.breathe > 0) coverage *= std::exp(2*(std::cos(2*pi*layer.breathe*seconds)-1));
+    return coverage;
+}
+
+QRgb chaseColor(const EffectLayer& layer, double seconds)
+{
+    auto color = layer.cycleRate > 0 && !layer.colorCycle.isEmpty() ? paletteColor(layer, seconds*layer.cycleRate) : layer.color;
+    if (layer.hueShift != 0) color = rotatedHue(layer, color, seconds);
+    const auto pixel = qPremultiply(color.rgba());
+    if (layer.pulse <= 0 && layer.breathe <= 0) return pixel;
+    const double coverage = intensity(layer, seconds);
+    return qRgba(qRound(qRed(pixel)*coverage), qRound(qGreen(pixel)*coverage), qRound(qBlue(pixel)*coverage), qRound(qAlpha(pixel)*coverage));
+}
+
 static QImage renderAtTime(const EffectLayer& layer, double seconds)
 {
     if (!std::isfinite(seconds) || seconds < 0 || seconds > 86400)
@@ -665,16 +705,7 @@ static QImage renderAtTime(const EffectLayer& layer, double seconds)
     evaluated.rotation = std::remainder(layer.rotation + layer.spin * seconds, 360.0);
     if (layer.cycleRate > 0) {
         const int size=layer.colorCycle.size();
-        // Reserve the legacy closing segment; moving stops changes timing without changing loop speed.
-        auto stop=[&](int i) { return layer.colorCyclePositions.isEmpty() ? i/double(size) : layer.colorCyclePositions[i]*(size-1)/double(size); };
-        auto cycleColor=[&](double phase) {
-            phase=std::fmod(phase,1.0);
-            int a=size-1,b=0; double start=stop(a),finish=stop(0)+1;
-            if(phase<stop(0)) phase+=1;
-            else for(int i=0;i+1<size;++i) if(phase<stop(i+1)) {a=i;b=i+1;start=stop(a);finish=stop(b);break;}
-            return QColor::fromRgba(qUnpremultiply(interpolate(qPremultiply(layer.colorCycle[a].rgba()),
-                qPremultiply(layer.colorCycle[b].rgba()),(phase-start)/(finish-start))));
-        };
+        const auto cycleColor=[&](double phase) { return paletteColor(layer,phase); };
         const double position = seconds*layer.cycleRate;
         evaluated.color = cycleColor(position);
         if(isGradient(layer.effect) || isParticle(layer.effect) || layer.gradientFill) {
@@ -685,12 +716,7 @@ static QImage renderAtTime(const EffectLayer& layer, double seconds)
         }
     }
     if (layer.hueShift != 0 && layer.effect != EffectKind::Image) {
-        auto shift = [&](QColor color) {
-            float h, s, v, a; color.getHsvF(&h, &s, &v, &a);
-            if (h < 0) return color; // Achromatic colors stay achromatic.
-            h = std::fmod(h + layer.hueShift * seconds / 360.0, 1.0);
-            return QColor::fromHsvF(h < 0 ? h + 1 : h, s, v, a);
-        };
+        const auto shift = [&](const QColor& color) { return rotatedHue(layer,color,seconds); };
         evaluated.color = shift(evaluated.color); evaluated.secondaryColor = shift(layer.secondaryColor);
         for(auto& color:evaluated.gradientColors) color=shift(color);
 
@@ -715,8 +741,7 @@ static QImage renderAtTime(const EffectLayer& layer, double seconds)
         }
     }
     if (layer.pulse > 0 || layer.breathe > 0) {
-        double coverage = layer.pulse > 0 ? (1 + std::cos(2*pi*layer.pulse*seconds))/2 : 1;
-        if (layer.breathe > 0) coverage *= std::exp(2*(std::cos(2*pi*layer.breathe*seconds)-1));
+        const double coverage = intensity(layer,seconds);
         for (int y = 0; y < image.height(); ++y) {
             auto* row = reinterpret_cast<QRgb*>(image.scanLine(y));
             for (int x = 0; x < image.width(); ++x) {

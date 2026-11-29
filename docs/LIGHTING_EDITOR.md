@@ -416,7 +416,8 @@ new layer IDs. Choose the target connectors in the destination project.
 software connector. Use Source to set color, speed in addresses per second,
 length in addresses and direction. Points sharing an address always show the
 same color in preview and software output. Chase needs a configured software
-connector to preview its address order.
+connector to preview its address order. Its band color follows the palette loop, hue rotation and the
+intensity modes (pulse, breathe) like any other effect (owner decision 2026-11-29).
 
 ## Project files and boundaries
 

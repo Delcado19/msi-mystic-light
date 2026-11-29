@@ -1455,10 +1455,10 @@ QImage composeLighting(const QVector<EffectLayer>& layers, double seconds, const
                 const int count=size.width();
                 const int step=int(std::floor(seconds*layer.chaseSpeed))%count;
                 const int head=layer.chaseReverse ? count-1-step : step;
-                auto* pixels=reinterpret_cast<QRgb*>(source.scanLine(0));
+                auto* pixels=reinterpret_cast<QRgb*>(source.scanLine(0)); const QRgb lit=chaseColor(layer,seconds);
                 for (int index=0;index<qMin(count,int(layer.chaseLength));++index) {
                     const int address=(head+(layer.chaseReverse ? index : -index)+count)%count;
-                    if (addresses->at(address).x()>=0) pixels[address]=qPremultiply(layer.color.rgba());
+                    if (addresses->at(address).x()>=0) pixels[address]=lit;
                 }
             }
         } else {

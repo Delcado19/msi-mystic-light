@@ -6253,6 +6253,18 @@ void EditorTest::connectorEditsAndChase()
     frame=doc.render(1.0);
     colors=doc.sampleChannels(frame,1.0).value(a.id);
     for (int i=0;i<colors.size();++i) QCOMPARE(colors[i],QColor(i==7 ? Qt::red : Qt::blue));
+    // Owner decision 2026-11-29 (CodeRabbit PR #10): intensity, hue rotation and the palette loop act on Chase too.
+    doc.edit("Pulse chase",[](auto& state){state.layers.last().pulse=1;});
+    frame=doc.render(1.5); colors=doc.sampleChannels(frame,1.5).value(a.id);
+    for (int i=0;i<colors.size();++i) QCOMPARE(colors[i],QColor(Qt::blue)); // the pulse is at its minimum
+    doc.edit("Rotate chase",[](auto& state){state.layers.last().pulse=0;state.layers.last().hueShift=120;});
+    frame=doc.render(1.0); colors=doc.sampleChannels(frame,1.0).value(a.id);
+    QCOMPARE(colors[7],QColor(Qt::green));
+    doc.edit("Loop chase",[](auto& state){auto& chase=state.layers.last();chase.hueShift=0;chase.colorCycle={Qt::yellow,Qt::yellow};chase.cycleRate=1;});
+    frame=doc.render(1.0); colors=doc.sampleChannels(frame,1.0).value(a.id);
+    QCOMPARE(colors[7],QColor(Qt::yellow));
+    doc.edit("Plain chase",[](auto& state){state.layers.last().cycleRate=0;});
+    frame=doc.render(1.0);
     doc.setIdentifyPlacement(copy);
     colors=doc.sampleChannels(frame,1.0).value(a.id);
     for (int i=0;i<colors.size();++i) QCOMPARE(colors[i],QColor(i>=3 && i<=5 ? Qt::white : i==7 ? Qt::red : Qt::blue));
