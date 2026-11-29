@@ -306,6 +306,8 @@ private slots:
     void migrationRetryReusesCopy();
     void migratedProjectOpensWithoutLock();
     void quickCreateKeepsListTidy();
+    void fitFollowsHiddenParts();
+    void disconnectedPartIsReadOnly();
     void importAndMoveKeepData();
     void componentCanvasInteractions();
     void componentCanvasLayers();
@@ -6813,6 +6815,11 @@ void EditorTest::effectLibraryCategorized()
     for(int i=0;i<results->count();++i){auto* item=results->item(i);
         QCOMPARE(item->isHidden(),!item->text().contains("plasma",Qt::CaseInsensitive));item->isHidden() ? ++hidden : ++shown;}
     QCOMPARE(shown,1);QVERIFY(hidden>0);QCOMPARE(results->currentItem()->text(),QString("Plasma"));
+    // CodeRabbit PR #10: hiding Import image from the menu during a search also disabled it, so its row was dead.
+    window.findChild<QLineEdit*>("effectLibrarySearch")->setText("Import image");QCoreApplication::processEvents();
+    QVERIFY(results->currentItem()); QCOMPARE(results->currentItem()->text(),QString("Import image..."));
+    QVERIFY(results->currentItem()->flags()&Qt::ItemIsEnabled);
+    window.findChild<QLineEdit*>("effectLibrarySearch")->setText("plasma");QCoreApplication::processEvents();
     QVERIFY(preview->isVisible());
     QVERIFY(preview->grab().save(artifactDirectory()+"/r32-effect-preview.png"));
     QTest::mouseMove(results->viewport(),results->visualItemRect(results->currentItem()).center());
@@ -7525,6 +7532,39 @@ void EditorTest::quickCreateKeepsListTidy()
     QVERIFY(!list->currentItem()->isHidden());
     for(int i=0;i<list->count();++i) if(!list->item(i)->isHidden() && !list->item(i)->data(Qt::UserRole).toString().isEmpty())
         QVERIFY2(list->item(i)->data(Qt::UserRole).toString()=="custom.long",qPrintable(list->item(i)->text()));
+}
+
+void EditorTest::fitFollowsHiddenParts()
+{
+    // CodeRabbit PR #10: with Fit active, a distant part that disconnects left the remaining one small and off
+    // centre until Fit was clicked again.
+    LightingDocument doc(catalog());
+    const auto a=doc.addComponent("test.strip"), b=doc.addComponent("test.strip");
+    doc.edit("Spread",[&](LightingState& state){ for(auto& placement:state.placements) if(placement.id==b) placement.origin+=QPointF(3000,2000); });
+    LightingCanvas canvas(doc,LightingCanvas::Context::Layout); canvas.resize(900,600); canvas.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&canvas));
+    const auto spacing=[&]{
+        const auto points=doc.componentPoints(*std::find_if(doc.state().placements.cbegin(),doc.state().placements.cend(),[&](const auto& p){return p.id==a;}));
+        return QLineF(canvas.viewportPoint(points.value(0)),canvas.viewportPoint(points.value(2))).length();
+    };
+    const double before=spacing();
+    canvas.setDisconnectedPlacements({b},false);
+    QVERIFY2(spacing()>before*3,qPrintable(QString("%1 -> %2").arg(before).arg(spacing())));
+}
+
+void EditorTest::disconnectedPartIsReadOnly()
+{
+    // CodeRabbit PR #10: a disconnected part selected through the tree still had editable position fields.
+    LightingWindow window(catalog(),[]{return QVector<ProfileCandidate>{};},nullptr,{},false,QString());
+    const auto id=window.document().addComponent("test.strip");
+    auto* canvas=window.findChild<LightingCanvas*>("layoutCanvas"); QVERIFY(canvas);
+    auto* x=window.findChild<QDoubleSpinBox*>("placement0"); QVERIFY(x);
+    canvas->select(id); QVERIFY(x->isEnabled());
+    canvas->select({});
+    canvas->setDisconnectedPlacements({id},true);
+    canvas->select(id);
+    QVERIFY(!x->isEnabled());
+    window.document().history()->setClean();
 }
 
 #include "test_editor.moc"

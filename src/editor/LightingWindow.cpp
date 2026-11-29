@@ -564,6 +564,7 @@ LightingWindow::LightingWindow(ComponentCatalog catalog,
         const auto id=layoutCanvas_->selection();
         for (const auto& placement : document_.state().placements) if (placement.id==id) {
             if (placement.locked) { statusBar()->showMessage("Unlock the component in Layout before editing.",6000); return; }
+            if (!layoutCanvas_->editable(id)) { statusBar()->showMessage("This device is not connected. Reconnect it, or remove it in Devices.",6000); return; }
             bool arrangementOnly=false;
             for (const auto& assignment:document_.state().assignments) if (assignment.placements.contains(id)) {
                 arrangementOnly=channelHasFixedComponent(assignmentChannel(
@@ -1432,12 +1433,15 @@ LightingWindow::LightingWindow(ComponentCatalog catalog,
     auto* categorySeparator=sourceMenu->addSeparator();
     for(auto* category:effectCategories)sourceMenu->addMenu(category);
     auto* importSeparator=sourceMenu->addSeparator();sourceMenu->addAction(imageAction);
-    const auto filterLibrary=[this,results,libraryAction,effectCategories,categorySeparator,importSeparator,imageAction](const QString& query){
+    const auto filterLibrary=[this,results,libraryAction,effectCategories,categorySeparator,importSeparator,imageAction,sourceMenu](const QString& query){
         const auto text=query.trimmed();
         const bool searching=!text.isEmpty();
         results->setVisible(searching);
         for(auto* category:effectCategories)category->menuAction()->setVisible(!searching);
-        for(auto* action:{categorySeparator,importSeparator,imageAction})action->setVisible(!searching);
+        for(auto* action:{categorySeparator,importSeparator})action->setVisible(!searching);
+        // Hiding an action also disables it, which made the "Import image..." result dead; take it out of this
+        // menu instead (it stays last, after importSeparator) (CodeRabbit PR #10).
+        if(searching)sourceMenu->removeAction(imageAction);else if(!sourceMenu->actions().contains(imageAction))sourceMenu->addAction(imageAction);
         QListWidgetItem* first=nullptr;
         for(int i=0;i<results->count();++i){auto* item=results->item(i);
             auto* action=findChild<QAction*>(item->data(Qt::UserRole).toString());
@@ -2198,7 +2202,10 @@ bool LightingWindow::setComponentFolder(const QString& folder)
         const auto sameBytes=[](const QString& a,const QString& b) {
             QFile x(a),y(b); return x.open(QIODevice::ReadOnly) && y.open(QIODevice::ReadOnly) && x.readAll()==y.readAll();
         };
+        QHash<QString,QByteArray> copiedBytes; // what each source held when copied; renames in the target do not matter
+        const auto bytesOf=[](const QString& path) { QFile in(path); return in.open(QIODevice::ReadOnly) ? in.readAll() : QByteArray(); };
         for(const auto& file:files) {
+            copiedBytes.insert(file.absoluteFilePath(),bytesOf(file.absoluteFilePath()));
             const auto target=QDir(folder).filePath(file.fileName());
             if(QFileInfo::exists(target)) { if(!sameBytes(file.absoluteFilePath(),target)) failed.append(file.fileName()); }
             else if(QFile::copy(file.absoluteFilePath(),target)) copied.append(target);
@@ -2215,8 +2222,15 @@ bool LightingWindow::setComponentFolder(const QString& folder)
             statusBar()->showMessage("Folder not changed: the setting could not be saved. Your components are in both folders.",20000);
             return false;
         }
-        for(const auto& file:files) QFile::remove(file.absoluteFilePath());
+        // A source changed since its copy (another program wrote it) stays where it is (CodeRabbit PR #10).
+        QStringList changed;
+        for(const auto& file:files) {
+            if(bytesOf(file.absoluteFilePath())==copiedBytes.value(file.absoluteFilePath())) QFile::remove(file.absoluteFilePath());
+            else changed.append(file.fileName());
+        }
         reportComponentIssues();
+        if(!changed.isEmpty())
+            statusBar()->showMessage("Changed while moving, so kept in "+QDir::toNativeSeparators(old)+" as well: "+changed.join(", "),20000);
         if(componentPage_) componentPage_->reloadLibrary();
         return true;
     }
@@ -2315,7 +2329,8 @@ void LightingWindow::refreshPlacement()
     findChild<QWidget*>("placementSection")->setVisible(selected!=nullptr);
     for (int i = 0; i < placementControls_.size(); ++i) {
         const QSignalBlocker block(placementControls_[i]);
-        placementControls_[i]->setEnabled(selected && !selected->locked);
+        // A disconnected part selected through the tree stays read-only here too (CodeRabbit PR #10).
+        placementControls_[i]->setEnabled(selected && !selected->locked && layoutCanvas_->editable(selected->id));
         if (selected) {
             const double values[]{selected->origin.x(), selected->origin.y(),
                 selected->scale.width() * 100, selected->scale.height() * 100, selected->rotation};

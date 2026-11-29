@@ -47,6 +47,8 @@ public:
     // Placements whose controller the last scan did not find: hidden (or dimmed) and not selectable.
     // Display only; the document, previews and output keep them (owner request 2026-11-24).
     void setDisconnectedPlacements(QSet<QUuid> ids, bool dim);
+    // False for locked or disconnected objects; the window uses it for its precision fields too.
+    bool editable(const QUuid& id) const;
     void setMaskTarget(bool enabled);
     void setMaskTool(MaskTool tool) { cancelGesture(); tool_ = tool; }
     void setBrush(double radius, double hardness, double opacity, int gray);
@@ -111,7 +113,6 @@ private:
     void beginDrawing(QPointF point);
     void selectAt(QPointF point);
     QVector<QUuid> hitsAt(QPointF point) const;
-    bool editable(const QUuid& id) const;
     bool disconnectedObject(const QUuid& id) const;
     bool hiddenPlacement(const QUuid& id) const { return !dimDisconnected_ && disconnected_.contains(id); }
     QSet<QUuid> disconnected_;

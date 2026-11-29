@@ -1414,6 +1414,8 @@ void LightingCanvas::setDisconnectedPlacements(QSet<QUuid> ids,bool dim)
     selectedIds_.removeIf([this](const QUuid& id){return disconnectedObject(id);});
     if(disconnectedObject(selected_))selected_=selectedIds_.isEmpty() ? QUuid{} : *selectedIds_.begin();
     if(before!=selectedIds_ || primary!=selected_){cancelGesture();emit selectionChanged();}
+    // The visible extent changed: an active Fit frames what is left; manual zoom and pan stay (CodeRabbit PR #10).
+    if(autoFit_ && !previewOnly_)fitToView();
     syncScrollbars();update();
 }
 bool LightingCanvas::editable(const QUuid& id) const
