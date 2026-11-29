@@ -139,9 +139,19 @@ int migrateLibraryFile(const QString& legacyJson, const QString& folder, const C
             // Former code-only parts (generic fans/strips, M25, NV5, Glacier) are built-in files now.
             if (withoutVerification(builtIn.value(definition.id)) == withoutVerification(definition)) continue;
             auto id = definition.id + ".own";
-            for (int n = 2; builtIn.contains(id) || !componentFilePath(folder, id).isEmpty(); ++n) id = definition.id + ".own" + QString::number(n);
-            definition.id = id;
+            bool migrated = false;
+            for (int n = 2; builtIn.contains(id) || !componentFilePath(folder, id).isEmpty(); ++n) {
+                // A retry after a failed run finds its own earlier copy: reuse it, no ".own2" (CodeRabbit PR #10).
+                if (!builtIn.contains(id)) {
+                    auto existing = loadComponentDefinition(componentFilePath(folder, id));
+                    existing.id = definition.id;
+                    if (existing.toJson() == definition.toJson()) { migrated = true; break; }
+                }
+                id = definition.id + ".own" + QString::number(n);
+            }
             if (kept) kept->append(definition.name);
+            if (migrated) continue;
+            definition.id = id;
         }
         writeComponentFile(folder, definition); ++count;
     }

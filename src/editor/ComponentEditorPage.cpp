@@ -119,7 +119,10 @@ ComponentEditorPage::ComponentEditorPage(LightingDocument& document, const Compo
                                  "since will miss them.").arg(ids.size()).arg(ids.size() == 1 ? "copy" : "copies", names.join("\n"))))
                 return;
             const int removed = document_.removePlacementCopies(ids);
-            refreshList(QString());
+            // A removed copy that is open here must close, or Save would write its file back (CodeRabbit PR #10).
+            if (entry_ == Entry::Copy && ids.contains(entryId_) && componentFilePath(document_.componentLibrary(), entryId_).isEmpty())
+                openLibrary();
+            else refreshList(QString());
             setMessage(QString("Removed %1 placement %2 from the component folder.").arg(removed).arg(removed == 1 ? "copy" : "copies"));
         } catch (const std::exception& error) { setMessage(QString::fromUtf8(error.what())); }
     });

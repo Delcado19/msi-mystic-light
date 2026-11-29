@@ -188,8 +188,8 @@ so an unplugged keyboard leaves the canvas and comes back when reconnected (owne
 report 2026-11-28). A device on another USB port counts as
 absent at its old path, and discovery adds a new placement for the new one. Without
 any scan result (offline planning, discovery off) every component shows. Merely
-selecting or attaching components never starts output. Hotplug discovery is manual;
-a running output session still monitors endpoint presence independently.
+selecting or attaching components never starts output. A running output session
+monitors endpoint presence independently of these rescans.
 
 ## Layers and masks
 

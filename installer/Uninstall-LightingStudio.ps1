@@ -62,10 +62,12 @@ if (!$Quiet -and !$Elevated) {
 }
 # Killing the editor discarded edits not yet in its recovery file (CodeRabbit review 2026-11-18): the
 # user closes it, so its own Save/Discard prompt runs. Removal never starts while it is open.
+# A pre-R38 editor can run hidden in the tray, so the messages say how to reach it (CodeRabbit PR #10).
+$closeEditor = 'Close its window (if it is hidden, open it from its icon in the notification area first)'
 if (!$Elevated) {
     while (Get-Editor) {
-        if ($Quiet) { throw 'Lighting Studio is running. Close its window, then retry.' }
-        Write-Host 'Lighting Studio is running. Close its window so unsaved changes are not lost.' -ForegroundColor Yellow
+        if ($Quiet) { throw "Lighting Studio is running. $closeEditor, then retry." }
+        Write-Host "Lighting Studio is running. $closeEditor so unsaved changes are not lost." -ForegroundColor Yellow
         Read-Host 'Press Enter once it is closed' | Out-Null
     }
 }
@@ -132,7 +134,7 @@ function Invoke-Step([string]$Name, [scriptblock]$Action) {
     try { & $Action; Write-Host ('[{0:mm\:ss}] Done: {1}' -f $clock.Elapsed, $Name) } catch { $problems.Add("$Name - $($_.Exception.Message)"); Write-Warning "$Name - $($_.Exception.Message)" }
 }
 if (Get-Editor) {
-    Write-Host 'Lighting Studio is running. Close its window, then retry. Nothing was removed.' -ForegroundColor Red
+    Write-Host "Lighting Studio is running. $closeEditor, then retry. Nothing was removed." -ForegroundColor Red
     if ($ResultFile) { Set-Content -LiteralPath $ResultFile -Encoding UTF8 -Value 'Lighting Studio is still running; nothing was removed' }
     if (!$Quiet) { Read-Host 'Press Enter to close' | Out-Null }
     exit 1

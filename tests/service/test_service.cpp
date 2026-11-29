@@ -129,6 +129,7 @@ void ServiceTest::customComponentsSurviveRestart() try {
     QCOMPARE(restored.value("project").toObject(),referenced);
     QCOMPARE(restored.value("componentDefinitions"),request.value("componentDefinitions"));
     QCOMPARE(restored.value("seconds").toDouble(),12.);
+    QVERIFY(restored.contains("playing")); QCOMPARE(restored.value("playing").toBool(),false); // a restarted clock could still read 12 s
     QCOMPARE(restored.value("outputs").toArray().size(),1);
 } catch(const std::exception& error){QFAIL(error.what());}
 

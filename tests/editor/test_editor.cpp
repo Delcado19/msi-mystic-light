@@ -1,5 +1,6 @@
 #include "../OffscreenTestPlatform.h"
 #include <QCryptographicHash>
+#include <QLockFile>
 #include "editor/ParameterSpinBox.h"
 #include <QPolygonF>
 #include <QDialogButtonBox>
@@ -302,6 +303,9 @@ private slots:
     void libraryOnlyCopyNeedsSave();
     void settingsFolderMigratesLegacyLibrary();
     void bundledVariantIdConflict();
+    void migrationRetryReusesCopy();
+    void migratedProjectOpensWithoutLock();
+    void quickCreateKeepsListTidy();
     void importAndMoveKeepData();
     void componentCanvasInteractions();
     void componentCanvasLayers();
@@ -1365,12 +1369,14 @@ void EditorTest::projectsFromEarlierBuildsOpen()
     QVERIFY(!componentFilePath(folder,copy.id).isEmpty());
     QCOMPARE(document.placementCopiesInLibrary(),QStringList{copy.id});
     // The page asks first; cancelling keeps the file.
-    ComponentEditorPage page(document,catalog()); page.openLibrary();
+    // The copy is open in the editor (CodeRabbit PR #10: after removal it stayed open and Save wrote it back).
+    ComponentEditorPage page(document,catalog()); page.openLibrary(copy.id); QCOMPARE(page.draft().name,QString("Fan #1"));
     QString asked; bool answer=false;
     page.confirm=[&](const QString& text){ asked=text; return answer; };
     auto* button=page.findChild<QPushButton*>("componentRemoveCopies"); QVERIFY(button);
     button->click(); QVERIFY2(asked.contains("Fan #1"),qPrintable(asked)); QVERIFY(!componentFilePath(folder,copy.id).isEmpty());
     answer=true; button->click(); QVERIFY(componentFilePath(folder,copy.id).isEmpty());
+    QVERIFY(page.draft().positions.isEmpty());
     QVERIFY(!componentFilePath(folder,product.id).isEmpty());
     QCOMPARE(document.catalog().value(copy.id).positions,copy.positions); // the project keeps its copy
     LightingDocument reopened(catalog(),nullptr,{},folder); reopened.load(path);
@@ -1946,7 +1952,7 @@ void EditorTest::attachQuickCreate()
     window.chooseComponentFolder=[&](const QString&){return folder;};
     window.show(); QVERIFY(QTest::qWaitForWindowExposed(&window));
     auto* tree=window.findChild<QTreeWidget*>("layoutComponents"); tree->setCurrentItem(tree->topLevelItem(0)->child(0));
-    QTimer::singleShot(0,[&] {
+    QTimer::singleShot(0,&window,[&] { // window as context: cancelled if the test returns early (CodeRabbit PR #10)
         auto* dialog=dynamic_cast<HardwarePicker*>(QApplication::activeModalWidget()); QVERIFY(dialog);
         auto* list=dialog->findChild<QListWidget*>("hardwareProducts");
         dialog->findChild<QLineEdit*>("hardwareSearch")->setText("Edited bar");
@@ -1960,7 +1966,7 @@ void EditorTest::attachQuickCreate()
     QCOMPARE(page->findChild<QLineEdit*>("componentName")->text(),QString("Edited bar"));
     page->findChild<QPushButton*>("componentShapeStrip")->click();
     bool reopened=false; QString selected;
-    QTimer::singleShot(0,[&] {
+    QTimer::singleShot(0,&window,[&] {
         auto* dialog=dynamic_cast<HardwarePicker*>(QApplication::activeModalWidget()); reopened=dialog!=nullptr;
         if(dialog) { try { selected=dialog->component().name; } catch(...) {} dialog->reject(); }
     });
@@ -4894,6 +4900,7 @@ void EditorTest::triangleAfterCrop()
     QVERIFY(QLineF(after.center,before.center).length()<1.5);QVERIFY(after.extent.width()>before.extent.width()+30);
     // CodeRabbit PR #10: crossing only the pinned corner's x while the height drives the scale must not flip the box.
     after=resize(QPointF(pinned.x()-2,corner.y()),Qt::NoModifier);
+    QVERIFY(QLineF(effectTransform(after).map(QPointF(-.5,-.5)),pinned).length()<1.5); // the anchor stays put (CodeRabbit PR #10)
     QVERIFY2(after.center.x()>pinned.x(),qPrintable(QString("center %1 left of the pinned corner %2").arg(after.center.x()).arg(pinned.x())));
     window.document().edit("Animated triangle",[](auto& state){auto& shape=state.layers.last();shape.driftX=180;shape.spin=20;shape.zoom=10;});
     window.findChild<QDoubleSpinBox*>("previewTime")->setValue(1.0);
@@ -7458,6 +7465,66 @@ void EditorTest::bundledVariantIdConflict()
     impostor.id=product.id+"."+QString::fromLatin1(QCryptographicHash::hash(QJsonDocument(changed.toJson()).toJson(QJsonDocument::Compact),QCryptographicHash::Sha256).toHex());
     LightingDocument service(catalog());
     QVERIFY_EXCEPTION_THROWN(service.load(file,QJsonArray{changed.toJson(),impostor.toJson()}),std::invalid_argument);
+}
+
+void EditorTest::migrationRetryReusesCopy()
+{
+    // CodeRabbit PR #10: a retry after a failed migration found "<id>.own" taken and wrote "<id>.own2".
+    QTemporaryDir temporary; QVERIFY(temporary.isValid());
+    auto edited=catalog().first(); edited.positions[0]={0,9}; edited.name="My edited strip";
+    const auto legacy=temporary.filePath("custom-components.json"), target=temporary.filePath("Migrated");
+    for(int run=0;run<2;++run) {
+        { QFile file(legacy); QVERIFY(file.open(QIODevice::WriteOnly)); file.write(QJsonDocument(QJsonArray{edited.toJson()}).toJson()); }
+        migrateLibraryFile(legacy,target,catalog(),nullptr);
+    }
+    QCOMPARE(readComponentFolder(target,catalog()).components.size(),1);
+}
+
+void EditorTest::migratedProjectOpensWithoutLock()
+{
+    // CodeRabbit PR #10: reopening an old project whose parts the library already holds still demanded the
+    // write lock, so a read-only or busy library blocked it.
+    QTemporaryDir temporary; QVERIFY(temporary.isValid());
+    const auto library=temporary.filePath("Lib"); QVERIFY(QDir().mkpath(library));
+    auto own=catalog().first(); own.id="custom.old"; own.name="Old part";
+    const auto file=temporary.filePath("old.lighting.json");
+    {
+        LightingDocument old(catalog()); old.defineComponent(own); old.addComponent(own.id); old.save(file);
+    }
+    QFile saved(file); QVERIFY(saved.open(QIODevice::ReadOnly));
+    QVERIFY(QJsonDocument::fromJson(saved.readAll()).object().value("schemaVersion").toInt()<25); saved.close();
+    { LightingDocument first(catalog(),nullptr,{},library); first.load(file); } // migrates once
+    QLockFile busy(QDir(library).filePath(".library.lock")); QVERIFY(busy.tryLock());
+    LightingDocument again(catalog(),nullptr,{},library);
+    again.load(file);
+    QCOMPARE(again.state().placements.first().componentId,own.id);
+}
+
+void EditorTest::quickCreateKeepsListTidy()
+{
+    // CodeRabbit PR #10: with "My components" already listed, quick create added a second heading, and a part
+    // that does not fit (dialog stays open) showed even under a type filter it does not match.
+    QTemporaryDir temporary; QVERIFY(temporary.isValid());
+    const QVariantMap jargb{{"channelId","JARGB1"}};
+    HeaderChoice small{"JARGB_V2_1",jargb,8,0};
+    auto mine=catalog().first(); mine.id="custom.mine"; mine.name="Mine"; mine.category="Fans";
+    HardwarePicker picker(catalog(),{{mine.id,mine}},{small},jargb);
+    picker.saveComponent=[&](const ComponentDefinition& definition){ auto saved=definition; saved.id="custom.long"; return saved.id; };
+    auto* list=picker.findChild<QListWidget*>("hardwareProducts");
+    const auto headings=[&]{ int n=0; for(int i=0;i<list->count();++i) if(list->item(i)->text()=="My components") ++n; return n; };
+    QCOMPARE(headings(),1);
+    picker.findChild<QComboBox*>("hardwareCategory")->setCurrentText("Fans");
+    picker.findChild<QPushButton*>("attachNewComponent")->click();
+    picker.findChild<QLineEdit*>("quickName")->setText("Long strip");
+    picker.findChild<QToolButton*>("quickType_Strips")->click();
+    picker.findChild<QSpinBox*>("quickAddresses")->setValue(12);
+    picker.findChild<QPushButton*>("quickCreateAttach")->click();
+    QVERIFY(picker.result()!=int(QDialog::Accepted)); // 12 addresses do not fit 8
+    QCOMPARE(headings(),1);
+    QVERIFY(list->currentItem()); QCOMPARE(list->currentItem()->data(Qt::UserRole).toString(),QString("custom.long"));
+    QVERIFY(!list->currentItem()->isHidden());
+    for(int i=0;i<list->count();++i) if(!list->item(i)->isHidden() && !list->item(i)->data(Qt::UserRole).toString().isEmpty())
+        QVERIFY2(list->item(i)->data(Qt::UserRole).toString()=="custom.long",qPrintable(list->item(i)->text()));
 }
 
 #include "test_editor.moc"

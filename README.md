@@ -92,7 +92,8 @@ hardware-qualification log, which stays separate from automated CI.
 
 Use `python scripts/package_release.py --runtime <release-directory> --archive <zip-path>`
 to package the Windows build. The ZIP includes the portable editor, Windows
-service, installer, uninstaller, and runtime dependencies. The script also writes
+service, installer, uninstaller, and the Qt and hidapi DLLs; the Microsoft Visual C++ x64 runtime is a
+prerequisite and is not in the ZIP. The script also writes
 a `.zip.sha256` sidecar. For local test builds, deliver both files in Downloads
 as `LightingStudio-local-r<revision>.zip` and `LightingStudio-local-r<revision>.zip.sha256`.
 See the [release notes](docs/RELEASE_NOTES_0.1.0.md) for the public release format.

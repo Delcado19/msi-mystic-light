@@ -525,6 +525,8 @@ void LightingCanvas::paintMinimap(QPainter& painter)
     painter.save();painter.resetTransform();painter.setClipping(false);
     const auto box=minimapRect();const auto world=navigationBounds();
     painter.fillRect(box,QColor("#10151f"));
+    // The raster spans hidden parts too, which can lie outside the visible-only bounds (CodeRabbit PR #10).
+    painter.setClipRect(box);
     const auto map=[&](QPointF point){return box.topLeft()+QPointF((point.x()-world.left())/world.width()*box.width(),(point.y()-world.top())/world.height()*box.height());};
     const auto placements=previewPlacements();
     const auto rasterBounds=context_==Context::Layout ? document_.layoutBounds(&placements) : QRectF(0,0,640,400);
@@ -533,7 +535,7 @@ void LightingCanvas::paintMinimap(QPainter& painter)
     if(context_==Context::Layout)for(const auto& placement:previewPlacements())if(!hiddenPlacement(placement.id))for(const auto& point:componentPoints(placement))painter.drawEllipse(map(point),2,2);
     const auto viewport=QRectF(map(canvasPoint(contentRect().topLeft())),map(canvasPoint(contentRect().bottomRight()))).intersected(box);
     painter.setBrush(Qt::NoBrush);painter.setPen(QPen(QColor("#93bfff"),2));painter.drawRect(viewport);
-    painter.setPen(QColor("#596981"));painter.drawRect(box);painter.restore();
+    painter.setClipping(false);    painter.setPen(QColor("#596981"));painter.drawRect(box);painter.restore();
 }
 void LightingCanvas::navigateMinimap(QPointF position)
 {
@@ -774,7 +776,8 @@ bool LightingCanvas::visibleChain(const ChannelAssignment& assignment) const
 QRectF LightingCanvas::groupBounds(const ChannelAssignment& assignment) const
 {
     QRectF bounds,housings;
-    for(auto placement:document_.state().placements)if(assignment.placements.contains(placement.id)) {
+    // Hidden members draw nothing, so the frame, Fit and minimap ignore them; dimmed ones stay (CodeRabbit PR #10).
+    for(auto placement:document_.state().placements)if(assignment.placements.contains(placement.id) && !hiddenPlacement(placement.id)) {
         placement=previewPlacement(placement);
         for(const auto& point:componentPoints(placement))bounds=bounds.united(QRectF(point,QSizeF(.01,.01)));
         housings=housings.united(componentBounds(placement));

@@ -180,18 +180,19 @@ ChannelEditor::ChannelEditor(const LightingDocument& document, ChannelAssignment
         const int selected=chain->currentRow();
         if (selected<0) return;
         QVector<int> counts, starts;
-        QStringList choices;
+        QStringList choices; QVector<int> rows;
         for (int row=0;row<chain->count();++row) {
             counts.append(chain->item(row)->data(Qt::UserRole+3).toInt());
             starts.append(chain->item(row)->data(Qt::UserRole+1).toInt());
-            if (row!=selected) choices.append(chain->item(row)->data(Qt::UserRole+2).toString());
+            // Numbered: equal part names must still name one row each (CodeRabbit PR #10).
+            if (row!=selected) { choices.append(QString("%1. %2").arg(row+1).arg(chain->item(row)->data(Qt::UserRole+2).toString())); rows.append(row); }
         }
         if (choices.isEmpty()) return;
         bool accepted=false;
         const auto name=QInputDialog::getItem(this,"Share colors","Share LED addresses with",choices,0,false,&accepted);
         if (!accepted) return;
-        const int index=choices.indexOf(name);
-        const int target=index>=selected ? index+1 : index;
+        const int target=rows.value(choices.indexOf(name),-1);
+        if (target<0) return;
         const int start=chainOffsets(counts,starts).at(target)+1;
         // Pin the source as well so changing an earlier row cannot move its automatic start.
         chain->item(target)->setData(Qt::UserRole+1,start);

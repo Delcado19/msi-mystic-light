@@ -103,7 +103,10 @@ bool ServiceRuntime::outputsRunning() const {
 void ServiceRuntime::persist() {
     if(project_.isEmpty())return;
     QJsonArray paused;for(const auto& id:paused_)paused.append(id);
-    writeFile(directory_+"/playback.json",QJsonDocument(QJsonObject{{"project",project_},{"componentDefinitions",componentDefinitions_},{"enabled",enabled_},{"playing",playing_},{"seconds",seconds()},{"paused",paused}}).toJson(QJsonDocument::Compact));
+    const auto bytes=QJsonDocument(QJsonObject{{"project",project_},{"componentDefinitions",componentDefinitions_},{"enabled",enabled_},{"playing",playing_},{"seconds",seconds()},{"paused",paused}}).toJson(QJsonDocument::Compact);
+    // Same bound as loadBundle: more paused keys must not grow the file past what the next start loads (CodeRabbit PR #10).
+    if(bytes.size()>qsizetype(StudioService::maximumMessage)-1024*1024)throw std::invalid_argument("Project is too large for the service");
+    writeFile(directory_+"/playback.json",bytes);
 }
 void ServiceRuntime::retire(int index) {
     connections_[index]->stop();

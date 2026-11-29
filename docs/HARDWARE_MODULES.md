@@ -164,8 +164,8 @@ Startup reads `components/*.json` beside the executable, or the directory
 specified by `--component-dir`. Every built-in component is such a file (plan 2026-11-27: the
 definitions that used to be hard-coded in the hardware picker, generic fans/strips, Phanteks M25
 paired, NV5 MKII strip and Glacier One 360M25 G2, were exported unchanged); CMake copies all
-`components/*.json`. The picker adds only validated imports of locally installed SignalRGB metadata
-(`hardware.*`). Own components live as one file each in the user's component folder
+`components/*.json`. Vendor parts converted from SignalRGB metadata ship the same way as `hardware.*`
+files (owner decision 2026-11-28); no local SignalRGB installation is read. Own components live as one file each in the user's component folder
 (LIGHTING_EDITOR.md); a user file with a built-in ID is skipped, the built-in wins.
 
 The optional `verification` field says how a layout was confirmed: `verified` (tested on real

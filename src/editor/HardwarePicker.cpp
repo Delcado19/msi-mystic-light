@@ -243,13 +243,18 @@ void HardwarePicker::quickCreate()
         auto definition=draft.toDefinition();
         definition.id=saveComponent(definition);
         products_.insert(definition.id,definition); user_.insert(definition.id);
-        // Into "My components": after its header, which is created on top when it did not exist yet.
-        int row=0;
-        if(productsList_->count()==0 || productsList_->item(0)->text()!="My components") productsList_->insertItem(0,sectionRow(nullptr,"My components"));
-        row=1;
+        // Into "My components", right after its heading. The create row comes first, so the heading is looked
+        // up, and a missing one goes after the create row (CodeRabbit PR #10: a second heading appeared).
+        int heading=-1;
+        for(int i=0;i<productsList_->count() && heading<0;++i)
+            if(productsList_->item(i)->data(sectionRole).toString()=="section" && productsList_->item(i)->text()=="My components") heading=i;
+        if(heading<0) { heading=productsList_->row(create_)+1; productsList_->insertItem(heading,sectionRow(nullptr,"My components")); }
+        const int row=heading+1;
         auto* item=new QListWidgetItem(productIcon(definition),hardwareName(definition)); item->setData(Qt::UserRole,definition.id);
         item->setToolTip(QString("%1 · %2 addresses").arg(definition.name).arg(definition.addresses()));
-        productsList_->insertItem(row,item); productsList_->item(0)->setHidden(false);
+        productsList_->insertItem(row,item);
+        // Show it under the filters the list uses: reset type and maker, search its name (CodeRabbit PR #10).
+        category_->setCurrentIndex(0); manufacturer_->setCurrentIndex(0); search_->setText(definition.name); filter();
         quickForm_->hide(); quantity_->setValue(1); productsList_->setCurrentItem(item);
         if(attach_->isEnabled()) accept();
         // quickForm_ (and quickError_ in it) is hidden now: report on the visible selection line (CodeRabbit PR #10).

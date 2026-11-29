@@ -447,9 +447,10 @@ QStringList LightingDocument::placementCopiesInLibrary() const
 int LightingDocument::removePlacementCopies(const QStringList& ids)
 {
     if (libraryPath_.isEmpty()) return 0;
-    const auto allowed = placementCopiesInLibrary();
     QLockFile lock(libraryLock(libraryPath_));
     if (!lock.tryLock()) throw std::runtime_error(lockFailure(lock));
+    // Checked under the lock, so a writer cannot swap a product in under a listed ID (CodeRabbit PR #10).
+    const auto allowed = placementCopiesInLibrary();
     int removed = 0;
     for (const auto& id : ids) if (allowed.contains(id) && removeComponentFile(libraryPath_, id)) ++removed;
     return removed;
@@ -1091,14 +1092,24 @@ void LightingDocument::load(const QString& fileName, const QJsonArray& playbackD
         throw std::invalid_argument("Embedded components require schema 7");
     }
     if (schema >= 7 && schema < 25 && !libraryPath_.isEmpty()) {
-        migrationLock = std::make_unique<QLockFile>(libraryLock(libraryPath_));
-        if (!migrationLock->tryLock()) throw std::runtime_error(lockFailure(*migrationLock));
-        custom = readLibrary(libraryPath_, initialCatalog_);
-        for (const auto& definition : candidate.components)
-            migratedIds.insert(definition.id, reconcileDefinition(definition, initialCatalog_, custom));
+        const auto embeddedCatalog = candidate.components;
+        const auto reconcile = [&] {
+            custom = readLibrary(libraryPath_, initialCatalog_);
+            const auto before = custom.size();
+            migratedIds.clear();
+            for (const auto& definition : embeddedCatalog)
+                migratedIds.insert(definition.id, reconcileDefinition(definition, initialCatalog_, custom));
+            return custom.size() != before; // reconcileDefinition only adds
+        };
+        // A project migrated before needs no write, so a read-only library still opens it; the lock and a
+        // fresh read come only when a definition is added (CodeRabbit PR #10).
+        if (reconcile()) {
+            migrationLock = std::make_unique<QLockFile>(libraryLock(libraryPath_));
+            if (!migrationLock->tryLock()) throw std::runtime_error(lockFailure(*migrationLock));
+            migrated = reconcile();
+        }
         candidate.components = initialCatalog_;
         for (const auto& definition : custom) candidate.components.insert(definition.id, definition);
-        migrated = true;
     }
     qint64 imagePixels = 0;
     for (const auto& entry : layerArray) {

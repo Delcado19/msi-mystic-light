@@ -159,8 +159,8 @@ every controller. Global discovery, conflict-guard or connection-preparation err
 still stop all workers; they do not bypass the output guard.
 
 The installed editor shows the conflict dialog whenever its window is opened while
-another program writes to one of the configured devices: on a start from the Start
-menu. While the
+another program writes to one of the configured devices: on every normal start (Start
+menu or the executable itself); only `--editor` skips it. While the
 editor is open, **Resolve conflicts...** in Devices opens the same dialog and then
 rescans; Hardware names the writers and points to that button. Each row names a
 writer and the devices it writes to, followed by the processes of the same program:
