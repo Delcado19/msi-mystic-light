@@ -122,9 +122,12 @@ QRectF hardwareBodyBounds(const ComponentDefinition& component)
             bounds=QRectF(center-QPointF(6.75*scale/2,2.25*scale/2),QSizeF(6.75*scale,2.25*scale));
         }
     }
-    if(category=="Graphics cards" && component.positions.size()-component.nonPhysicalSlots.size()==1) {
-        // One address is the logo zone, not the physical size of the whole graphics card.
-        const auto size=QSizeF(std::max(6.0,bounds.width()),std::max(2.8,bounds.height()));
+    if((category=="Graphics cards" || category=="Light panels") && component.positions.size()-component.nonPhysicalSlots.size()==1) {
+        // One address is the logo zone, not the physical size of the whole graphics card. A one-address light
+        // panel (Nanoleaf Panel profile) is a whole set driven as one color; 6x6 is an estimate so its photo
+        // stays readable (owner 2026-11-29: it was drawn 1x1 grid unit small).
+        const double minHeight=category=="Light panels" ? 6.0 : 2.8;
+        const auto size=QSizeF(std::max(6.0,bounds.width()),std::max(minHeight,bounds.height()));
         bounds=QRectF(bounds.center()-QPointF(size.width()/2,size.height()/2),size);
     }
     if(category=="Fans") {

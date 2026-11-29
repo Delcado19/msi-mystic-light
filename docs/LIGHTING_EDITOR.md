@@ -1116,7 +1116,9 @@ draw a straight row of LEDs as a strip; a water block or case never does (owner 
 The Layout canvas shows the same photos at full strength (owner 2026-11-29; before, it drew only
 the SVG drawings and the newer categories fell back to the generic symbol). A part without its own
 housing frame grows to the photo's aspect around its LEDs, as in Devices, so a case that lights only
-a narrow front strip shows the whole case. LED strips keep their tiled drawing.
+a narrow front strip shows the whole case. LED strips keep their tiled drawing. A light panel with a single
+address (the Nanoleaf Panel profile drives a whole set as one color) keeps a minimum of 6x6 grid units,
+like a one-zone graphics card keeps 6x2.8; the size is an estimate, not a product dimension.
 
 Credits are available under Help > Artwork credits and in THIRD_PARTY_NOTICES.md.
 The fan source, pinned revision/hash and adaptation notes are in assets/hardware.

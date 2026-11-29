@@ -2467,6 +2467,13 @@ void EditorTest::layoutShowsPhotos()
         if(strip) QCOMPARE(render(part,true),render(part,false)); // strips unchanged
         else if(!hardwarePreviewPhoto(part).isNull()) QVERIFY2(render(part,true)!=render(part,false),qPrintable(part.name));
     }
+    // Owner 2026-11-29: the one-LED Nanoleaf Panel profile drew its photo 1x1 grid unit small; a light
+    // panel with a single address keeps a minimum size, like a one-zone graphics card.
+    for(const auto& part:parts) if(part.name=="Nanoleaf Panel") {
+        const auto body=hardwareBodyBounds(part);
+        QVERIFY2(body.width()>=6 && body.height()>=6,qPrintable(QString("%1x%2").arg(body.width()).arg(body.height())));
+        QCOMPARE(body.center(),part.positions.first());
+    }
     // A case lights only its narrow front strip: the photo grows around it (as in Devices) instead of shrinking
     // into the strip's frame.
     for(const auto& part:parts) if(part.name=="be quiet! Dark Base 701 Case") {
