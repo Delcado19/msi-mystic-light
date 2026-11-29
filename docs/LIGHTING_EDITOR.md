@@ -179,7 +179,8 @@ chains stay listed as offline groups in Devices when their controller is absent.
 On the Layout and Effects canvases, components of an absent controller are hidden
 by default; *Edit > Settings... > Disconnected devices* switches to Dim (per-user
 setting `editor/disconnectedDevices`, not stored in the project). Hidden or dimmed
-components cannot be picked on the canvas; they keep layout, effects and output data,
+components cannot be picked on the canvas and show no hover name (owner report 2026-11-29); they keep
+layout, effects and output data,
 and the Devices list can still select and remove them. Presence uses the exact
 profile and endpoint path of the last scan. Once a scan has run, plugging or unplugging
 any device (Windows `WM_DEVICECHANGE`) rescans once 1.5 s after the last notification,
@@ -611,6 +612,8 @@ Own components are files: one JSON file per component in a folder the user choos
 2026-11-27). The folder is asked for at the first save of an own component (suggested:
 `Documents/Lighting Studio/Components`, an existing folder can be picked) and stored in QSettings
 `components/userFolder`; **Edit > Settings > My components** changes it and offers to move the files.
+Open and the first Save of a project start in `Documents/Lighting Studio`, created on first use
+(owner 2026-11-29; before, the user's home folder).
 The folder is read on demand and watched, so files copied into it appear without a restart; unreadable
 files, files with a built-in ID and duplicate IDs are skipped and named in the status bar. Files are
 named `<name> - <tag>.json` (the tag is 8 hex digits of the ID's SHA-256, so equal names do not collide)
@@ -634,7 +637,8 @@ the service gets the definitions with the project (playback definitions).
 - Header row: the header (dropdown) left, `NNN addresses remaining` right; with a selection it shows
   `114 → 102 addresses remaining`, or `… · exceeds by N` (Attach disabled). Counts are addresses only.
 - Search: type and manufacturer are separate criteria next to the search field; both catalogs are
-  searched. The list shows **My components** first, then **Built-in**, each sorted by manufacturer and
+  searched. The lens and clear icon are centred in the field at any scaling (owner report 2026-11-29: the
+  studio button style made them taller than the field). The list shows **My components** first, then **Built-in**, each sorted by manufacturer and
   name. The selection row shows the component name left and its addresses right.
 - The **New component…** button (bottom left) or **+ Create "<text>"** (the first row while searching)
   opens a quick

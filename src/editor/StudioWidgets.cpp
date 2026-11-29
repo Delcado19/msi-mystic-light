@@ -138,6 +138,9 @@ void applyStudioStyle(QWidget* window)
         QPushButton:hover, QToolButton:hover { background: @hover; border-color: @border; }
         QPushButton:pressed, QToolButton:pressed, QToolButton:checked, QPushButton:checked { background: @selected; border-color: @accent; }
         QPushButton:disabled, QToolButton:disabled { color: @disabled; background: transparent; border-color: @separator; }
+        /* A line edit's search/clear icons are QToolButtons too: without this the rule above made them taller than
+           the field, so the lens sat below the text at 125 % (owner report 2026-11-29). */
+        QLineEdit QToolButton, QLineEdit QToolButton:hover, QLineEdit QToolButton:pressed { background: transparent; border: 0; padding: 0; min-height: 0; }
         QComboBox:disabled, QLineEdit:disabled, QSpinBox:disabled, QDoubleSpinBox:disabled { color: @disabled; background: @chrome; border-color: @separator; }
         QLineEdit[readOnly="true"] { color: @disabled; background: @chrome; border-color: @separator; }
         QCheckBox:disabled, QRadioButton:disabled, QLabel:disabled { color: @disabled; }

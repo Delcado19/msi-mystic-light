@@ -57,6 +57,8 @@ public:
     // for it (or at startup when an old custom-components.json has to be migrated).
     QString componentFolder() const;
     static QString defaultComponentFolder();
+    // Documents/Lighting Studio, created on first use: where Open and Save As start (owner 2026-11-29).
+    static QString defaultProjectFolder();
     // Moves existing component files when confirmMoveComponents agrees, stores the path in QSettings
     // (components/userFolder), watches the folder and reports unreadable files in the status bar.
     bool setComponentFolder(const QString& folder);

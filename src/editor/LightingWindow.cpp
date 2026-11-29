@@ -315,7 +315,7 @@ LightingWindow::LightingWindow(ComponentCatalog catalog,
     connect(open, &QAction::triggered, this, [this] {
         // An unsaved Component Editor draft belongs to this project: settle it first (CodeRabbit PR #10).
         if (!leaveComponentPage()) return;
-        const auto file = QFileDialog::getOpenFileName(this, "Open lighting document", QDir::homePath(), "Lighting documents (*.lighting.json)");
+        const auto file = QFileDialog::getOpenFileName(this, "Open lighting document", defaultProjectFolder(), "Lighting documents (*.lighting.json)");
         if (file.isEmpty() || !confirmDiscard()) return;
         for (;;) {
             try { loadProject(file); break; }
@@ -2170,6 +2170,13 @@ QString LightingWindow::defaultComponentFolder()
     return QDir(QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation)).filePath("Lighting Studio/Components");
 }
 
+QString LightingWindow::defaultProjectFolder()
+{
+    const auto folder=QDir(QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation)).filePath("Lighting Studio");
+    // A missing start folder makes the dialog fall back to an arbitrary place; if it cannot be created, use home.
+    return QDir().mkpath(folder) ? folder : QDir::homePath();
+}
+
 bool LightingWindow::setComponentFolder(const QString& folder)
 {
     const auto old=componentFolder();
@@ -2857,7 +2864,7 @@ bool LightingWindow::saveDocument()
     if (path.isEmpty()) {
         // A bare file name resolved to the install folder, which is read-only without admin rights.
         const auto chosen = QFileDialog::getSaveFileName(this, "Save lighting document",
-            QDir::homePath() + "/Untitled.lighting.json", "Lighting documents (*.lighting.json)");
+            defaultProjectFolder() + "/Untitled.lighting.json", "Lighting documents (*.lighting.json)");
         if (chosen.isEmpty()) return false;
         path = withProjectSuffix(chosen);
         // The dialog confirmed overwriting only the name as typed, not the suffixed one.

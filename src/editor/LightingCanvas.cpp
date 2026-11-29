@@ -1004,7 +1004,8 @@ void LightingCanvas::mouseMoveEvent(QMouseEvent* event)
     if (!dragging_) {
         if(context_==Context::Layout && !previewOnly_) {
             QString name;const auto point=canvasPoint(event->position());
-            for(const auto& placement:document_.state().placements)
+            // A hidden (disconnected) component draws nothing, so it names nothing either (owner report 2026-11-29).
+            for(const auto& placement:document_.state().placements) if(!hiddenPlacement(placement.id))
                 if((showLabels_ && componentLabel(placement).contains(point)) || componentBounds(placement).contains(point))name=document_.componentName(placement);
             setToolTip(name);
         }

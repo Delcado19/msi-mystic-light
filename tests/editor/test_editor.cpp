@@ -293,6 +293,8 @@ private slots:
     void componentWiringChains();
     void componentWiringLegend();
     void toolIconsAreVector();
+    void searchLensCentered();
+    void hiddenComponentHasNoTooltip();
     void importAndMoveKeepData();
     void componentCanvasInteractions();
     void componentCanvasLayers();
@@ -2487,6 +2489,35 @@ void EditorTest::toolIconsAreVector()
     QVERIFY(right > left && bottom > top);
     // Centred: equal margins within a pixel on both axes.
     QVERIFY2(qAbs(left - (29 - right)) <= 1 && qAbs(top - (29 - bottom)) <= 1, qPrintable(QString("%1 %2 %3 %4").arg(left).arg(right).arg(top).arg(bottom)));
+}
+
+void EditorTest::searchLensCentered()
+{
+    // Owner report on R52 (2026-11-29): the lens sat ~5 px below the text at 125 %. The studio QToolButton rule
+    // (padding, min-height) also styled the line edit's icon buttons, making them taller than the field.
+    HardwarePicker picker(catalog(),{},{},{}); applyStudioStyle(&picker); picker.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&picker));
+    auto* search=picker.findChild<QLineEdit*>("hardwareSearch"); QVERIFY(search);
+    const auto buttons=search->findChildren<QToolButton*>(); QVERIFY(!buttons.isEmpty());
+    for (auto* button : buttons) {
+        const auto geometry=button->geometry();
+        QVERIFY2(search->rect().contains(geometry),qPrintable(QString("%1 in %2 tall").arg(geometry.bottom()).arg(search->height())));
+        QVERIFY2(qAbs(geometry.center().y()-search->rect().center().y())<=1,qPrintable(QString::number(geometry.center().y())));
+    }
+}
+
+void EditorTest::hiddenComponentHasNoTooltip()
+{
+    // Owner report 2026-11-29: a keyboard the last scan did not find was hidden on the Layout canvas, but hovering
+    // its empty spot still showed its name.
+    LightingDocument doc(catalog()); doc.addComponent("test.strip");
+    LightingCanvas canvas(doc,LightingCanvas::Context::Layout); canvas.resize(900,600); canvas.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&canvas));
+    const auto& placement=doc.state().placements.first();
+    const auto over=canvas.viewportPoint(doc.componentPoints(placement).value(1)).toPoint(); // the middle LED
+    QTest::mouseMove(&canvas,over); QVERIFY(!canvas.toolTip().isEmpty());
+    canvas.setDisconnectedPlacements({placement.id},false);
+    QTest::mouseMove(&canvas,over+QPoint(1,0)); QCOMPARE(canvas.toolTip(),QString());
 }
 
 void EditorTest::componentWiringLegend()
