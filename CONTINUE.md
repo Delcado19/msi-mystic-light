@@ -9,9 +9,8 @@ sections below it are history.
 Branch `feat/lighting-studio-ux-redesign`, PR #10 (draft, title still says GS-06-R34; description outdated).
 Everything is pushed up to `72a76bc`; CI green on the last four pushes. Working tree clean except the owner's
 untracked `scripts/boot_cpu_trace.ps1` (never commit it). Build: `build\r36-build.cmd`; tests:
-`build\r36-ctest.cmd` (23 tests, all green at `72a76bc`). Last ZIP: `Downloads\LightingStudio-local-r50.zip`
-(GS-06-R50, built from `43fb50f`, SHA-256 25029f50...862c1). Nothing of R50 or later was checked in the
-real app; the owner tests it.
+`build\r36-ctest.cmd` (23 tests, all green for R51). Last ZIP: `Downloads\LightingStudio-local-r51.zip`
+(GS-06-R51, 262 files, SHA-256 c1781084...9a0f66), see "Build GS-06-R51" below.
 
 Done 2026-11-28 (details in the sections below and in `git log`):
 - Vendor catalog: 193 SignalRGB-derived profiles shipped as `components/*.json`, owner-verified categories,
@@ -54,6 +53,13 @@ Open, in the owner's priority order:
    forked on reopen (undo of a library edit) has no baseId.
 6. OpenRGB + Effects/VisualMap plugins (sibling folder `../OpenRGB`): updated to upstream on 2026-11-28,
    pushed to the owner's GitLab forks; backup branches `backup/master-before-update-2026-11-28`; not compiled.
+
+## Build GS-06-R51 - 2026-11-29 - photos everywhere, Pinwheel fix, faster Attach dialog
+
+R50 plus: owner photos for every built-in part, also on the Layout canvas (d407307); one-LED light panels keep a
+readable size (d2dc46f); moving Gradient Pinwheel/Spiral/Conical wrap their center (5b12231, issue #8); 256 cap
+on new placement variants (30a8ac4); Attach dialog ~0.9 s -> ~60 ms on later openings (cecc60b); CodeRabbit
+#1/#2 doc fix and two guard tests. 23/23 CTest. Not checked in the real app yet.
 
 ## Build GS-06-R50 - 2026-11-28 - catalog, wiring overlay, icons, hotplug, one file per product
 
