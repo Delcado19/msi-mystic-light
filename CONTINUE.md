@@ -7,10 +7,10 @@ sections below it are history.
 ## Start here - state 2026-11-29
 
 Branch `feat/lighting-studio-ux-redesign`, PR #10 (draft, title still says GS-06-R34; description outdated).
-Everything is pushed up to `9091118`; CI green. Working tree clean except the owner's
+Everything is pushed up to `b004f29`. Working tree clean except the owner's
 untracked `scripts/boot_cpu_trace.ps1` (never commit it). Build: `build\r36-build.cmd`; tests:
-`build\r36-ctest.cmd` (23 tests, all green for R52). Last ZIP: `Downloads\LightingStudio-local-r52.zip`
-(GS-06-R52, 261 files, SHA-256 8dea648d...08c831), see "Build GS-06-R52" below.
+`build\r36-ctest.cmd` (23 tests, all green for R53). Last ZIP: `Downloads\LightingStudio-local-r53.zip`
+(GS-06-R53, 261 files, SHA-256 13b1090c...65e5aa), see "Build GS-06-R53" below.
 
 Done 2026-11-28 (details in the sections below and in `git log`):
 - Vendor catalog: 193 SignalRGB-derived profiles shipped as `components/*.json`, owner-verified categories,
@@ -59,6 +59,16 @@ Open, in the owner's priority order:
    forked on reopen (undo of a library edit) has no baseId.
 6. OpenRGB + Effects/VisualMap plugins (sibling folder `../OpenRGB`): updated to upstream on 2026-11-28,
    pushed to the owner's GitLab forks; backup branches `backup/master-before-update-2026-11-28`; not compiled.
+
+## Build GS-06-R53 - 2026-11-29 - CodeRabbit PR #10 fixes, Chase effects, Strimers, matrix rows/columns
+
+R52 plus 524462a..b004f29: CodeRabbit majors (component folder move keeps sources until the switch is saved,
+library-free saves embed definitions, bundled ID conflicts rejected) and minors; Chase follows palette loop,
+hue rotation and pulse/breathe; Strimers are their own category (EZDIY-FAB ATX Connector stays a Cable);
+Matrix shape has Rows/Columns that follow each other from the LED count, last row may be shorter, zigzag
+wiring. 23/23 CTest. ZIP checked: 261 files, build id present. Not checked in the real app yet.
+Open CodeRabbit minors: wrapped gradient origin, resize diagonal, folder-watch restore, cache invalidation on
+same size/mtime, ServicePanel identical outputs, DeviceConflicts burst, document recomposition, StudioWidgets icon.
 
 ## Build GS-06-R52 - 2026-11-29 - artwork cleanup
 
