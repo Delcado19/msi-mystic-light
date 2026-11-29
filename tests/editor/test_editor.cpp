@@ -284,6 +284,7 @@ private slots:
     void builtInsDoNotCountTowardLimit();
     void verifiedHardwareCategories();
     void productPhotosByCategory();
+    void componentEditorSurvivesBrokenLibraryFile();
     void variantRespectsDefinitionCap();
     void centeredPatternsWrapWhileMoving();
     void layoutShowsPhotos();
@@ -2108,6 +2109,21 @@ void EditorTest::chaseProjectWithoutLibrary()
     reopened.load(file);
     QCOMPARE(reopened.state().placements.first().componentId,own.id);
     QCOMPARE(reopened.catalog().value(own.id).name,QString("Imported fan"));
+}
+
+void EditorTest::componentEditorSurvivesBrokenLibraryFile()
+{
+    // CodeRabbit PR #10 (ComponentEditorPage.cpp:277): a truncated library file threw through openLibrary(). The
+    // library is a folder now; a broken file is skipped (the main window reports it) and the rest stays usable.
+    QTemporaryDir temporary; QVERIFY(temporary.isValid());
+    LightingDocument document(catalog(),nullptr,{},temporary.filePath("Lib"));
+    auto a=catalog().first(); a.id="custom.a"; a.name="Alpha"; document.registerComponent(a);
+    QFile broken(temporary.filePath("Lib/broken.json")); QVERIFY(broken.open(QIODevice::WriteOnly)); broken.write("{\"id\":\"custom.b\",\"positions\":[["); broken.close();
+    ComponentEditorPage page(document,catalog());
+    try { page.openLibrary("custom.a"); } catch(const std::exception& error) { QFAIL(error.what()); }
+    QCOMPARE(page.draft().id,QString("custom.a"));
+    QCOMPARE(document.customComponents().keys(),QStringList{"custom.a"});
+    QVERIFY(QFileInfo::exists(temporary.filePath("Lib/broken.json"))); // never deleted or overwritten
 }
 
 void EditorTest::switchComponentAfterSave()
