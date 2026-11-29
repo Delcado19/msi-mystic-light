@@ -284,6 +284,7 @@ private slots:
     void builtInsDoNotCountTowardLimit();
     void verifiedHardwareCategories();
     void productPhotosByCategory();
+    void undoLibraryEditThenSave();
     void componentEditorSurvivesBrokenLibraryFile();
     void variantRespectsDefinitionCap();
     void centeredPatternsWrapWhileMoving();
@@ -1297,6 +1298,30 @@ void EditorTest::libraryReadCost()
     const double pickerMs=clock.elapsed()/5.0;
     qInfo("libraryReadCost: %d built-ins loaded in %lld ms; 500 library files read in %.1f ms; Attach dialog with both opened in %.1f ms",
           int(builtIns.size()),builtInMs,readMs,pickerMs);
+}
+
+void EditorTest::undoLibraryEditThenSave()
+{
+    // CodeRabbit PR #10 (LightingDocument.cpp:498): edit a library part used by the open project, undo the edit,
+    // save. Undo restores the old shape in the project while the folder keeps the new one under the same ID.
+    QTemporaryDir temporary; QVERIFY(temporary.isValid());
+    const auto folder=temporary.filePath("Components");
+    auto product=catalog().first(); product.id="custom.fan"; product.name="Fan";
+    LightingDocument document(catalog(),nullptr,{},folder); document.registerComponent(product);
+    document.addComponent(product.id);
+    auto edited=product; edited.positions[0]+=QPointF(2,2); document.updateCustomComponent(edited);
+    document.history()->undo();
+    QCOMPARE(document.catalog().value(product.id).positions,product.positions);
+    const auto path=temporary.filePath("p.lighting.json");
+    try { document.save(path); } catch(const std::exception& error) { QFAIL(error.what()); }
+    LightingDocument reopened(catalog(),nullptr,{},folder);
+    try { reopened.load(path); } catch(const std::exception& error) { QFAIL(error.what()); }
+    // Since 2026-11-28 the save embeds the differing shape instead of rejecting it; on reopen it gets its own ID.
+    const auto id=reopened.state().placements[0].componentId;
+    QVERIFY(id!=product.id);
+    QCOMPARE(reopened.catalog().value(id).positions,product.positions);              // project keeps the undone shape
+    QCOMPARE(reopened.customComponents().value(product.id).positions,edited.positions); // folder keeps the edit
+    QCOMPARE(QDir(folder).entryList({"*.json"},QDir::Files).size(),1);              // no extra library file
 }
 
 void EditorTest::projectsFromEarlierBuildsOpen()
