@@ -7,10 +7,10 @@ sections below it are history.
 ## Start here - state 2026-11-29
 
 Branch `feat/lighting-studio-ux-redesign`, PR #10 (draft, title still says GS-06-R34; description outdated).
-Everything is pushed up to `72a76bc`; CI green on the last four pushes. Working tree clean except the owner's
+Everything is pushed up to `9091118`; CI green. Working tree clean except the owner's
 untracked `scripts/boot_cpu_trace.ps1` (never commit it). Build: `build\r36-build.cmd`; tests:
-`build\r36-ctest.cmd` (23 tests, all green for R51). Last ZIP: `Downloads\LightingStudio-local-r51.zip`
-(GS-06-R51, 262 files, SHA-256 c1781084...9a0f66), see "Build GS-06-R51" below.
+`build\r36-ctest.cmd` (23 tests, all green for R52). Last ZIP: `Downloads\LightingStudio-local-r52.zip`
+(GS-06-R52, 261 files, SHA-256 8dea648d...08c831), see "Build GS-06-R52" below.
 
 Done 2026-11-28 (details in the sections below and in `git log`):
 - Vendor catalog: 193 SignalRGB-derived profiles shipped as `components/*.json`, owner-verified categories,
@@ -33,20 +33,21 @@ Owner-confirmed on R50 (2026-11-29): project opened, saved and "Remove copies…
 is empty and every placed part comes from the shipped catalog. Keyboard unplug/replug: live output resumes
 by itself.
 
-Owner checks for the next build (R51): photos in the Layout canvas, Gradient Pinwheel with a speed
+Owner checks for R52 (none done on R51): photos in the Layout canvas, Gradient Pinwheel with a speed
 (issue #8), search lens at 125 %, Attach dialog speed on its first opening.
 
-Artwork cleanup after R51 (owner decision 2026-11-29, not in the R51 ZIP): third-party fan drawing,
+Artwork cleanup after R51 (owner decision 2026-11-29, commit 9091118, packaged in R52): third-party fan drawing,
 its CC BY notice and Help > Artwork credits removed; unused ice banner removed; metadata chunks (C2PA,
 tIME) stripped from the tracked PNGs, pixel data unchanged. Older commits still hold the originals.
 Material Symbols tool icons stay (Apache-2.0 notice required).
 
 Open, in the owner's priority order:
-1. ZIP R51 (photos after R50) when the owner asks; push only after approval.
+1. CodeRabbit full review requested 2026-11-29 (`@coderabbitai full review`, owner-approved; plain `review`
+   was refused as incremental). Go through its findings one by one with the owner.
 2. Keyboard dongle/Bluetooth topics are DEFERRED by the owner (2026-11-29): "save a still frame to the keyboard"
    (opcode 14), charge measurement, VBUS-blocking adapter test, letter to AJAZZ. No new capture needed: the
    vendor software's "loading" after a colour change matches the documented 22-packet table write (~0.5 s).
-3. PR #10: description updated 2026-11-29; `@coderabbitai review` only with approval. Issue #8: fixed in
+3. PR #10: description updated 2026-11-29 (does not mention the R52 artwork cleanup yet). Issue #8: fixed in
    5b12231 (owner check in the app pending; close the issue only after that, then update the PR text).
 4. Done 2026-11-29 (local commits after d2dc46f): Layout canvas shows photos; one-LED light panels keep a
    minimum size; CodeRabbit #1/#2 (suite proposal never stops a suite); 256 cap on new variants; the two
@@ -58,6 +59,12 @@ Open, in the owner's priority order:
    forked on reopen (undo of a library edit) has no baseId.
 6. OpenRGB + Effects/VisualMap plugins (sibling folder `../OpenRGB`): updated to upstream on 2026-11-28,
    pushed to the owner's GitLab forks; backup branches `backup/master-before-update-2026-11-28`; not compiled.
+
+## Build GS-06-R52 - 2026-11-29 - artwork cleanup
+
+R51 plus 9091118: third-party fan drawing, its notice and Help > Artwork credits removed; ice banner removed;
+PNG metadata stripped. 23/23 CTest. ZIP checked: build id present, no C2PA/ComfyUI/Delapouite strings in the
+exe, no CC BY license file. Not checked in the real app yet.
 
 ## Build GS-06-R51 - 2026-11-29 - photos everywhere, Pinwheel fix, faster Attach dialog
 
