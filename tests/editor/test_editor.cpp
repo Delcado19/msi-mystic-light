@@ -1,4 +1,5 @@
 #include "../OffscreenTestPlatform.h"
+#include <QCryptographicHash>
 #include "editor/ParameterSpinBox.h"
 #include <QPolygonF>
 #include <QDialogButtonBox>
@@ -295,6 +296,12 @@ private slots:
     void toolIconsAreVector();
     void searchLensCentered();
     void hiddenComponentHasNoTooltip();
+    void componentFolderMoveKeepsProjects();
+    void independentCopyIsAProduct();
+    void libraryFreeProjectsReopen();
+    void libraryOnlyCopyNeedsSave();
+    void settingsFolderMigratesLegacyLibrary();
+    void bundledVariantIdConflict();
     void importAndMoveKeepData();
     void componentCanvasInteractions();
     void componentCanvasLayers();
@@ -1417,7 +1424,7 @@ void EditorTest::variantRespectsDefinitionCap()
     document.setComponentGeometry(a,again);                 // replaces its own variant: count unchanged, allowed
     const auto before=document.state().placements[1].componentId;
     auto other=product.positions; other[2]+=QPointF(4,0);
-    QVERIFY_THROWS_EXCEPTION(std::invalid_argument,document.setComponentGeometry(b,other)); // would be the 257th
+    QVERIFY_EXCEPTION_THROWN(document.setComponentGeometry(b,other),std::invalid_argument); // would be the 257th (Qt 6.2 has no QVERIFY_THROWS_EXCEPTION)
     QCOMPARE(document.state().placements[1].componentId,before);
 }
 
@@ -7332,6 +7339,125 @@ void EditorTest::canvasTeardownWithActiveGesture()
         connect(&window->document(),&QObject::destroyed,probe,[&]{documentAlive=false;});
         window.reset();QVERIFY(!documentAlive);QVERIFY(!lateEvent);
     }
+}
+
+void EditorTest::componentFolderMoveKeepsProjects()
+{
+    // CodeRabbit PR #10: "Move components" moved every *.json, so a project saved in the component folder
+    // left with them.
+    QSettings().remove("components/userFolder");
+    const auto cleanup=qScopeGuard([]{QSettings().remove("components/userFolder");});
+    QTemporaryDir temporary; QVERIFY(temporary.isValid());
+    const auto source=temporary.filePath("Source"), target=temporary.filePath("Target");
+    QVERIFY(QDir().mkpath(source));
+    auto a=catalog().first(); a.id="custom.a"; a.name="Alpha"; writeComponentFile(source,a);
+    { QFile project(source+"/Desk.lighting.json"); QVERIFY(project.open(QIODevice::WriteOnly)); project.write("{\"schemaVersion\":26}"); }
+    LightingWindow window(catalog(),[]{return QVector<ProfileCandidate>{};},nullptr,{},false,source);
+    QString question; window.confirmMoveComponents=[&](const QString& text){question=text;return true;};
+    QVERIFY(window.setComponentFolder(target));
+    QVERIFY2(question.startsWith("Move 1 component file(s)"),qPrintable(question));
+    QVERIFY(QFileInfo::exists(source+"/Desk.lighting.json"));
+    QVERIFY(!QFileInfo::exists(target+"/Desk.lighting.json"));
+    QVERIFY(componentFilePath(source,"custom.a").isEmpty());
+    QVERIFY(window.document().customComponents().contains("custom.a"));
+    QCOMPARE(QSettings().value("components/userFolder").toString(),target);
+}
+
+void EditorTest::independentCopyIsAProduct()
+{
+    // CodeRabbit PR #10: "Save as new" from a placement variant kept its baseId, so "Remove copies..."
+    // offered to delete the new library product.
+    QTemporaryDir temporary; QVERIFY(temporary.isValid());
+    const auto library=temporary.filePath("Lib"); QVERIFY(QDir().mkpath(library));
+    LightingDocument document(catalog(),nullptr,{},library);
+    auto variant=catalog().first(); variant.baseId=variant.id; variant.name="My arrangement";
+    const auto id=document.saveComponentCopy(variant);
+    QVERIFY(document.customComponents().value(id).baseId.isEmpty());
+    QVERIFY(!document.placementCopiesInLibrary().contains(id));
+}
+
+void EditorTest::libraryFreeProjectsReopen()
+{
+    QTemporaryDir temporary; QVERIFY(temporary.isValid());
+    // CodeRabbit PR #10: without a library the whole catalog was embedded; 213 shipped + 50 own parts
+    // saved fine but failed the 256-entry check on open.
+    {
+        LightingDocument document(shippedCatalog());
+        auto own=catalog().first();
+        for(int i=0;i<50;++i) { own.id=QString("custom.own%1").arg(i); own.name=own.id; document.defineComponent(own); }
+        document.addComponent("custom.own0");
+        const auto file=temporary.filePath("many.lighting.json"); document.save(file);
+        LightingDocument reopened(shippedCatalog()); reopened.load(file);
+        QCOMPARE(reopened.customComponents().size(),50);
+        QCOMPARE(reopened.state().placements.first().componentId,QString("custom.own0"));
+    }
+    // CodeRabbit PR #10: with a Chase layer only placed parts were embedded; an unplaced own part was lost.
+    {
+        LightingDocument document(catalog());
+        auto own=catalog().first(); own.id="custom.unplaced"; own.name="Unplaced";
+        document.defineComponent(own);
+        document.addComponent(catalog().first().id);
+        document.addLayer(EffectKind::Chase);
+        const auto file=temporary.filePath("chase.lighting.json"); document.save(file);
+        LightingDocument reopened(catalog()); reopened.load(file);
+        QVERIFY(reopened.customComponents().contains("custom.unplaced"));
+    }
+}
+
+void EditorTest::libraryOnlyCopyNeedsSave()
+{
+    // CodeRabbit PR #10: a project of an earlier build that references a folder-held placement copy which
+    // already has a baseId stayed clean, so "Remove copies..." could delete the only copy it needs.
+    QTemporaryDir temporary; QVERIFY(temporary.isValid());
+    const auto library=temporary.filePath("Lib"); QVERIFY(QDir().mkpath(library));
+    auto copy=catalog().first(); copy.id="custom.arranged"; copy.name="Arranged"; copy.baseId=catalog().first().id;
+    copy.positions[0]+=QPointF(0,1);
+    writeComponentFile(library,copy);
+    const auto file=temporary.filePath("old.lighting.json");
+    {
+        LightingDocument document(catalog(),nullptr,{},library);
+        document.addComponent(copy.id);
+        document.save(file);
+    }
+    // The earlier build referenced the folder copy instead of embedding it.
+    QFile project(file); QVERIFY(project.open(QIODevice::ReadOnly));
+    auto root=QJsonDocument::fromJson(project.readAll()).object(); project.close();
+    root.remove("components");
+    QVERIFY(project.open(QIODevice::WriteOnly|QIODevice::Truncate)); project.write(QJsonDocument(root).toJson()); project.close();
+    LightingDocument reopened(catalog(),nullptr,{},library); reopened.load(file);
+    QVERIFY(!reopened.history()->isClean());
+    QVERIFY(!reopened.placementCopiesInLibrary().contains(copy.id));
+}
+
+void EditorTest::settingsFolderMigratesLegacyLibrary()
+{
+    // CodeRabbit PR #10: choosing the first folder in Settings skipped the migration of the old
+    // custom-components.json, and later starts never tried again because a folder was set.
+    QSettings().remove("components/userFolder");
+    const auto cleanup=qScopeGuard([]{QSettings().remove("components/userFolder");});
+    QTemporaryDir temporary; QVERIFY(temporary.isValid());
+    const auto legacy=temporary.filePath("custom-components.json"), folder=temporary.filePath("Mine");
+    auto own=catalog().first(); own.id="custom.legacy"; own.name="Legacy part";
+    { QFile file(legacy); QVERIFY(file.open(QIODevice::WriteOnly)); file.write(QJsonDocument(QJsonArray{own.toJson()}).toJson()); }
+    LightingWindow window(catalog(),[]{return QVector<ProfileCandidate>{};},nullptr,{},false,QString());
+    window.setLegacyComponentLibrary(legacy);
+    QVERIFY(window.setComponentFolder(folder));
+    QVERIFY(window.document().customComponents().contains("custom.legacy"));
+}
+
+void EditorTest::bundledVariantIdConflict()
+{
+    // CodeRabbit PR #10: a changed shipped part gets a derived "<id>.<sha256>" ID; a later bundle entry that
+    // carries exactly that ID with other geometry replaced it silently.
+    QTemporaryDir temporary; QVERIFY(temporary.isValid());
+    const auto product=catalog().first();
+    LightingDocument document(catalog()); document.addComponent(product.id);
+    const auto file=temporary.filePath("p.lighting.json"); QJsonArray playing; document.save(file,false,nullptr,&playing);
+    auto changed=product; changed.positions[0]={0,4};
+    auto impostor=product; impostor.positions[0]={0,8};
+    impostor.id=product.id+"."+QString::fromLatin1(QCryptographicHash::hash(QJsonDocument(changed.toJson()).toJson(QJsonDocument::Compact),QCryptographicHash::Sha256).toHex());
+    LightingDocument service(catalog());
+    QVERIFY_EXCEPTION_THROWN(service.load(file,QJsonArray{changed.toJson(),impostor.toJson()}),std::invalid_argument);
 }
 
 #include "test_editor.moc"

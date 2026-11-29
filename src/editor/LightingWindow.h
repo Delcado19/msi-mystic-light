@@ -99,6 +99,10 @@ private:
     QFileSystemWatcher* componentWatcher_ = nullptr;
     QString legacyLibrary_;
     void reportComponentIssues();
+    // First folder: migrates the old custom-components.json, then switches (setting stays empty on failure).
+    bool adoptComponentFolder(const QString& folder);
+    // Stores the setting first (false if it cannot be saved), then points the library and watcher at folder.
+    bool switchComponentFolder(const QString& folder);
     QVector<ProfileCandidate> discovered_;
     QVariantMap selectedHeader_;
     QLabel *headerTitle_, *headerSummary_;

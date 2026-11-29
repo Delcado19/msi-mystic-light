@@ -593,7 +593,10 @@ everything else a placement uses is embedded. An arrangement edited back to the
 product's points the placement at the product again and drops the variant. Projects of
 earlier builds that reference `instance.*` / `restored.*` files in the folder open
 unchanged; the copy gets a `baseId` (same LED count and mapping, same maker or name)
-and the project is marked unsaved, so the next save embeds it. **Remove copies…** in
+and the project is marked unsaved, so the next save embeds it (also when the folder copy already has a
+`baseId`). A copy saved as a new product never keeps a `baseId`. Without a folder, a project embeds all
+its own components, placed or not, and never the unchanged shipped ones once that would pass 256
+entries. **Remove copies…** in
 the Component Editor bar lists the folder's placement copies by file name and deletes
 them after confirmation; a copy the open, unsaved project still needs is not offered.
 The folder is read through a cache keyed by every file's name, size and modification
@@ -611,7 +614,9 @@ number of light points. Schema 1 definitions retain their one-to-one mappings.
 Own components are files: one JSON file per component in a folder the user chooses (plan
 2026-11-27). The folder is asked for at the first save of an own component (suggested:
 `Documents/Lighting Studio/Components`, an existing folder can be picked) and stored in QSettings
-`components/userFolder`; **Edit > Settings > My components** changes it and offers to move the files.
+`components/userFolder`; **Edit > Settings > My components** changes it and offers to move the component files
+(only files that read as a component; projects and other JSON in the folder stay). The new folder is stored
+before the old files are removed, so an interruption leaves duplicates, never a missing library.
 Open and the first Save of a project start in `Documents/Lighting Studio`, created on first use
 (owner 2026-11-29; before, the user's home folder).
 The folder is read on demand and watched, so files copied into it appear without a restart; unreadable
@@ -624,7 +629,8 @@ skipped files keep their names. Saving shows
 **Add from file…** checks a file and copies it into the folder (an existing ID asks Replace / Save as
 copy; built-ins always become a copy); **Show in folder** opens Explorer on the component's file.
 Earlier builds kept own components in `%LOCALAPPDATA%/Lighting Studio/Editor/custom-components.json`;
-when that file exists and no folder is set, startup asks for the folder, splits the file into it and
+when that file exists and no folder is set, startup asks for the folder (choosing the first folder in
+Settings does the same), splits the file into it and
 keeps it as `custom-components.migrated.json`. Projects that use own components reference them by ID;
 the service gets the definitions with the project (playback definitions).
 

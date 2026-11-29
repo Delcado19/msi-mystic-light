@@ -2181,7 +2181,13 @@ bool LightingWindow::setComponentFolder(const QString& folder)
 {
     const auto old=componentFolder();
     if(folder.isEmpty() || QDir(folder)==QDir(old)) return !folder.isEmpty();
-    const auto files=old.isEmpty() ? QFileInfoList{} : QDir(old).entryInfoList({"*.json"},QDir::Files);
+    // The first folder, also when chosen in Settings, takes over the old single-file library (CodeRabbit PR #10).
+    if(old.isEmpty()) return adoptComponentFolder(folder);
+    // Only component files move: a project or other JSON saved in the same folder stays (CodeRabbit PR #10).
+    auto files=QDir(old).entryInfoList({"*.json"},QDir::Files);
+    files.removeIf([](const QFileInfo& file) {
+        try { loadComponentDefinition(file.absoluteFilePath()); return false; } catch(const std::exception&) { return true; }
+    });
     if(!files.isEmpty() && confirmMoveComponents && confirmMoveComponents(
             QString("Move %1 component file(s) from\n%2\nto\n%3?").arg(files.size()).arg(QDir::toNativeSeparators(old),QDir::toNativeSeparators(folder)))) {
         if(!QDir().mkpath(folder)) { statusBar()->showMessage("Could not create "+QDir::toNativeSeparators(folder),10000); return false; }
@@ -2203,15 +2209,33 @@ bool LightingWindow::setComponentFolder(const QString& folder)
             statusBar()->showMessage("Folder not changed. A different file with the same name is already there, or it is not writable: "+failed.join(", "),20000);
             return false;
         }
+        // Switch and store the new folder before removing the sources: a stop in between leaves duplicates,
+        // never an active setting that points at a folder missing the definitions (CodeRabbit PR #10).
+        if(!switchComponentFolder(folder)) {
+            statusBar()->showMessage("Folder not changed: the setting could not be saved. Your components are in both folders.",20000);
+            return false;
+        }
         for(const auto& file:files) QFile::remove(file.absoluteFilePath());
-    } else QDir().mkpath(folder);
-    if(!old.isEmpty()) componentWatcher_->removePath(old);
-    document_.setComponentLibrary(folder);
-    QSettings().setValue("components/userFolder",folder);
-    if(QFileInfo(folder).isDir()) componentWatcher_->addPath(folder);
-    renameComponentFiles(folder,document_.installedCatalog());
+        reportComponentIssues();
+        if(componentPage_) componentPage_->reloadLibrary();
+        return true;
+    }
+    QDir().mkpath(folder);
+    if(!switchComponentFolder(folder)) { statusBar()->showMessage("Folder not changed: the setting could not be saved.",20000); return false; }
     reportComponentIssues();
     if(componentPage_) componentPage_->reloadLibrary();
+    return true;
+}
+
+bool LightingWindow::switchComponentFolder(const QString& folder)
+{
+    QSettings settings; settings.setValue("components/userFolder",folder); settings.sync();
+    if(settings.status()!=QSettings::NoError) return false;
+    const auto old=componentFolder();
+    if(!old.isEmpty()) componentWatcher_->removePath(old);
+    document_.setComponentLibrary(folder);
+    if(QFileInfo(folder).isDir()) componentWatcher_->addPath(folder);
+    renameComponentFiles(folder,document_.installedCatalog());
     return true;
 }
 
@@ -2220,13 +2244,20 @@ bool LightingWindow::ensureComponentFolder()
     if(!componentFolder().isEmpty()) return true;
     const auto folder=chooseComponentFolder ? chooseComponentFolder(defaultComponentFolder()) : QString();
     if(folder.isEmpty()) return false;
+    return setComponentFolder(folder);
+}
+
+bool LightingWindow::adoptComponentFolder(const QString& folder)
+{
     QDir().mkpath(folder);
     // Owners of earlier builds: split the old single-file library into the chosen folder once. A failure
     // keeps the setting empty, so the next start asks and migrates again (final review 2026-11-27).
     QStringList kept;
     try {
         const int migrated=migrateLibraryFile(legacyLibrary_,folder,document_.installedCatalog(),&kept);
-        if(!setComponentFolder(folder)) return false;
+        if(!switchComponentFolder(folder)) { statusBar()->showMessage("Folder not changed: the setting could not be saved.",20000); return false; }
+        reportComponentIssues();
+        if(componentPage_) componentPage_->reloadLibrary();
         if(!kept.isEmpty())
             statusBar()->showMessage("Kept your changed copies of built-in parts as own components: "+kept.join(", ")+". Layouts use the built-in version.",20000);
         else if(migrated>0)

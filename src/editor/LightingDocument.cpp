@@ -506,6 +506,9 @@ void LightingDocument::updateCustomComponent(const ComponentDefinition& definiti
 QString LightingDocument::saveComponentCopy(const ComponentDefinition& definition)
 {
     auto copy = definition;
+    // A saved copy is a product of its own, even when made from a placement variant (CodeRabbit PR #10:
+    // a kept baseId let "Remove copies..." delete it).
+    copy.baseId.clear();
     auto slug = definition.name.toLower();
     slug.replace(QRegularExpression("[^a-z0-9]+"), "-");
     slug = slug.mid(0, 40).remove(QRegularExpression("^-+|-+$"));
@@ -905,16 +908,23 @@ void LightingDocument::save(const QString& fileName, bool markClean, const Light
     validateChannelAssignments(saved, profiles_);
     for (const auto& assignment : saved.assignments) assignments.append(channelAssignmentJson(assignment));
     const bool chase = std::any_of(saved.layers.cbegin(),saved.layers.cend(),[](const auto& layer) { return layer.effect==EffectKind::Chase; });
-    const bool references = !libraryPath_.isEmpty() || playbackDefinitions || chase;
+    // The older full-catalog format embeds the shipped parts too; past 256 entries load() rejects it, so such a
+    // project uses the reference format (CodeRabbit PR #10: 213 shipped + 50 own parts could not be reopened).
+    const bool references = !libraryPath_.isEmpty() || playbackDefinitions || chase || saved.components.size() > 256;
     if (!references) {
         for (const auto& component : saved.components) components.append(component.toJson());
     } else {
         ComponentCatalog used;
+        const auto shipped = [&](const ComponentDefinition& definition) {
+            return initialCatalog_.contains(definition.id) && initialCatalog_.value(definition.id).toJson() == definition.toJson(); };
         for (const auto& placement : saved.placements) {
             const auto definition = saved.components.value(placement.componentId);
-            if (!initialCatalog_.contains(definition.id) || initialCatalog_.value(definition.id).toJson() != definition.toJson())
-                used.insert(definition.id, definition);
+            if (!shipped(definition)) used.insert(definition.id, definition);
         }
+        // Without a library the project file is the only home of its own parts, placed or not (CodeRabbit
+        // PR #10: an unplaced import vanished from Chase projects). The service bundle keeps only played ones.
+        if (libraryPath_.isEmpty() && !playbackDefinitions)
+            for (const auto& definition : saved.components) if (!shipped(definition)) used.insert(definition.id, definition);
         if (playbackDefinitions) {
             *playbackDefinitions = {};
             for (const auto& definition : used) playbackDefinitions->append(definition.toJson());
@@ -1051,6 +1061,10 @@ void LightingDocument::load(const QString& fileName, const QJsonArray& playbackD
                 migratedIds.insert(definition.id, reconcileDefinition(definition, initialCatalog_, custom));
                 continue;
             }
+            // An earlier entry may already have created this ID as a derived variant; a different definition
+            // under it would silently replace that geometry (CodeRabbit PR #10).
+            if (custom.contains(definition.id) && custom.value(definition.id).toJson() != definition.toJson())
+                throw std::invalid_argument("Conflicting playback component ID");
             custom.insert(definition.id, definition);
         }
         for (const auto& definition : custom) if (!initialCatalog_.contains(definition.id))
@@ -1287,10 +1301,12 @@ void LightingDocument::load(const QString& fileName, const QJsonArray& playbackD
     for (const auto& placement : candidate.placements) {
         auto copy = candidate.components.find(placement.componentId);
         // Only copies the folder alone holds; an embedded copy is already adopted (else an unmatched one would
-        // mark the project unsaved on every open, final review 2026-11-28).
-        if (copy == candidate.components.end() || !copy->baseId.isEmpty() || !isPlacementCopy(*copy) ||
+        // mark the project unsaved on every open, final review 2026-11-28). A folder copy that already names
+        // its product still needs the save that embeds it (CodeRabbit PR #10), only the inference is skipped.
+        if (copy == candidate.components.end() || !isPlacementCopy(*copy) ||
             !custom.contains(copy->id) || embedded.contains(copy->id)) continue;
         adopted = true;
+        if (!copy->baseId.isEmpty()) continue;
         auto products = initialCatalog_;
         for (const auto& definition : custom) if (!isPlacementCopy(definition)) products.insert(definition.id, definition);
         for (const auto& product : std::as_const(products)) {
