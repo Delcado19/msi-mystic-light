@@ -40,12 +40,17 @@ Open, in the owner's priority order:
 2. Keyboard: optional "save a still frame to the keyboard" (opcode 14, explicit action, rate-limited; needs an
    owner hardware test); charge measurement with a USB meter; VBUS-blocking adapter test; letter to AJAZZ
    ("Charging While Using" in the shop images vs. "cable only for charging" in the vendor software).
-3. PR #10: update the description; `@coderabbitai review` only with approval.
-4. Deferred: other board vendors/driver overview; MSI profiles for ~40 boards of the 0DB0:0076 family;
-   Issue #8 (pinwheel); CodeRabbit #1/#2/#24; maxLeds 120 vs 240 (hardware test); live JRGB; power
-   warning; GitLab mirror question; writeComponentFile rescans the folder per write; Attach dialog
-   ~0.8 s with ~700 products; 256 cap not checked when a new variant is created.
-5. OpenRGB + Effects/VisualMap plugins (sibling folder `../OpenRGB`): updated to upstream on 2026-11-28,
+3. PR #10: description updated 2026-11-29; `@coderabbitai review` only with approval. Issue #8: fixed in
+   5b12231 (owner check in the app pending; close the issue only after that, then update the PR text).
+4. Done 2026-11-29 (local commits after d2dc46f): Layout canvas shows photos; one-LED light panels keep a
+   minimum size; CodeRabbit #1/#2 (suite proposal never stops a suite); 256 cap on new variants; the two
+   CodeRabbit Majors behind "#24" checked with tests: both already fixed by the folder library and the
+   one-file-per-product change; Attach dialog ~0.9 s -> ~60 ms (later openings).
+5. Deferred: other board vendors/driver overview; MSI profiles for ~40 boards of the 0DB0:0076 family;
+   maxLeds 120 vs 240 (hardware test); live JRGB; power warning; GitLab mirror question; saving one part
+   into a 500-file folder rereads it (~0.3 s; the owner's folder is empty); a project-held variant
+   forked on reopen (undo of a library edit) has no baseId.
+6. OpenRGB + Effects/VisualMap plugins (sibling folder `../OpenRGB`): updated to upstream on 2026-11-28,
    pushed to the owner's GitLab forks; backup branches `backup/master-before-update-2026-11-28`; not compiled.
 
 ## Build GS-06-R50 - 2026-11-28 - catalog, wiring overlay, icons, hotplug, one file per product
