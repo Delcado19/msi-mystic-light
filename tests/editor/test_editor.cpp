@@ -284,6 +284,7 @@ private slots:
     void builtInsDoNotCountTowardLimit();
     void verifiedHardwareCategories();
     void productPhotosByCategory();
+    void centeredPatternsWrapWhileMoving();
     void layoutShowsPhotos();
     void componentWiringChains();
     void componentWiringLegend();
@@ -2481,6 +2482,22 @@ void EditorTest::layoutShowsPhotos()
         const double bodyWidth=body.width()*200/std::max({.01,body.width(),body.height()});
         int left=240,right=-1; for(int y=0;y<240;++y) for(int x=0;x<240;++x) if(qAlpha(image.pixel(x,y))>32) { left=std::min(left,x); right=std::max(right,x); }
         QVERIFY2(right-left>3*bodyWidth,qPrintable(QString("ink %1 px, body %2 px").arg(right-left).arg(bodyWidth)));
+    }
+}
+
+void EditorTest::centeredPatternsWrapWhileMoving()
+{
+    // Issue #8: a moving Gradient Pinwheel left the canvas (center offset by speed x time, never wrapped) and
+    // only a smooth edge gradient remained. Angle-based patterns now wrap their center like other effects.
+    for(const auto kind:{EffectKind::Pinwheel,EffectKind::Spiral,EffectKind::ConicalGradient}) {
+        auto l=layer(Qt::cyan); l.effect=kind; l.extent={640,400}; l.center={320,200}; l.repetitions=3;
+        l.gradientColors={QColor("#00e0c0"),QColor("#ffe000"),QColor("#ff00a0")};
+        for(const double speed:{1.,20.,-35.}) for(const double seconds:{60.,400.,1000.,5000.}) {
+            l.driftX=speed; l.driftY=speed/2; const auto image=renderEffect(l,seconds);
+            QSet<int> hues; for(int y=0;y<image.height();y+=8)for(int x=0;x<image.width();x+=8)hues.insert(image.pixelColor(x,y).hsvHue()/20);
+            // One-turn Conical shows half its colors when its center sits on an edge.
+            QVERIFY2(hues.size()>=(kind==EffectKind::ConicalGradient ? 5 : 10),qPrintable(QString("kind %1 speed %2 t %3: %4 hues").arg(int(kind)).arg(speed).arg(seconds).arg(hues.size())));
+        }
     }
 }
 

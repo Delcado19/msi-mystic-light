@@ -723,6 +723,9 @@ clipping, so partial shapes/images/particles reappear at the opposite edge.
 Linked masks use periodic inverse sampling with bilinear coverage; fixed masks
 stay in canvas coordinates. Wave distortion wraps its rows too. This is source
 behavior shared by preview and software output, not a canvas-only visual trick.
+Angle-based gradients (Gradient Pinwheel, Spiral, Conical) wrap their moving center the same way
+(issue #8: before, the center left the canvas and only an edge gradient remained). Linear and radial
+gradients keep their unwrapped offset because they tile while travelling.
 
 ## Restored hardware and drawing workflow (2026-10-23)
 

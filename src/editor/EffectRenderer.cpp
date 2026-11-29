@@ -90,6 +90,7 @@ const EffectDefinition& effectDefinition(const QString& id)
 bool isShape(EffectKind kind) { return (kind>=EffectKind::Circle && kind<=EffectKind::Moon) || kind==EffectKind::Rectangle; }
 
 bool isPattern(EffectKind kind) { return kind>=EffectKind::Pinwheel && (kind<=EffectKind::Radar || (kind>=EffectKind::Plasma && kind<=EffectKind::Kaleidoscope)); }
+static double periodic(double value,double size);
 bool isGradient(EffectKind kind) { return (kind >= EffectKind::LinearGradient && kind <= EffectKind::Waves) || isPattern(kind); }
 
 bool canCreateEffect(EffectKind kind) { return kind!=EffectKind::Aurora; }
@@ -225,6 +226,13 @@ static QImage renderClippedBaseEffect(const EffectLayer& layer, double seconds)
         const auto colors=layer.gradientColors.isEmpty() ? QVector<QColor>{layer.color,layer.secondaryColor} : layer.gradientColors;
         QVector<QRgb> stops; for(const auto& color:colors) stops.append(qPremultiply(color.rgba()));
         const bool travelling=layer.driftX!=0 || layer.driftY!=0;
+        // Issue #8: angle-based patterns need their center on the canvas; offset by speed x time alone it left the
+        // canvas and only an edge gradient remained. Wrap it to the opposite edge, as the Motion help promises.
+        // Linear and radial gradients keep the unwrapped offset: they tile while travelling (see below).
+        const bool wrapCenter=layer.effect==EffectKind::Pinwheel || layer.effect==EffectKind::Spiral ||
+            layer.effect==EffectKind::ConicalGradient;
+        const QPointF drifted=layer.center+QPointF(layer.driftX*seconds,layer.driftY*seconds);
+        const QPointF origin=wrapCenter ? QPointF(periodic(drifted.x(),image.width()),periodic(drifted.y(),image.height())) : drifted;
         const double phase=seconds*layer.patternSpeed;
         QVector<QPointF> sites;
         if(layer.effect==EffectKind::Voronoi || layer.effect==EffectKind::LavaLamp) {
@@ -252,7 +260,7 @@ static QImage renderClippedBaseEffect(const EffectLayer& layer, double seconds)
             auto* row = reinterpret_cast<QRgb*>(image.scanLine(y));
             for (int x = 0; x < image.width(); ++x) {
                 // Clamp stationary gradients at their endpoints; wrapping local coordinates creates an internal seam.
-                const double dx = x+0.5-layer.center.x()-layer.driftX*seconds, dy = y+0.5-layer.center.y()-layer.driftY*seconds;
+                const double dx = x+0.5-origin.x(), dy = y+0.5-origin.y();
                 const double u = (dx * cosine + dy * sine) / layer.extent.width();
                 const double v = (-dx * sine + dy * cosine) / layer.extent.height();
                 // Opt-in frame clip (owner report 2026-11-20: Sine filled the canvas); drift moves only the texture.
