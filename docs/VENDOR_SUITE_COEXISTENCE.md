@@ -32,9 +32,11 @@ that, so it must ask instead of defaulting to termination.
 `captureUsbWrites` already records every HID SET_REPORT as `(pid, device, interface)` before it
 is filtered to our endpoints. Derive per writer:
 
-- **Lighting-only writer**: every write it sent during the capture targets an endpoint we drive.
-  Typical for RGB-only tools (SignalRGB, LEDKeeper2). Keep today's behaviour: preselected, stopped
-  by "Terminate all".
+- **No other writes seen**: every write it sent during the capture targets an endpoint we drive.
+  This is absence of evidence, not proof of a lighting-only tool: a suite may write only lighting
+  during a short capture, and `captureUsbWrites` drops writes to unnamed devices from its results.
+  Such a writer is therefore never preselected and "Terminate all" does not include it; terminating
+  it needs an explicit per-row choice with the macro warning below (CodeRabbit PR #10, 2026-11-29).
 - **Multi-function writer**: it also wrote to a device or HID interface we do not drive
   (e.g. the macro/config interface of a keyboard, or a headset). Treat as a vendor suite.
 
@@ -50,8 +52,8 @@ writes (Vulcan) are not captured at all (known gap in CONTINUE.md).
 
 For writers classified as suites:
 
-- Not preselected; "Terminate all" skips them. Terminating stays possible through an explicit
-  per-row choice with a warning ("macros and key remapping stop until you restart <program>").
+- Not preselected and no terminate choice at all: the owner decision of 2026-11-16 says such suites
+  must not be stopped (CodeRabbit PR #10, 2026-11-29). Only the two options below remain.
 - Offer, per conflicting device:
   - **Turn lighting off in <program>**: instructions plus a recheck button that reruns the
     capture. Proven path for MSI Center: Mystic Light off, LEDKeeper2 sent no writes in 90 s
@@ -61,6 +63,10 @@ For writers classified as suites:
     control of that device, and our effects drive the rest.
 
 The second option is the safe default because it needs no cooperation from the suite.
+
+Writers that are not classified as suites (no other writes seen) keep a terminate choice, but only
+per row, never preselected, with the warning "macros and key remapping stop until you restart
+<program>", because the classifier can miss a suite.
 
 ### 3. Phase 2 (research, unverified)
 
