@@ -349,7 +349,7 @@ void LightingCanvas::paintComponents(QPainter& painter,const QImage& frame,const
         // Project the housing through the same placement transform as its LEDs, including rotation.
         painter.save();painter.translate(placement.origin);painter.rotate(placement.rotation);
         painter.scale(20*placement.scale.width(),20*placement.scale.height());
-        drawHardwareComponentArtwork(painter,definition);
+        drawHardwareLayoutArtwork(painter,definition);
         painter.restore();
         painter.setOpacity(1); // LED markers must darken even over a same-color effect raster.
         const bool keyboard=hardwareCategory(definition)=="Keyboards" && definition.positions.size()-definition.nonPhysicalSlots.size()>20;

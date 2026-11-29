@@ -259,6 +259,8 @@ void drawStripTiles(QPainter& painter,const QVector<QPointF>& leds)
 }
 }
 
+namespace { bool drawHousingPhoto(QPainter& painter,const ComponentDefinition& component,bool dim); }
+
 void drawHardwareEditorArtwork(QPainter& painter,const ComponentDefinition& component)
 {
     // Owner decision 2026-11-26/27: dimmed straight-view photo for every fixed housing, keyboards included
@@ -273,10 +275,25 @@ void drawHardwareEditorArtwork(QPainter& painter,const ComponentDefinition& comp
         painter.save(); painter.setOpacity(.4); painter.setRenderHint(QPainter::SmoothPixmapTransform);
         drawStripTiles(painter,leds); painter.restore(); return;
     }
+    if(!drawHousingPhoto(painter,component,true)) drawHardwareComponentArtwork(painter,component);
+}
+
+void drawHardwareLayoutArtwork(QPainter& painter,const ComponentDefinition& component)
+{
+    if(hardwareArtworkCategory(component)=="Strips" || !drawHousingPhoto(painter,component,false))
+        drawHardwareComponentArtwork(painter,component);
+}
+
+namespace {
+// The owner photo in the component's housing; returns false when the part has none. The Component Editor
+// dims it (desaturated, 40 %) so its LED markers stay the focus; the Layout canvas shows it as is.
+bool drawHousingPhoto(QPainter& painter,const ComponentDefinition& component,bool dim)
+{
+    const auto category=hardwareArtworkCategory(component);
     const auto photo=hardwareHousingFixed(component) || category=="Cables" ? hardwarePreviewPhoto(component) : QPixmap();
-    if(photo.isNull()) { drawHardwareComponentArtwork(painter,component); return; }
-    const auto dimmed=desaturated(photo);
-    painter.save(); painter.setOpacity(.4); painter.setRenderHint(QPainter::SmoothPixmapTransform);
+    if(photo.isNull()) return false;
+    const auto dimmed=dim ? desaturated(photo) : photo;
+    painter.save(); if(dim) painter.setOpacity(.4); painter.setRenderHint(QPainter::SmoothPixmapTransform);
     if(category=="Cables") {
         // Owner photo 2026-11-27: connectors keep their proportions, only the uniform sleeve between them
         // stretches to the cable length. Fractions measured on the cropped pc_light_cable_fv (1219 px wide).
@@ -292,8 +309,13 @@ void drawHardwareEditorArtwork(QPainter& painter,const ComponentDefinition& comp
         painter.drawPixmap(QRectF(body.left()+headWidth+sleeve,body.top(),tailWidth,body.height()),dimmed,QRectF(tail,0,w-tail,h));
     } else {
         const auto housing=hardwareBodyBounds(component);
-        auto size=QSizeF(photo.size()); size.scale(housing.size(),Qt::KeepAspectRatio); // never stretched
+        // Never stretched. The Layout canvas grows a part without its own housing frame to the photo's aspect,
+        // as Devices does (a case lights only a narrow front strip; owner 2026-11-29); the editor fits it.
+        auto size=QSizeF(photo.size());
+        size.scale(housing.size(),!dim && !component.housing.isValid() ? Qt::KeepAspectRatioByExpanding : Qt::KeepAspectRatio);
         painter.drawPixmap(QRectF(housing.center()-QPointF(size.width()/2,size.height()/2),size),dimmed,dimmed.rect());
     }
     painter.restore();
+    return true;
+}
 }

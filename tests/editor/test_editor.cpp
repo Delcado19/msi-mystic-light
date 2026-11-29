@@ -284,6 +284,7 @@ private slots:
     void builtInsDoNotCountTowardLimit();
     void verifiedHardwareCategories();
     void productPhotosByCategory();
+    void layoutShowsPhotos();
     void componentWiringChains();
     void componentWiringLegend();
     void toolIconsAreVector();
@@ -2446,6 +2447,34 @@ void EditorTest::componentWiringLegend()
     ComponentEditorPage again(document,shippedCatalog()); again.openLibrary("phanteks.glacier-one-360m25g2");
     QVERIFY(!again.findChild<QCheckBox*>("componentSharedLinks")->isChecked()); QCOMPARE(count(again),0);
     QSettings().remove("editor/componentSharedLinks");
+}
+
+void EditorTest::layoutShowsPhotos()
+{
+    // Owner 2026-11-29: the Layout canvas drew SVG drawings only, so parts of the new categories (CPU coolers,
+    // cases, water blocks ...) showed the generic symbol there. It now draws the owner photo like Devices does;
+    // strips keep their strip drawing.
+    const auto parts=shippedCatalog();
+    const auto render=[](const ComponentDefinition& part,bool layout){
+        QImage image(240,240,QImage::Format_ARGB32_Premultiplied); image.fill(Qt::transparent);
+        QPainter painter(&image); const auto body=hardwareBodyBounds(part);
+        const double scale=200/std::max({.01,body.width(),body.height()});
+        painter.translate(120,120); painter.scale(scale,scale); painter.translate(-body.center());
+        if(layout) drawHardwareLayoutArtwork(painter,part); else drawHardwareComponentArtwork(painter,part);
+        return image; };
+    for(const auto& part:parts) {
+        const bool strip=hardwareArtworkCategory(part)=="Strips";
+        if(strip) QCOMPARE(render(part,true),render(part,false)); // strips unchanged
+        else if(!hardwarePreviewPhoto(part).isNull()) QVERIFY2(render(part,true)!=render(part,false),qPrintable(part.name));
+    }
+    // A case lights only its narrow front strip: the photo grows around it (as in Devices) instead of shrinking
+    // into the strip's frame.
+    for(const auto& part:parts) if(part.name=="be quiet! Dark Base 701 Case") {
+        const auto image=render(part,true); const auto body=hardwareBodyBounds(part);
+        const double bodyWidth=body.width()*200/std::max({.01,body.width(),body.height()});
+        int left=240,right=-1; for(int y=0;y<240;++y) for(int x=0;x<240;++x) if(qAlpha(image.pixel(x,y))>32) { left=std::min(left,x); right=std::max(right,x); }
+        QVERIFY2(right-left>3*bodyWidth,qPrintable(QString("ink %1 px, body %2 px").arg(right-left).arg(bodyWidth)));
+    }
 }
 
 void EditorTest::productPhotosByCategory()
@@ -5859,9 +5888,10 @@ void EditorTest::singleZoneGpuArtwork()
     const auto center=canvas.viewportPoint({80,80});
     for(int y=qRound(center.y()-30);y<qRound(center.y()+30);++y)for(int x=qRound(center.x()-65);x<qRound(center.x()+65);++x) {
         const auto color=image.pixelColor((QPointF(x,y)*image.devicePixelRatio()).toPoint());
-        if(std::abs(color.red()-146)+std::abs(color.green()-162)+std::abs(color.blue()-186)<30)++outlines;
+        // Owner 2026-11-29: Layout shows the GPU photo (colored fans) instead of the grey SVG outline.
+        if(color.hsvSaturation()>100 && color.value()>100)++outlines;
     }
-    QVERIFY(outlines>100);QCOMPARE(document.componentPoints(document.state().placements[0]),before);
+    QVERIFY2(outlines>100,qPrintable(QString::number(outlines)));QCOMPARE(document.componentPoints(document.state().placements[0]),before);
     QVERIFY(canvas.grab().save(artifactDirectory()+"/single-zone-aero.png"));document.history()->setClean();
 }
 

@@ -1113,6 +1113,10 @@ fan photo) and light panels (`wall_panel_fv`) and SSD heatsinks (`ssd_cooler_fv`
 (fans, case lighting, PSU shrouds, GPU holders, light towers, other)
 draw a straight row of LEDs as a strip; a water block or case never does (owner report
 2026-11-28: the Corsair GPU water block was drawn as a strip).
+The Layout canvas shows the same photos at full strength (owner 2026-11-29; before, it drew only
+the SVG drawings and the newer categories fell back to the generic symbol). A part without its own
+housing frame grows to the photo's aspect around its LEDs, as in Devices, so a case that lights only
+a narrow front strip shows the whole case. LED strips keep their tiled drawing.
 
 Credits are available under Help > Artwork credits and in THIRD_PARTY_NOTICES.md.
 The fan source, pinned revision/hash and adaptation notes are in assets/hardware.
