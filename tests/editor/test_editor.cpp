@@ -284,6 +284,7 @@ private slots:
     void builtInsDoNotCountTowardLimit();
     void verifiedHardwareCategories();
     void productPhotosByCategory();
+    void photosStayDecoded();
     void undoLibraryEditThenSave();
     void componentEditorSurvivesBrokenLibraryFile();
     void variantRespectsDefinitionCap();
@@ -2559,6 +2560,16 @@ void EditorTest::centeredPatternsWrapWhileMoving()
             QVERIFY2(hues.size()>=(kind==EffectKind::ConicalGradient ? 5 : 10),qPrintable(QString("kind %1 speed %2 t %3: %4 hues").arg(int(kind)).arg(speed).arg(seconds).arg(hues.size())));
         }
     }
+}
+
+void EditorTest::photosStayDecoded()
+{
+    // Measured 2026-11-29: the ~23 photos (up to 1 MB each) did not fit Qt's 10 MB pixmap cache, so every Attach
+    // dialog decoded them again (~0.4 s). Each photo is decoded once and kept.
+    QHash<QString,qint64> first;
+    for(const auto& part:shippedCatalog()) { const auto photo=hardwarePreviewPhoto(part); if(!photo.isNull()) first.insert(part.id,photo.cacheKey()); }
+    QVERIFY(first.size()>150);
+    for(const auto& part:shippedCatalog()) if(first.contains(part.id)) QCOMPARE(hardwarePreviewPhoto(part).cacheKey(),first.value(part.id));
 }
 
 void EditorTest::productPhotosByCategory()

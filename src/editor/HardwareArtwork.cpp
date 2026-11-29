@@ -62,11 +62,12 @@ QPixmap hardwarePreviewPhoto(const ComponentDefinition& component)
     if (category=="AiO") for (const auto* length:{"120","360"})
         if (component.name.contains(length)) name=QString("aio_%1_rgb_fv").arg(length);
     if (name.isEmpty()) return {};
-    // Devices redraws its thumbnail every preview frame; decode the ~2 MB source once and keep a
-    // copy small enough (512x512 px budget, still 176 px at 200 % DPI) for the shared pixmap cache budget.
-    const auto key="hardware-photo:"+name;
-    QPixmap photo;
-    if (!QPixmapCache::find(key,&photo)) {
+    // Devices redraws its thumbnail every preview frame; decode the ~2 MB source once and keep a copy of at
+    // most 512x512 px (still 176 px at 200 % DPI). Kept here, not in QPixmapCache: the ~23 photos (up to 1 MB
+    // each) overflowed its 10 MB default, so every Attach dialog decoded them again (measured 2026-11-29).
+    static QHash<QString,QPixmap> decoded;
+    QPixmap photo=decoded.value(name);
+    if (photo.isNull()) {
         auto image=QImage(":/hardware/photos/"+name+".png").convertToFormat(QImage::Format_ARGB32);
         // The _fv sources sit on a square transparent canvas; crop to the visible part so wide parts
         // (keyboard, strip) fill their housing instead of shrinking to its height.
@@ -80,7 +81,7 @@ QPixmap hardwarePreviewPhoto(const ComponentDefinition& component)
         const double area=double(photo.width())*photo.height();
         if (area>512.*512.) photo=photo.scaled((photo.size()*std::sqrt(512.*512./area)).expandedTo({1,1}),
                                                Qt::KeepAspectRatio,Qt::SmoothTransformation);
-        QPixmapCache::insert(key,photo);
+        decoded.insert(name,photo);
     }
     return photo;
 }

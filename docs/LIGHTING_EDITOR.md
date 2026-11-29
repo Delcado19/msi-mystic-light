@@ -597,7 +597,11 @@ the Component Editor bar lists the folder's placement copies by file name and de
 them after confirmation; a copy the open, unsaved project still needs is not offered.
 The folder is read through a cache keyed by every file's name, size and modification
 time (500 files: ~135 ms uncached, ~26 ms cached; built-ins load in ~60 ms, so they
-are not lazily indexed). On fixed
+are not lazily indexed). The Attach dialog with 212 built-ins and 500 library parts opened
+in ~0.9 s; it now takes ~60 ms on later openings (2026-11-29): product names compile their
+expressions once, and the ~23 decoded photos are kept instead of being evicted from Qt's
+10 MB pixmap cache. Saving one part into a 500-file folder still rereads the folder
+(~0.3 s); not changed, since typical folders are small. On fixed
 connectors and for devices with protocol slots (e.g. keyboards) the LED count and wire
 order are locked: only moving, mirroring and rotating remain.
 

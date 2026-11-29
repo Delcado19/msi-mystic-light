@@ -34,9 +34,13 @@ QIcon productIcon(const ComponentDefinition& c)
     const auto category=hardwareArtworkCategory(c);
     const auto photo=hardwarePreviewPhoto(c);
     if (!photo.isNull()) {
+        // ~700 products share about 20 photos; a smooth rescale per row made the Attach dialog take ~1 s
+        // (deferred item 2026-11-28). Keep one thumbnail per photo.
+        static QHash<qint64,QIcon> thumbnails;
+        if (const auto hit=thumbnails.constFind(photo.cacheKey()); hit!=thumbnails.cend()) return *hit;
         const auto thumbnail=photo.scaled(104,80,Qt::KeepAspectRatio,Qt::SmoothTransformation);
         painter.drawPixmap((112-thumbnail.width())/2,(88-thumbnail.height())/2,thumbnail);
-        return QIcon(pixmap);
+        return thumbnails.insert(photo.cacheKey(),QIcon(pixmap)).value();
     }
     static const QMap<QString,QSizeF> sizes{{"Fans",{72,72}},{"Pumps",{72,72}},
         {"Strips",{100,14}},{"RAM",{100,30}},{"Graphics cards",{100,46}},

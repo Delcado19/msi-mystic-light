@@ -15,16 +15,21 @@ inline QString hardwareManufacturer(const ComponentDefinition& c)
 }
 inline QString hardwareName(const ComponentDefinition& c,int chainPosition=0)
 {
+    // Compiled once: the Attach dialog sorts ~700 products by name, and compiling six expressions per call
+    // made that take ~0.3 s (deferred item 2026-11-28, measured 2026-11-29).
+    static const auto insensitive=QRegularExpression::CaseInsensitiveOption;
+    static const QRegularExpression lianLi("\\bLianLi\\b",insensitive),pump("/\\s*pump\\b",insensitive),
+        phantek("\\bPhantek\\b",insensitive),chainSuffix("\\s*#\\d+\\b"),housingColor("\\b(?:black|white)\\b",insensitive),
+        aimo("\\bAimo\\b",insensitive);
     auto name=c.name.trimmed(); const auto brand=hardwareManufacturer(c);
-    name.replace(QRegularExpression("\\bLianLi\\b",QRegularExpression::CaseInsensitiveOption),"Lian Li");
-    if(name.contains("Glacier",Qt::CaseInsensitive))
-        name.replace(QRegularExpression("/\\s*pump\\b",QRegularExpression::CaseInsensitiveOption),"/ AiO");
-    name.replace(QRegularExpression("\\bPhantek\\b",QRegularExpression::CaseInsensitiveOption),"Phanteks");
+    name.replace(lianLi,"Lian Li");
+    if(name.contains("Glacier",Qt::CaseInsensitive)) name.replace(pump,"/ AiO");
+    name.replace(phantek,"Phanteks");
     if(!name.startsWith(brand,Qt::CaseInsensitive)) name=brand+" "+name;
-    name.remove(QRegularExpression("\\s*#\\d+\\b"));
+    name.remove(chainSuffix);
     // Housing color does not identify a lighting model; retain all electrical/model suffixes.
-    name.remove(QRegularExpression("\\b(?:black|white)\\b",QRegularExpression::CaseInsensitiveOption));
-    name.replace(QRegularExpression("\\bAimo\\b",QRegularExpression::CaseInsensitiveOption),"AIMO");
+    name.remove(housingColor);
+    name.replace(aimo,"AIMO");
     name=name.simplified();
     while(name.startsWith(brand+" "+brand+" ",Qt::CaseInsensitive))name=name.mid(brand.size()+1);
     if(chainPosition>0) name+=" #"+QString::number(chainPosition);
