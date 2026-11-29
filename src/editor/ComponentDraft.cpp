@@ -80,14 +80,14 @@ ComponentDraft withLayer(ComponentDraft draft, const QSet<int>& rows, int layer)
 
 bool draftLocksCount(const ComponentDraft& draft) { return !draft.nonPhysicalSlots.isEmpty(); }
 
-ComponentDraft withShape(ComponentDraft draft, DraftShape shape, int count)
+ComponentDraft withShape(ComponentDraft draft, DraftShape shape, int count, int columns)
 {
     requireUnlocked(draft);
     count = std::max(1, count);
     draft.positions.clear(); draft.mapping.clear(); draft.layers.clear();
     // Matrix, L and U use one component unit between neighbours; ring/fan keep the hardware picker
     // template (radius 1.3); a strip grows by one fixed tile per LED (plan 2026-11-27 Task 8).
-    const int columns = int(std::ceil(std::sqrt(double(count))));
+    columns = columns > 0 ? std::min(columns, count) : int(std::ceil(std::sqrt(double(count))));
     const int length = count - 1;
     const int legL = length / 2, legU = length / 3;
     for (int i = 0; i < count; ++i) {
@@ -99,7 +99,12 @@ ComponentDraft withShape(ComponentDraft draft, DraftShape shape, int count)
             break;
         }
         case DraftShape::Strip: point = {i * kStripTile, 0}; break;
-        case DraftShape::Matrix: point = {double(i % columns), double(i / columns)}; break;
+        case DraftShape::Matrix: {
+            // Zigzag: odd rows run back, so consecutive addresses stay neighbours (owner 2026-11-29).
+            const int row = i / columns, column = i % columns;
+            point = {double(row % 2 ? columns - 1 - column : column), double(row)};
+            break;
+        }
         case DraftShape::LShape:
             point = i <= legL ? QPointF(0, i) : QPointF(i - legL, legL);
             break;
@@ -116,12 +121,12 @@ ComponentDraft withShape(ComponentDraft draft, DraftShape shape, int count)
     return draft;
 }
 
-ComponentDraft withReshaped(ComponentDraft draft, DraftShape shape)
+ComponentDraft withReshaped(ComponentDraft draft, DraftShape shape, int columns)
 {
     const int count = int(draft.positions.size());
     if (count == 0) return draft;
     // Positions come from the unlocked template generator; nothing but positions is taken over.
-    const auto templatePoints = withShape(ComponentDraft{}, shape, count).positions;
+    const auto templatePoints = withShape(ComponentDraft{}, shape, count, columns).positions;
     QVector<int> rows(count);
     for (int i = 0; i < count; ++i) rows[i] = i;
     std::stable_sort(rows.begin(), rows.end(), [&](int a, int b) { return draft.mapping.value(a) < draft.mapping.value(b); });
@@ -228,7 +233,9 @@ ComponentDraft withRotation90(ComponentDraft draft, const QSet<int>& rows)
 
 std::optional<QPointF> stripNextPosition(const ComponentDraft& draft)
 {
-    if (draft.positions.isEmpty() || hardwareCategory(draft.toDefinitionUnchecked()) != "Strips") return std::nullopt;
+    // Strimers are rows of LEDs too and continue the same way (owner decision 2026-11-29).
+    const auto category = draft.positions.isEmpty() ? QString() : hardwareCategory(draft.toDefinitionUnchecked());
+    if (category != "Strips" && category != "Strimers") return std::nullopt;
     // Rows by address: the strip continues after its highest address.
     QVector<int> rows(draft.positions.size());
     for (int i = 0; i < rows.size(); ++i) rows[i] = i;

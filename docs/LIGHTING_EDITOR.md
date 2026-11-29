@@ -160,7 +160,8 @@ revealing them never moves the camera. Controller group captions remain visible.
 The rotation grip follows the selected
 component's angle (the first member for a group). Strip artwork uses each model's
 physical LED positions/count with an SVG housing and one SVG module per LED.
-Strimer cables use a separate multi-wire SVG and preserve rows on new imports.
+Strimer cables use a separate multi-wire SVG and preserve rows on new imports. They have their own
+category **Strimers** (owner decision 2026-11-29; were Cables), and Add LED continues their row like a strip.
 Preview LED circles fit the closest physical LED spacing and housing size, so
 dense strips/fans and single-zone devices keep visible artwork. This changes
 only preview marker sizes, never LED positions, mapping or output sampling. Glacier One
@@ -564,7 +565,9 @@ workspaces or closing the window.
 - **Properties** (right): Device (name, manufacturer, category, ID), Shape
   (Matrix, Strip, Ring, Fan, L-Shape, U-Shape; the LEDs field opens at the part's own
   count, which arranges the existing LEDs and keeps their wiring; another count replaces
-  all LEDs),
+  all LEDs; **Rows** and **Columns** set the matrix and follow each other from the LED count,
+  any value is allowed and the last row may be shorter; the matrix is wired zigzag, row 1
+  left to right, row 2 back (owner request 2026-11-29, for Strimers)),
   Wiring (presets: rows, serpentine rows, columns, clockwise; **Assign** gives the
   selected LEDs one shared address), Layers (move the selection to a layer; the highest
   value creates a new one), Danger zone (Clear all LEDs, Delete component).

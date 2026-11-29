@@ -31,12 +31,14 @@ constexpr double kStripTile = 0.4;
 std::optional<QPointF> stripNextPosition(const ComponentDraft& draft);
 enum class WiringPreset { RowsLeftToRight, RowsSerpentine, ColumnsTopToBottom, Clockwise };
 
-// Replaces every LED; addresses become 0..count-1. Fan and Strip also set the category.
-ComponentDraft withShape(ComponentDraft draft, DraftShape shape, int count);
+// Replaces every LED; addresses become 0..count-1. Fan and Strip also set the category. Matrix takes
+// `columns` (0: a square, about sqrt(count)); rows follow, the last one may be shorter, wired zigzag
+// (owner request 2026-11-29: Strimers are several LED rows side by side).
+ComponentDraft withShape(ComponentDraft draft, DraftShape shape, int count, int columns = 0);
 // Keeps every LED, its address, layer and slot and moves the existing LEDs onto `shape`, in address
 // order (ties by row), so the wire order follows the shape. Allowed for count-locked drafts: fixed
 // connectors may be rearranged but not resized (owner request 2026-11-26).
-ComponentDraft withReshaped(ComponentDraft draft, DraftShape shape);
+ComponentDraft withReshaped(ComponentDraft draft, DraftShape shape, int columns = 0);
 ComponentDraft withPreset(ComponentDraft draft, WiringPreset preset);
 // Rows share `address` (zero-based); unused addresses are compressed afterwards.
 ComponentDraft withSharedAddress(ComponentDraft draft, const QSet<int>& rows, int address);

@@ -308,6 +308,8 @@ private slots:
     void quickCreateKeepsListTidy();
     void fitFollowsHiddenParts();
     void disconnectedPartIsReadOnly();
+    void matrixRowsAndColumns();
+    void strimersHaveTheirOwnCategory();
     void importAndMoveKeepData();
     void componentCanvasInteractions();
     void componentCanvasLayers();
@@ -2669,7 +2671,7 @@ void EditorTest::verifiedHardwareCategories()
         if(part.name=="Lian Li O11 Dynamic Evo Front Strip") o11=&part;
     }
     QVERIFY(strimer && xd5 && o11);
-    QCOMPARE(hardwareCategory(*strimer),QString("Cables"));
+    QCOMPARE(hardwareCategory(*strimer),QString("Strimers")); // own category since 2026-11-29
     // Owner 2026-11-28: the 90-degree ATX adapter belongs with the ATX/GPU streamer cables.
     for(const auto& part:parts) if(part.name=="EZDIY-FAB ATX Connector") QCOMPARE(hardwareCategory(part),QString("Cables"));
     QCOMPARE(hardwareCategory(*xd5),QString("Pumps")); QCOMPARE(xd5->positions.size(),10);
@@ -5669,10 +5671,10 @@ void EditorTest::denseHardwareArtwork()
 {
     ComponentDefinition strimer;strimer.id="fixture.strimer";strimer.name="Lian Li GPU Strimer Plus";strimer.category="Strips";
     for(int i=0;i<27;++i){strimer.positions.append({3.*i/26,0});strimer.mapping.append(i);}
-    QCOMPARE(hardwareCategory(strimer),QString("Cables"));QCOMPARE(hardwareArtworkCategory(strimer),QString("Cables"));
+    QCOMPARE(hardwareCategory(strimer),QString("Strimers"));QCOMPARE(hardwareArtworkCategory(strimer),QString("Cables"));
     auto duplicatedBrand=strimer;duplicatedBrand.manufacturer="LianLi";duplicatedBrand.name="LianLi Lian Li GPU Strimer Plus";
     QCOMPARE(hardwareName(duplicatedBrand),QString("Lian Li GPU Strimer Plus"));
-    auto legacy=strimer;legacy.category="Graphics cards";QCOMPARE(hardwareCategory(legacy),QString("Cables"));
+    auto legacy=strimer;legacy.category="Graphics cards";QCOMPARE(hardwareCategory(legacy),QString("Strimers"));
     QVERIFY(hardwarePreviewLedRadius(strimer,{1,1})<1.);
     for(const auto scale:{QSizeF(.1,.1),QSizeF(1,1),QSizeF(5,.2)})
         QVERIFY(hardwarePreviewLedRadius(strimer,scale)*2.3<60.*scale.width()/26.);
@@ -7577,6 +7579,47 @@ void EditorTest::disconnectedPartIsReadOnly()
     canvas->select(id);
     QVERIFY(!x->isEnabled());
     window.document().history()->setClean();
+}
+
+void EditorTest::matrixRowsAndColumns()
+{
+    // Owner request 2026-11-29: a Strimer is several LED rows side by side. Matrix takes a column count (rows
+    // follow, the last row may be shorter) and is wired zigzag: row 1 left to right, row 2 back.
+    const ComponentDraft empty;
+    const auto strimer=withShape(empty,DraftShape::Matrix,120,20);
+    QCOMPARE(strimer.positions.size(),120);
+    QSet<double> rows; for(const auto& point:strimer.positions) rows.insert(point.y());
+    QCOMPARE(rows.size(),6);
+    QCOMPARE(strimer.positions[19],QPointF(19,0)); QCOMPARE(strimer.positions[20],QPointF(19,1)); // zigzag turn
+    QCOMPARE(strimer.positions[39],QPointF(0,1)); QCOMPARE(strimer.positions[40],QPointF(0,2));
+    const auto uneven=withShape(empty,DraftShape::Matrix,10,4); // 4 + 4 + 2
+    QCOMPARE(uneven.positions[7],QPointF(0,1)); QCOMPARE(uneven.positions[8],QPointF(0,2)); QCOMPARE(uneven.positions[9],QPointF(1,2));
+    QCOMPARE(withShape(empty,DraftShape::Matrix,9).positions[3],QPointF(2,1)); // default stays square, zigzag too
+    // The editor: Rows and Columns follow each other and arrange the existing LEDs.
+    LightingDocument document(catalog());
+    ComponentEditorPage page(document,catalog()); page.openLibrary();
+    page.findChild<QPushButton*>("componentNew")->click();
+    page.findChild<QSpinBox*>("componentShapeCount")->setValue(120);
+    page.findChild<QPushButton*>("componentShapeStrip")->click();
+    auto* rowsField=page.findChild<QSpinBox*>("componentMatrixRows"); auto* columnsField=page.findChild<QSpinBox*>("componentMatrixColumns");
+    QVERIFY(rowsField && columnsField);
+    rowsField->setValue(6); QCOMPARE(columnsField->value(),20);
+    QSet<double> shown; for(const auto& point:page.draft().positions) shown.insert(point.y());
+    QCOMPARE(shown.size(),6); QCOMPARE(page.draft().positions.size(),120);
+    columnsField->setValue(40); QCOMPARE(rowsField->value(),3);
+    rowsField->setValue(7); QCOMPARE(columnsField->value(),18); // 7 rows of 18 hold 120, the last one shorter
+    page.askUnsaved=[](const QString&){return QMessageBox::Discard;};
+}
+
+void EditorTest::strimersHaveTheirOwnCategory()
+{
+    // Owner decision 2026-11-29: Strimers are rows of LEDs, not plain cables; Add LED continues the row as on strips.
+    ComponentDefinition strimer; strimer.id="fixture.strimer"; strimer.name="Lian Li ATX Strimer Plus";
+    for(int i=0;i<4;++i){strimer.positions.append({i*kStripTile,0});strimer.mapping.append(i);}
+    QCOMPARE(hardwareCategory(strimer),QString("Strimers"));
+    QCOMPARE(hardwareArtworkCategory(strimer),QString("Cables")); // still drawn as a lit cable
+    ComponentDraft draft=ComponentDraft::fromDefinition(strimer);
+    QCOMPARE(stripNextPosition(draft),std::optional<QPointF>(QPointF(4*kStripTile,0)));
 }
 
 #include "test_editor.moc"

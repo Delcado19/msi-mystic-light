@@ -102,6 +102,13 @@ private:
     QLabel* layerLabel_ = nullptr;
     QSpinBox* moveLayer_ = nullptr;
     QSpinBox *shapeCount_ = nullptr, *address_ = nullptr;
+    // Matrix rows and columns follow each other from the LED count; a change arranges the part as a matrix
+    // (owner request 2026-11-29). Until the user sets one, they show the square default.
+    QSpinBox *matrixRows_ = nullptr, *matrixColumns_ = nullptr;
+    bool matrixChosen_ = false;
+    int shapeTargetCount() const; // LEDs the next shape has: the existing ones unless a new count was typed
+    void syncMatrixFields(bool fromRows = false);
+    void applyShape(DraftShape shape, const QString& label);
     QLabel *cursor_ = nullptr, *zoom_ = nullptr, *hint_ = nullptr;
     QWidget* helpOverlay_ = nullptr;
     QVector<KeyBinding> bindings_;

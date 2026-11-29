@@ -41,8 +41,9 @@ inline QString hardwareCategory(const ComponentDefinition& c)
     // These two rules override a stored category on purpose: older copies carry stale ones (pump, GPU).
     // Imported Glacier metadata labels the lit pump zone; the product itself is an AiO.
     if(text.contains("glacier")) return "AiO";
-    // Strimer power extensions are lit cables (owner-verified list 2026-11-28; were Strips).
-    if(text.contains("strimer") || text.contains("strimmer")) return "Cables";
+    // Strimer power extensions: rows of LEDs side by side, their own category (owner decision 2026-11-29;
+    // were Strips, then Cables). They are still drawn as a lit cable (hardwareArtworkCategory).
+    if(text.contains("strimer") || text.contains("strimmer")) return "Strimers";
     if(!c.category.isEmpty()) return c.category;
     if(text.contains("pump")) return "Pumps";
     if(text.contains("aio") || text.contains("glacier")) return "AiO";
