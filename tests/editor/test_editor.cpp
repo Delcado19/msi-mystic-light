@@ -284,6 +284,7 @@ private slots:
     void builtInsDoNotCountTowardLimit();
     void verifiedHardwareCategories();
     void productPhotosByCategory();
+    void variantRespectsDefinitionCap();
     void centeredPatternsWrapWhileMoving();
     void layoutShowsPhotos();
     void componentWiringChains();
@@ -1371,6 +1372,24 @@ void EditorTest::variantPointsBackWhenUnchanged()
     auto copy=product; copy.id="custom.copy"; copy.baseId=product.id;
     QCOMPARE(ComponentDefinition::fromJson(copy.toJson()).baseId,product.id);
     QVERIFY(!product.toJson().contains("baseId"));
+}
+
+void EditorTest::variantRespectsDefinitionCap()
+{
+    // Deferred item 2026-11-28: a new placement variant skipped the 256-definition cap that defineComponent checks.
+    LightingDocument document(catalog());
+    const auto product=catalog().first();
+    for(int i=0;i<255;++i) { auto extra=product; extra.id=QString("custom.extra%1").arg(i); extra.name=extra.id; document.defineComponent(extra); }
+    const auto a=document.addComponent(product.id), b=document.addComponent(product.id);
+    auto moved=product.positions; moved[0]+=QPointF(2,3);
+    document.setComponentGeometry(a,moved);                 // 256th project definition: allowed
+    QVERIFY(document.definitionLimitReached(document.state()));
+    auto again=moved; again[1]+=QPointF(1,0);
+    document.setComponentGeometry(a,again);                 // replaces its own variant: count unchanged, allowed
+    const auto before=document.state().placements[1].componentId;
+    auto other=product.positions; other[2]+=QPointF(4,0);
+    QVERIFY_THROWS_EXCEPTION(std::invalid_argument,document.setComponentGeometry(b,other)); // would be the 257th
+    QCOMPARE(document.state().placements[1].componentId,before);
 }
 
 void EditorTest::placementArrangementStaysInProject()

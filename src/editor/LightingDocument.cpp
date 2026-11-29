@@ -416,6 +416,11 @@ void LightingDocument::applyComponentVariant(const QUuid& id, const ComponentDef
             if (previous != placement.componentId && !state.components.value(previous).baseId.isEmpty() &&
                 std::none_of(state.placements.cbegin(), state.placements.cend(), [&](const auto& other) { return other.componentId == previous; }))
                 state.components.remove(previous);
+            // Same 256-definition cap as defineComponent (deferred item 2026-11-28); replacing a variant is net zero.
+            qsizetype added = 0;
+            for (auto it = state.components.cbegin(); it != state.components.cend(); ++it)
+                if (!initialCatalog_.contains(it.key())) ++added;
+            if (added > 256) throw std::invalid_argument("Catalog limit: 256 definitions");
             return;
         }
         throw std::invalid_argument("Select a component first");

@@ -134,7 +134,8 @@ resolving. The app no longer reads a local SignalRGB installation. The four
 
 The 256-definition cap counts only definitions that a project or the user's folder
 brings in, not the shipped built-ins (schema 7 introduced it as "256 definitions per
-document"; it became app-wide when the library moved out of projects).
+document"; it became app-wide when the library moved out of projects). A placement's own LED arrangement
+counts too: an edit that would add the 257th definition is refused; replacing a variant is net zero.
 
 Each accepted quantity is one validated undo transaction. Header capacity and fixed
 counts are checked in the picker and by the document. Wiring reorders a
