@@ -381,15 +381,6 @@ LightingWindow::LightingWindow(ComponentCatalog catalog,
         dialog.resize(520,640);dialog.exec();});
     auto* about=help->addAction("About Lighting Studio");about->setObjectName("aboutLightingStudio");
     connect(about,&QAction::triggered,this,[this]{QDialog dialog(this);dialog.setWindowTitle("Lighting Studio");auto* stack=new QVBoxLayout(&dialog);stack->addWidget(studioBanner(&dialog,210));auto* description=new QLabel(QString("Lighting Studio — build %1\nRGB layout, effects and hardware control.\nBanner artwork depicts a conceptual interface.").arg(studioBuildId));description->setWordWrap(true);stack->addWidget(description);auto* executable=new QLabel(QCoreApplication::applicationFilePath());executable->setObjectName("runningExecutablePath");executable->setWordWrap(true);executable->setTextFormat(Qt::PlainText);executable->setTextInteractionFlags(Qt::TextSelectableByMouse|Qt::TextSelectableByKeyboard);stack->addWidget(executable);auto* close=new QDialogButtonBox(QDialogButtonBox::Close);stack->addWidget(close);connect(close,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);dialog.resize(800,300);dialog.exec();});
-    auto* artworkCredits=help->addAction("Artwork credits");artworkCredits->setObjectName("artworkCredits");
-    connect(artworkCredits,&QAction::triggered,this,[this] {
-        QMessageBox::about(this,"Artwork credits",
-            "<p>Fan artwork adapted from <b>Computer fan</b> by Delapouite, "
-            "<a href=\"https://game-icons.net/1x1/delapouite/computer-fan.html\">game-icons.net</a>, "
-            "<a href=\"https://creativecommons.org/licenses/by/3.0/\">CC BY 3.0</a>.</p>"
-            "<p>Changes: square housing, muted colors, transparent background. "
-            "Other technical hardware drawings: Lighting Studio contributors, GPL-2.0-or-later.</p>");
-    });
     auto* editMenu = menuBar()->addMenu("Edit");
     undoGroup_ = new QUndoGroup(this); undoGroup_->addStack(document_.history()); undoGroup_->setActiveStack(document_.history());
     auto* undo = undoGroup_->createUndoAction(this, "Undo"); undo->setObjectName("editUndo");

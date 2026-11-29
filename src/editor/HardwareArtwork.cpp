@@ -164,7 +164,7 @@ void drawHardwareArtwork(QPainter& painter,const QString& category,const QRectF&
 {
     if(!bounds.isValid() || !std::isfinite(bounds.width()) || !std::isfinite(bounds.height()))return;
     initializeHardwareArtwork();
-    static const QMap<QString,QString> files{{"Fans","fan"},{"Strips","strip"},{"RAM","ram"},
+    static const QMap<QString,QString> files{{"Strips","strip"},{"RAM","ram"},
         {"Graphics cards","gpu"},{"Keyboards","keyboard"},{"Mice","mouse"},{"Pumps","pump"},
         {"AiO","aio"},{"Motherboards","motherboard"},{"Cables","cable"},{"Strip LED","strip-led"}};
     const auto file=files.value(category,"other");

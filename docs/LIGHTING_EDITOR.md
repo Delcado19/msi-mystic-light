@@ -1104,8 +1104,8 @@ comprehensive device support.
 ### Detailed hardware artwork
 
 Hardware selection, Layout, Live Hardware and the individual LED editor share
-embedded technical SVG drawings. Fans use the approved Delapouite rotor with an
-added square housing; other categories have original fine-line technical artwork.
+embedded original fine-line technical SVG drawings. Fans and fan frames have no
+drawing of their own; they always show the fan photo.
 Layout artwork follows component scale and rotation; reserved/nonphysical slots
 do not enlarge the housing. This presentation does not change LED sampling,
 physical indices, custom positions, component definitions or project schemas.
@@ -1128,10 +1128,11 @@ a narrow front strip shows the whole case. LED strips keep their tiled drawing. 
 address (the Nanoleaf Panel profile drives a whole set as one color) keeps a minimum of 6x6 grid units,
 like a one-zone graphics card keeps 6x2.8; the size is an estimate, not a product dimension.
 
-Credits are available under Help > Artwork credits and in THIRD_PARTY_NOTICES.md.
-The fan source, pinned revision/hash and adaptation notes are in assets/hardware.
+Artwork origins are recorded in assets/hardware/sources.json and
+THIRD_PARTY_NOTICES.md. The third-party fan drawing and the Help > Artwork credits
+entry were removed on 2026-11-29 (owner decision).
 Qt SVG renders the compiled local resources; no runtime network or icon font is
-required. Portable deployments include Qt6Svg.dll and the artwork license notice.
+required. Portable deployments include Qt6Svg.dll.
 
 ### Artwork alignment and custom device geometry
 

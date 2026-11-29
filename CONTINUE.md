@@ -36,6 +36,11 @@ by itself.
 Owner checks for the next build (R51): photos in the Layout canvas, Gradient Pinwheel with a speed
 (issue #8), search lens at 125 %, Attach dialog speed on its first opening.
 
+Artwork cleanup after R51 (owner decision 2026-11-29, not in the R51 ZIP): third-party fan drawing,
+its CC BY notice and Help > Artwork credits removed; unused ice banner removed; metadata chunks (C2PA,
+tIME) stripped from the tracked PNGs, pixel data unchanged. Older commits still hold the originals.
+Material Symbols tool icons stay (Apache-2.0 notice required).
+
 Open, in the owner's priority order:
 1. ZIP R51 (photos after R50) when the owner asks; push only after approval.
 2. Keyboard dongle/Bluetooth topics are DEFERRED by the owner (2026-11-29): "save a still frame to the keyboard"

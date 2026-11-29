@@ -1,10 +1,12 @@
 # Branding assets
 
 Current GS-06-R2 assets are supplied by the owner and embedded without pixel edits.
+On 2026-11-29 the metadata chunks were removed from all tracked PNG files (owner
+decision); pixel data is unchanged. The SHA256 below is of the stripped file.
 
 | Asset | Source | Dimensions | SHA256 |
 | --- | --- | --- | --- |
-| lighting-studio-header.png | Lighting-Studio-Logo.png (2026-11-15, corrected "Lighting" spelling) | 2172x724 RGBA | 8bd21d1934937c7ed6972c5e12c28e9a843c6ecf84e3ab822c81b647b2df64b4 |
+| lighting-studio-header.png | Lighting-Studio-Logo.png (2026-11-15, corrected "Lighting" spelling) | 2172x724 RGBA | b38da96f154308fa95a041be50d2280aeafe7dbe42a88f37e69a646dfcdc0c0a |
 | lighting-studio-background.png | background.png | 3840x2160 RGBA | e0376d6d3b3ad55cee47107d63a71c26a2b6f7d484617305132a4c265aa6675f |
 | lighting-studio.ico | Lighting-Studio-Icon.png (2026-11-15), padded to square, 16-256 px | ICO, 9 sizes | 9768f65774e42ca08743c239497970606c7289b548d5123003a1f08503d8b2f6 |
 
@@ -13,7 +15,7 @@ row; its supplied transparency and full bounds are preserved. The photo covers
 the window with centered proportional cropping and a dark overlay. Scenery may
 crop as the aspect ratio changes; the separate logo does not.
 
-branding.qrc also retains the earlier conceptual banners for About/history.
+branding.qrc also holds the About banner (lighting-studio-banner.png).
 They are not the window background or the command-row logo. dropdown-arrow.svg
 is a code-native UI chevron, not a replacement brand asset. Its QPixmap decoding
 requires the shipped Qt SVG image-format plugin.

@@ -5560,14 +5560,14 @@ void EditorTest::detailedHardwareArtwork()
          QVERIFY2(alpha>0,"cable photo must cover connectors and sleeve");}
      QVERIFY(image.save(artifactDirectory()+"/editor-photo-cable.png"));}
     QSet<QByteArray> images;
-    for(const auto& category:QStringList{"Fans","Strips","RAM","Graphics cards","Keyboards","Mice","Pumps","AiO","Motherboards","Other"}) {
+    for(const auto& category:QStringList{"Strips","RAM","Graphics cards","Keyboards","Mice","Pumps","AiO","Motherboards","Other"}) {
         QImage image(240,180,QImage::Format_ARGB32_Premultiplied);image.fill(Qt::transparent);
         {QPainter painter(&image);drawHardwareArtwork(painter,category,QRectF(10,10,220,160));}
         int pixels=0;for(int y=0;y<image.height();++y)for(int x=0;x<image.width();++x)if(image.pixelColor(x,y).alpha())++pixels;
         QVERIFY2(pixels>500,qPrintable(category));images.insert(QByteArray(reinterpret_cast<const char*>(image.constBits()),image.sizeInBytes()));
         QVERIFY(image.save(artifactDirectory()+"/hardware-"+QString(category).replace(" ","-")+".png"));
     }
-    QCOMPARE(images.size(),10);
+    QCOMPARE(images.size(),9); // fans have no drawing of their own, only the photo
     // Presentation must never change the LED coordinates, permutation or project serialization.
     LightingDocument document({{fan.id,fan}});document.addComponent(fan.id);const auto before=document.componentPoints(document.state().placements[0]);
     LightingCanvas layout(document,LightingCanvas::Context::Layout);layout.resize(900,650);layout.show();QVERIFY(QTest::qWaitForWindowExposed(&layout));layout.grab();
@@ -5672,7 +5672,7 @@ void EditorTest::denseHardwareArtwork()
         gallery.drawImage((index%3)*400,(index/3)*300,tile);
     }
     gallery.end();QVERIFY(sheet.save(artifactDirectory()+"/all-hardware-led-visibility.png"));
-    for(const auto* file:{"fan","strip","strip-led","cable","ram","gpu","keyboard","mouse","pump","aio","motherboard","other"}) {
+    for(const auto* file:{"strip","strip-led","cable","ram","gpu","keyboard","mouse","pump","aio","motherboard","other"}) {
         QSvgRenderer svg(QString(":/hardware/%1.svg").arg(file));QVERIFY2(svg.isValid(),file);
     }
     LightingDocument doc({{strimer.id,strimer}});const auto id=doc.addComponent(strimer.id);
@@ -5716,7 +5716,6 @@ void EditorTest::iceStudioChrome()
     QVERIFY2(inlineRule,"Restored inline preview controls must continue the header accent");
     QVERIFY(window.grab().save(artifactDirectory()+"/ice-inline-header.png"));
     window.insertToolBarBreak(preview);window.resize(1440,960);QCoreApplication::processEvents();
-    const QImage banner(":/branding/lighting-studio-ice-banner.png");QVERIFY(!banner.isNull());QVERIFY(banner.width()>3*banner.height());
     const auto frame=window.document().render(.37);const auto points=window.document().componentPoints(window.document().state().placements.value(0));
     applyStudioStyle(&window);QCoreApplication::processEvents();
     QCOMPARE(window.document().render(.37),frame);
