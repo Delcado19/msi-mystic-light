@@ -30,10 +30,12 @@ Done 2026-11-28 (details in the sections below and in `git log`):
 - Global rule added for all projects (`~/.claude/CLAUDE.md` and `~/.codex/AGENTS.md`, Rule Zero 9):
   read and analyse every supplied source completely.
 
-Owner steps after installing the next build:
-1. Open the project, save it, then Component Editor > "Remove copies…" (two ADATA copies, the Razer copy).
-2. Check: new catalog and photos, wiring overlay and "Shared links", search lens at 125 %, keyboard
-   unplug/replug (does live output resume by itself? untested), hardware photos in Layout/Devices.
+Owner-confirmed on R50 (2026-11-29): project opened, saved and "Remove copies…" done; the component folder
+is empty and every placed part comes from the shipped catalog. Keyboard unplug/replug: live output resumes
+by itself.
+
+Owner checks for the next build (R51): photos in the Layout canvas, Gradient Pinwheel with a speed
+(issue #8), search lens at 125 %, Attach dialog speed on its first opening.
 
 Open, in the owner's priority order:
 1. ZIP R51 (photos after R50) when the owner asks; push only after approval.
