@@ -39,9 +39,9 @@ Owner checks for the next build (R51): photos in the Layout canvas, Gradient Pin
 
 Open, in the owner's priority order:
 1. ZIP R51 (photos after R50) when the owner asks; push only after approval.
-2. Keyboard: optional "save a still frame to the keyboard" (opcode 14, explicit action, rate-limited; needs an
-   owner hardware test); charge measurement with a USB meter; VBUS-blocking adapter test; letter to AJAZZ
-   ("Charging While Using" in the shop images vs. "cable only for charging" in the vendor software).
+2. Keyboard dongle/Bluetooth topics are DEFERRED by the owner (2026-11-29): "save a still frame to the keyboard"
+   (opcode 14), charge measurement, VBUS-blocking adapter test, letter to AJAZZ. No new capture needed: the
+   vendor software's "loading" after a colour change matches the documented 22-packet table write (~0.5 s).
 3. PR #10: description updated 2026-11-29; `@coderabbitai review` only with approval. Issue #8: fixed in
    5b12231 (owner check in the app pending; close the issue only after that, then update the PR text).
 4. Done 2026-11-29 (local commits after d2dc46f): Layout canvas shows photos; one-LED light panels keep a
