@@ -4993,7 +4993,8 @@ void EditorTest::triangleAfterCrop()
      QVERIFY2(QLineF(above.center,below.center).length()<.1*std::hypot(w,h),qPrintable(QString("jump %1").arg(QLineF(above.center,below.center).length())));
      // Both axes past the anchor still flip, and the size shrinks to zero on the way instead of jumping.
      const auto near=resize(pinned+QPointF(-.04*w,.04*h),Qt::NoModifier);QVERIFY(near.extent.width()<.1*w);
-     const auto flipped=resize(pinned-QPointF(.4*w,.4*h),Qt::NoModifier);QVERIFY(flipped.center.x()<pinned.x());QVERIFY(flipped.center.y()<pinned.y());}
+     const auto flipped=resize(pinned-QPointF(.4*w,.4*h),Qt::NoModifier);QVERIFY(flipped.center.x()<pinned.x());QVERIFY(flipped.center.y()<pinned.y());
+     const auto wide=resize(pinned-QPointF(.6*w,.1*h),Qt::NoModifier);QVERIFY2(std::abs(wide.extent.width()-.6*w)<.05*w,qPrintable(QString("%1 of %2").arg(wide.extent.width()).arg(w)));}
     window.document().edit("Animated triangle",[](auto& state){auto& shape=state.layers.last();shape.driftX=180;shape.spin=20;shape.zoom=10;});
     window.findChild<QDoubleSpinBox*>("previewTime")->setValue(1.0);
     const auto animated=window.document().state().layers.last();

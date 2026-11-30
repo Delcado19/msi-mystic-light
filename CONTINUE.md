@@ -82,11 +82,14 @@ Open review minors fixed the same day (owner GO; each test failed before its fix
 - A Chase that cannot be seen (transparent, hidden group, other channel) no longer recomposes every channel.
 - A finished write burst no longer counts as a competing effect stream (policy tested, trace not).
 - AK35I V4: a frame postponed by a busy answer is sent again (`IDriver::framePending`, module interface 1.1).
-  Affects direct editor output only; the service sends frames continuously. Not checked on the keyboard.
+  Affects portable mode only (editor-direct output): the installed service sends frames every 33 ms, so it
+  recovered by itself. A cable check in installed mode passes with or without this fix. Not checked on the keyboard.
 - `libraryCacheSeesExternalChanges` no longer depends on timing.
 Not fixed: library cache on same size and mtime (rare; needs reading every file), StudioWidgets icon (Qt 6.2 only).
 Deferred: AK35I ACK read without timeout (shutdown can wait), synchronous playback.json write in the service.
-Checks with the owner: keyboard by cable with the preview stopped; Synapse running without a false conflict.
+Module interface 1.1: a module DLL of an older build in the modules folder is refused and then blocks all output;
+check that the next ZIP/installer replaces the whole modules folder.
+Checks with the owner: keyboard by cable (installed mode: regression check only); Synapse running without a false conflict.
 
 ## Build GS-06-R53 - 2026-11-29 - CodeRabbit PR #10 fixes, Chase effects, Strimers, matrix rows/columns
 

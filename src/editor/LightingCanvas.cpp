@@ -1120,10 +1120,11 @@ void LightingCanvas::updateEffectGesture(QPointF point)
         const auto local=transform.inverted().map(point)-anchor;
         // Local units are fractions of the press-time box, so these are scale factors per axis.
         double sx=std::abs(local.x())*(fromCenter ? 2 : 1), sy=std::abs(local.y())*(fromCenter ? 2 : 1);
-        // Signed shared factor: the larger change along the handle's diagonal wins. It passes through zero where the box
-        // flips, so size and side change together; taking the side from the diagonal but the size from the larger
+        // Signed shared factor: the larger drag wins on either side of the anchor, mixed signs add up. It passes through
+        // zero where the box flips, so size and side change together; taking the side from the diagonal but the size from the larger
         // absolute axis jumped the box by its full width (CodeRabbit PR #10).
-        const double along=std::max(local.x()*std::copysign(1.0,corner.x()),local.y()*std::copysign(1.0,corner.y()));
+        const double ax=local.x()*std::copysign(1.0,corner.x()), ay=local.y()*std::copysign(1.0,corner.y());
+        const double along=std::max({ax,ay,0.0})+std::min({ax,ay,0.0});
         if(proportional && !fromCenter) sx=sy=std::abs(along);
         if(proportional) {
             // Clamp the shared factor once so the 1..10000 extent bounds cannot change the aspect ratio
@@ -1136,7 +1137,7 @@ void LightingCanvas::updateEffectGesture(QPointF point)
             // Dragging past the anchor flips the box to that side; the anchor itself never moves.
             QPointF side(local.x()!=0 ? std::copysign(1.0,local.x()) : std::copysign(1.0,corner.x()),
                          local.y()!=0 ? std::copysign(1.0,local.y()) : std::copysign(1.0,corner.y()));
-            // Proportional: one shared scale, so flip only when both axes cross the anchor, not when one does
+            // Proportional: one shared scale, so flip only when the drag crosses the anchor along the diagonal, not when one axis does
             // (CodeRabbit PR #10: a 2 px move jumped the box a full width).
             if(proportional) side=QPointF(std::copysign(1.0,corner.x()),std::copysign(1.0,corner.y()))*(along>=0 ? 1.0 : -1.0);
             const QPointF middle=anchor+QPointF(side.x()*changed.extent.width()/original.extent.width(),

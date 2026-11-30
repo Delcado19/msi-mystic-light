@@ -76,7 +76,8 @@ For a new protocol:
 3. Embed metadata containing a unique `id`, integer `apiVersion: 1` (feature reports), `2` (output reports), or
    `3` (read-back: `IHidDevice::getFeatureReport`/`readInputReport`, needed for discoverable config/topology instead
    of a table-driven profile), and a nonempty release `version`. The interface IID is
-   `org.msi-mystic-light.DriverModule/1.1`.
+   `org.msi-mystic-light.DriverModule/1.1`; modules built for 1.0 are refused. 1.1 added the optional
+   `IDriver::framePending()` (default false): return true while a busy device has not applied the last frame.
 4. Validate profile addresses/capabilities without touching devices. Use the
    host-supplied `IHidDevice`; do not open an independent competing handle.
 5. Add profiles, a CMake MODULE target, and transport-double tests. A locally
