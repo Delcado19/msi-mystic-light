@@ -33,8 +33,9 @@ Owner-confirmed on R50 (2026-11-29): project opened, saved and "Remove copies…
 is empty and every placed part comes from the shipped catalog. Keyboard unplug/replug: live output resumes
 by itself.
 
-Owner checks for R52 (none done on R51): photos in the Layout canvas, Gradient Pinwheel with a speed
-(issue #8), search lens at 125 %, Attach dialog speed on its first opening.
+Owner-confirmed (2026-11-30): photos in the Layout canvas, Gradient Pinwheel with a speed (issue #8), search
+lens at 125 %, Attach dialog speed on its first opening all work. The owner found other defects while testing
+R53; the list is still to come.
 
 Artwork cleanup after R51 (owner decision 2026-11-29, commit 9091118, packaged in R52): third-party fan drawing,
 its CC BY notice and Help > Artwork credits removed; unused ice banner removed; metadata chunks (C2PA,
@@ -48,7 +49,7 @@ Open, in the owner's priority order:
    (opcode 14), charge measurement, VBUS-blocking adapter test, letter to AJAZZ. No new capture needed: the
    vendor software's "loading" after a colour change matches the documented 22-packet table write (~0.5 s).
 3. PR #10: description updated 2026-11-29 (does not mention the R52 artwork cleanup yet). Issue #8: fixed in
-   5b12231 (owner check in the app pending; close the issue only after that, then update the PR text).
+   5b12231, owner-confirmed 2026-11-30; closing the issue and updating the PR text need the owner's approval.
 4. Done 2026-11-29 (local commits after d2dc46f): Layout canvas shows photos; one-LED light panels keep a
    minimum size; CodeRabbit #1/#2 (suite proposal never stops a suite); 256 cap on new variants; the two
    CodeRabbit Majors behind "#24" checked with tests: both already fixed by the folder library and the
