@@ -81,7 +81,7 @@ was missing). Each output reports one of these states:
 | --- | --- |
 | Running / Connecting / Paused / Stopped | as before |
 | Not connected | Windows does not list the HID interface: nothing, until Windows reports it plugged in; output then continues by itself |
-| Not responding | listed but failing: only this device is looked up and opened again after 5 s, 15 s, 1 min, then every 5 min; one minute of stable output, any HID arrival/removal, resume or Refresh starts the delays over |
+| Not responding | listed but failing: only this device is looked up and opened again after 1 s, 5 s, 15 s, 1 min, then every 5 min; one minute of stable output, any HID arrival/removal, resume or Refresh starts the delays over |
 | In use | another program writes to it: checked once a minute; the error names the program |
 
 Presence comes from Windows' list of HID interface paths, which opens no device. A full scan, which

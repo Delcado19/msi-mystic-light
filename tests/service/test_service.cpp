@@ -548,8 +548,8 @@ void ServiceTest::offlineEndpointKeepsHealthyOutput() {
 }
 // Owner concept 2026-11-30: four states instead of one full hardware scan every 5 s while anything is missing.
 void ServiceTest::retryDelays() {
-    QCOMPARE(ServiceRuntime::retryDelay(0),5000);QCOMPARE(ServiceRuntime::retryDelay(1),15000);
-    QCOMPARE(ServiceRuntime::retryDelay(2),60000);QCOMPARE(ServiceRuntime::retryDelay(3),300000);QCOMPARE(ServiceRuntime::retryDelay(99),300000);
+    QCOMPARE(ServiceRuntime::retryDelay(0),1000);QCOMPARE(ServiceRuntime::retryDelay(1),5000);QCOMPARE(ServiceRuntime::retryDelay(2),15000);
+    QCOMPARE(ServiceRuntime::retryDelay(3),60000);QCOMPARE(ServiceRuntime::retryDelay(4),300000);QCOMPARE(ServiceRuntime::retryDelay(99),300000);
     if(const auto paths=OutputScheduler::presentHidPaths())for(const auto& path:*paths)QVERIFY2(path.startsWith("\\\\?\\hid#"),qPrintable(path));
 }
 namespace {
@@ -608,8 +608,9 @@ void ServiceTest::failingDeviceIsRetriedAlone() try {
     QTRY_COMPARE(rig.state(0),QString("Running"));QTRY_COMPARE(rig.state(1),QString("Not responding"));
     QCOMPARE(rig.output(1).value("error").toString(),QString("Fixture driver failure"));
     const int scans=rig.scans;const int opened=rig.count("second-hid-path");
-    QTRY_COMPARE_WITH_TIMEOUT(rig.count("second-hid-path"),opened+1,8000); // 5 s
-    QTest::qWait(8000);QCOMPARE(rig.count("second-hid-path"),opened+1);    // next only after 15 s
+    QTRY_VERIFY_WITH_TIMEOUT(rig.count("second-hid-path")>opened,4000); // 1 s: a short dropout ends soon (owner decision 2026-11-30)
+    QTest::qWait(9000);const int later=rig.count("second-hid-path");    // then 5 s
+    QTest::qWait(8000);QCOMPARE(rig.count("second-hid-path"),later);    // then 15 s
     QCOMPARE(rig.scans,scans);QVERIFY(!rig.targeted.isEmpty());QCOMPARE(rig.count("fake-hid-path"),1);
     // "Try again" does not wait, and an unknown endpoint is refused.
     {const std::lock_guard<std::mutex> lock(rig.mutex);rig.failing.clear();}

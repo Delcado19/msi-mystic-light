@@ -32,7 +32,7 @@ public:
     void setOutputGuard(Guard guard) { guard_=std::move(guard); }
     // Unreachable devices (owner concept 2026-11-30). Before, one missing device started a full hardware scan every
     // 5 s, which read the USB strings of every HID device. Now a device Windows does not list is left alone until it
-    // is plugged in; a listed one that fails is retried alone, 5 s, 15 s, 1 min, then every 5 min; one in use by
+    // is plugged in; a listed one that fails is retried alone, 1 s, 5 s, 15 s, 1 min, then every 5 min; one in use by
     // another program is checked once a minute. A full scan runs only at start, resume, plug-in and on request.
     // Lower-case HID paths Windows lists now; without it (or with an empty optional) every endpoint counts as listed.
     using Presence=std::function<std::optional<QSet<QString>>()>;

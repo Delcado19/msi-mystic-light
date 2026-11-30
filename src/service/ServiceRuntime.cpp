@@ -99,7 +99,7 @@ QStringList ServiceRuntime::loadBundle(const QJsonObject& bundle,bool save) {
     return open;
 }
 int ServiceRuntime::retryDelay(int attempt) {
-    constexpr int delays[]{5000,15000,60000,300000};return delays[std::clamp(attempt,0,3)];
+    constexpr int delays[]{1000,5000,15000,60000,300000};return delays[std::clamp(attempt,0,4)];
 }
 bool ServiceRuntime::missing(const QString& endpoint) const {
     // RAM and GPU (pawnio://, nvapi://) never raise plug-in events, so they are always retried instead.
@@ -157,7 +157,7 @@ void ServiceRuntime::retry(const QStringList& endpoints) {
     const auto now=uptime_.elapsed();
     for(const auto& endpoint:endpoints) {
         auto& entry=retries_[endpoint];
-        // The first attempt is the project's own; the second follows 5 s later.
+        // The first attempt is the project's own; the second follows after the first delay.
         if(entry.due)++entry.attempt;
         entry.due=now+(inUse_.contains(endpoint)?60000:retryDelay(entry.attempt));
         if(!nextTargets_.contains(endpoint))nextTargets_.append(endpoint);

@@ -7,7 +7,7 @@ sections below it are history.
 ## Start here - state 2026-11-30
 
 Branch `feat/lighting-studio-ux-redesign`, PR #10 (draft, title and description updated for R54 on 2026-11-30). GitHub
-holds everything up to the `64dab90` (2026-11-30; PR title and text describe R55); later commits are local. Working tree clean except the owner's untracked
+holds everything up to the `372efed` (2026-11-30; PR title and text describe R55); later commits are local. Working tree clean except the owner's untracked
 `scripts/boot_cpu_trace.ps1` (never commit it). Build: `build\r36-build.cmd`; tests: `build\r36-ctest.cmd` (23 tests,
 all green for R56). Last ZIP: `Downloads\LightingStudio-local-r56.zip` (GS-06-R56, 307 files, SHA-256 9db04ef9...ba1e75).
 The installer deletes the modules folder before copying, so module interface 1.1 cannot meet an old DLL.
@@ -44,14 +44,13 @@ Material Symbols tool icons stay (Apache-2.0 notice required).
 
 Open, in the owner's priority order:
 1. CodeRabbit findings on PR #10: worked through 2026-11-30, see "After R53" for what is not fixed or deferred. Many
-   threads are still formally unresolved on GitHub. Not yet reviewed by CodeRabbit: the commits after 1d347cc
+   threads were closed on 2026-11-30 (29 of 31; open: playback.json write, Qt 6.2 icon). Not yet reviewed by CodeRabbit: the commits after 1d347cc
    (automatic reviews are off, fewer than 10 stars; each run needs a comment or the CLI, owner decision).
    All 31 open threads checked against the code 2026-11-30: 28 done (by reading code and commits, not each with
-   its own test; the lost saved tab on restore and the Attach dialog's held definition were fixed then, not packaged), 3 open: synchronous playback.json write (deferred), test watchdog in the custom-effect save test
-   (declined), StudioWidgets icon on Qt 6.2 (not fixed).
-   DESIGN.md: branch docs/impeccable-product-design no longer exists locally or on GitHub; the file survives only in
-   the dangling commit 2cc8393 (2026-11-17). Its 14 color tokens equal StudioTheme.h; newer colors outside it: @danger,
-   @disabled, status dots, green play / red stop icon.
+   its own test; the lost saved tab on restore and the Attach dialog's held definition were fixed then, not packaged), 2 left: synchronous playback.json write (measured, not worth it) and the
+   StudioWidgets icon on Qt 6.2. A CodeRabbit review of everything up to 372efed was requested.
+   DESIGN.md restored from the dangling commit 2cc8393 (its branch is gone) and updated for colors, tab order and
+   canvas; the other sections and the sidecar .impeccable/design.json were not.
 2. Keyboard dongle/Bluetooth topics are DEFERRED by the owner (2026-11-29): "save a still frame to the keyboard"
    (opcode 14), charge measurement, VBUS-blocking adapter test, letter to AJAZZ. No new capture needed: the
    vendor software's "loading" after a colour change matches the documented 22-packet table write (~0.5 s).
@@ -66,6 +65,11 @@ Open, in the owner's priority order:
    forked on reopen (undo of a library edit) has no baseId.
 6. OpenRGB + Effects/VisualMap plugins (sibling folder `../OpenRGB`): updated to upstream on 2026-11-28,
    pushed to the owner's GitLab forks; backup branches `backup/master-before-update-2026-11-28`; not compiled.
+
+## After R56 - 2026-11-30 (local, not packaged)
+
+First retry of a failing device after 1 s instead of 5 s (then 5 s, 15 s, 1 min, 5 min; owner decision, AK35I dropouts).
+Dropouts recorded on R55: 15:41:49, 15:54:55 and 16:02:56, each back after 5-7 s; reason unknown until R56 runs.
 
 ## Build GS-06-R56 - 2026-11-30 - corner cursor, AK35I fault reason, CodeRabbit leftovers
 
