@@ -1315,7 +1315,11 @@ void LightingCanvas::keyPressEvent(QKeyEvent* event)
                     delta=grid.snap(placement.origin+delta)-placement.origin;break;
                 }
             }
-            const auto ids=selections();
+            auto ids=selections();
+            if(context_==Context::Effects) { // Chase has no position; moving it would only add an undo step nobody sees.
+                for(const auto& layer:document_.state().layers)if(layer.effect==EffectKind::Chase)ids.remove(layer.id);
+                if(ids.isEmpty())return;
+            }
             document_.edit("Nudge selection", [&](LightingState& state) {
                 if(context_==Context::Layout){for(auto& placement:state.placements)if(ids.contains(placement.id))placement.origin+=delta;}
                 else for(auto& layer:state.layers)if(ids.contains(layer.id))layer.center+=delta;
@@ -1467,7 +1471,7 @@ QRectF LightingCanvas::effectBounds(const EffectLayer& layer) const
 }
 EffectLayer LightingCanvas::transformedSelection(const EffectLayer& layer) const
 {
-    if(!workingEffect_ || !originalEffect_ || !selections().contains(layer.id))return layer;
+    if(!workingEffect_ || !originalEffect_ || !selections().contains(layer.id) || layer.effect==EffectKind::Chase)return layer;
     if(layer.id==originalEffect_->id)return *workingEffect_;
     if(cropTool_ || handle_==7 || handle_==8 || drawing_)return layer;
     auto changed=layer;const auto& from=*originalEffect_;const auto& to=*workingEffect_;

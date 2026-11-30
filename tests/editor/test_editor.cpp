@@ -2446,6 +2446,12 @@ void EditorTest::chaseMotionControls()
         bare.select(before.id);
         QCOMPARE(document.state().layers.last().center,before.center); QCOMPARE(document.state().layers.last().extent,before.extent);
     }
+    // Arrow keys neither move a Chase nor add an undo step; another selected object still moves.
+    const int steps=document.history()->count();
+    QTest::keyClick(&bare,Qt::Key_Right); QCOMPARE(document.history()->count(),steps);
+    const auto circle=document.addLayer(EffectKind::Circle); const auto circleX=document.state().layers.last().center.x();
+    bare.selectMany({before.id,circle},circle); QTest::keyClick(&bare,Qt::Key_Right,Qt::AltModifier);
+    for(const auto& layer:document.state().layers) QCOMPARE(layer.center.x(),layer.id==circle ? circleX+1 : before.center.x());
     window.resize(1450,900); window.findChild<QTabWidget*>("layerInspectorTabs")->setCurrentIndex(1);
     for(const auto* name:{"advancedMotion","colorAnimationSection"}) window.findChild<QWidget*>(name)->findChild<QToolButton*>()->setChecked(true);
     QCoreApplication::processEvents();

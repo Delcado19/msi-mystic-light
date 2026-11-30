@@ -82,7 +82,8 @@ Devices: Stopped/Connecting/Running/Faulted is a read-only status in the bottom 
 includes the current output status/reason; the Hardware status follows actual state.
 Changing workspace does not stop output; use Stop output. Output starts automatically for configured, detected hardware; there is no report
 approval checkbox. Stop output disables retries until Resume or the next app launch. Starting an animated output resumes
-a paused preview so devices receive moving frames. Static output does not force
+a paused preview so devices receive moving frames, including a moving Chase, patterns with a rate and
+vertical distortion (2026-11-30). Static output does not force
 playback. See [output](OUTPUT_SESSION.md).
 
 Launch `build/ninja/Release/msi_mystic_light.exe --editor` to skip the startup process-conflict dialog.
@@ -420,7 +421,8 @@ same color in preview and software output. Chase needs a configured software
 connector to preview its address order. Its band color follows the palette loop, hue rotation and the
 intensity modes (pulse, breathe) like any other effect (owner decision 2026-11-29). Motion therefore shows only
 Intensity modulation and Color animation for Chase; rotation, drift, size change, distortion, trails and the
-canvas handles are hidden, saved values are kept (owner decision 2026-11-30). Apply motion to all visible
+canvas handles are hidden, saved values are kept (owner decision 2026-11-30). Arrow keys and
+group drags leave a Chase where it is. Apply motion to all visible
 objects copies only intensity and color animation when Chase is the source or the target.
 
 ## Project files and boundaries

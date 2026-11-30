@@ -181,9 +181,11 @@ void OutputPanel::start(bool includeMissing, bool retryApprovedOnly)
                 }
             }
             // Starting an animated output from a paused editor must not freeze the device at its initial frame.
+            // Chase, patterns and vertical distortion move on their own too (found 2026-11-30).
             for(const auto& layer:window_.document().state().layers) if(layer.visible &&
                 (layer.spin!=0 || layer.pulse!=0 || layer.hueShift!=0 || layer.driftX!=0 || layer.driftY!=0 ||
-                 layer.zoom!=0 || layer.warp!=0 || layer.breathe!=0 || layer.cycleRate!=0 || isParticle(layer.effect))) {
+                 layer.zoom!=0 || layer.warp!=0 || layer.warpY!=0 || layer.breathe!=0 || layer.cycleRate!=0 || isParticle(layer.effect) ||
+                 (isPattern(layer.effect) && layer.patternSpeed!=0) || (layer.effect==EffectKind::Chase && layer.chaseSpeed!=0))) {
                 window_.findChild<QPushButton*>("playPreview")->setChecked(true); break;
             }
             message_="Output active. Effect edits and preview time update software channels live.";

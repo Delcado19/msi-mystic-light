@@ -97,6 +97,7 @@ private slots:
     void delayedDiscoveryStartsMissingOutput();
     void scopeGuard();
     void pausedGradientPlayback();
+    void pausedMovingEffectsPlay();
     void automaticOutput();
     void reviewReports();
     void liveEditsAndConfigurationStop();
@@ -385,6 +386,28 @@ void OutputUiTest::automaticOutput()
     panel.stopOutput(); const auto stopped=record->writes();
     window.document().history()->undo(); QTest::qWait(50); QCOMPARE(record->writes(),stopped); QVERIFY(stopped>=before);
     window.document().history()->setClean();
+}
+
+void OutputUiTest::pausedMovingEffectsPlay()
+{
+    // Found 2026-11-30: Chase, patterns and vertical distortion stayed frozen when output started from a paused preview.
+    const auto plays=[](const std::function<void(EffectLayer&)>& change) {
+        LightingWindow window({},[] { return QVector<ProfileCandidate>{}; },nullptr,{profile()}); configure(window.document());
+        window.document().edit("Effect",[&](auto& state) { change(state.layers[0]); });
+        window.findChild<QPushButton*>("playPreview")->setChecked(false);
+        auto record=std::make_shared<Record>();
+        OutputPanel panel(window,[record](QWidget*,const QVector<OutputFrame>& frames) { return QVector<OutputConnection>{connection(frames[0],record)}; });
+        panel.findChild<QPushButton*>("startOutput")->click();
+        const bool playing=window.findChild<QPushButton*>("playPreview")->isChecked();
+        panel.stopOutput(); window.document().history()->setClean();
+        return playing;
+    };
+    QVERIFY(plays([](auto& layer) { layer.effect=EffectKind::Chase; }));
+    QVERIFY(!plays([](auto& layer) { layer.effect=EffectKind::Chase; layer.chaseSpeed=0; }));
+    QVERIFY(plays([](auto& layer) { layer.effect=EffectKind::Plasma; }));
+    QVERIFY(!plays([](auto& layer) { layer.effect=EffectKind::Plasma; layer.patternSpeed=0; }));
+    QVERIFY(plays([](auto& layer) { layer.warpY=10; }));
+    QVERIFY(!plays([](auto&) {})); // a still effect does not start playback
 }
 
 void OutputUiTest::pausedGradientPlayback()

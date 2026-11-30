@@ -69,8 +69,10 @@ controls disabled (guards from a46159c, and a test that still required them). Fi
   frame/handles are hidden. Apply motion copies only intensity/color from or to Chase.
 - Component Editor: shape buttons show the current shape (read from the LEDs); Rows/Columns are sliders with fields,
   shown for Matrix only; Rows stops at counts that exist; one drag is one undo step.
-23/23 CTest, offscreen renders checked; not checked in the real app. Open observation, not changed: starting output
-from a paused preview starts playback for animated layers, but OutputPanel's list does not include Chase itself.
+- Starting output from a paused preview now also starts playback for Chase, patterns and vertical distortion (they
+  were missing from OutputPanel's list, so devices stayed on the first frame). Test fails without the fix.
+- Arrow keys and group drags no longer move a Chase (no visible effect, but an undo step).
+23/23 CTest, offscreen renders checked; not checked in the real app or on hardware.
 
 ## Build GS-06-R53 - 2026-11-29 - CodeRabbit PR #10 fixes, Chase effects, Strimers, matrix rows/columns
 
