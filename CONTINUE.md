@@ -44,11 +44,11 @@ Material Symbols tool icons stay (Apache-2.0 notice required).
 
 Open, in the owner's priority order:
 1. CodeRabbit findings on PR #10: worked through 2026-11-30, see "After R53" for what is not fixed or deferred. Many
-   threads were closed on 2026-11-30 (29 of 31; open: playback.json write, Qt 6.2 icon). Not yet reviewed by CodeRabbit: the commits after 1d347cc
+   threads were closed on 2026-11-30 (all 31). Not yet reviewed by CodeRabbit: the commits after 1d347cc
    (automatic reviews are off, fewer than 10 stars; each run needs a comment or the CLI, owner decision).
    All 31 open threads checked against the code 2026-11-30: 28 done (by reading code and commits, not each with
-   its own test; the lost saved tab on restore and the Attach dialog's held definition were fixed then, not packaged), 2 left: synchronous playback.json write (measured, not worth it) and the
-   StudioWidgets icon on Qt 6.2. A CodeRabbit review of everything up to 372efed was requested.
+   its own test; the lost saved tab on restore and the Attach dialog's held definition were fixed then, not packaged), closed without a code change: synchronous playback.json write (measured, not worth it)
+   and the StudioWidgets icon on Qt 6.2 (minimum raised to Qt 6.8, owner decision). A CodeRabbit review of everything up to 372efed was requested.
    DESIGN.md restored from the dangling commit 2cc8393 (its branch is gone) and updated for colors, tab order and
    canvas; the other sections and the sidecar .impeccable/design.json were not.
 2. Keyboard dongle/Bluetooth topics are DEFERRED by the owner (2026-11-29): "save a still frame to the keyboard"

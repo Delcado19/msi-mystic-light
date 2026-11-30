@@ -6,7 +6,8 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_AUTOMOC ON)
 
-find_package(Qt6 6.2 REQUIRED COMPONENTS Core Widgets Test Svg Network)
+# 6.8 is the version local builds and CI use; older ones are not tested (CodeRabbit PR #10: 125 % icons on Qt 6.2).
+find_package(Qt6 6.8 REQUIRED COMPONENTS Core Widgets Test Svg Network)
 find_package(Threads REQUIRED)
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 find_package(hidapi REQUIRED)
