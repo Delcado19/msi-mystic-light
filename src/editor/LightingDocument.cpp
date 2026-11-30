@@ -710,10 +710,23 @@ QMap<QUuid, QVector<QColor>> LightingDocument::sampleChannels(const QImage& fram
     const auto bounds=layoutBounds(placements);
     QMap<QUuid, QVector<QColor>> result;
     const bool restricted=std::any_of(state_.layers.cbegin(),state_.layers.cend(),[](const auto& layer) { return !layer.allChannels; });
-    const bool chase = std::any_of(state_.layers.cbegin(),state_.layers.cend(),[](const auto& layer) {
-        return layer.effect == EffectKind::Chase && layer.visible;
-    });
+    // Same rules as composeLighting: an unseen Chase must not recompose every channel (CodeRabbit PR #10).
+    // Inside a group the group's channel targets apply.
+    const auto chaseShows = [&](const QUuid& channel) {
+        const auto shown=[](const EffectLayer& layer) { return layer.visible && layer.transparency<100; };
+        return std::any_of(state_.layers.cbegin(),state_.layers.cend(),[&](const auto& layer) {
+            if (layer.effect!=EffectKind::Chase || !shown(layer)) return false;
+            const auto* root=&layer;
+            if (!layer.parentId.isNull()) {
+                const auto parent=std::find_if(state_.layers.cbegin(),state_.layers.cend(),[&](const auto& item) { return item.id==layer.parentId; });
+                if (parent==state_.layers.cend() || !shown(*parent)) return false;
+                root=&*parent;
+            }
+            return root->allChannels || root->channelTargets.contains(channel);
+        });
+    };
     for (const auto& assignment : state_.assignments) if (assignment.software) {
+        const bool chase=chaseShows(assignment.id);
         const auto raster=(restricted || assignment.timeScale!=1 || assignment.timeOffset!=0)
             ? renderForChannel(assignment.id,seconds) : rgb;
         QVector<QVector<QColor>> sampled;

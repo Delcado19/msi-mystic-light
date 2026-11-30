@@ -97,6 +97,7 @@ private:
     QTimer* rescan_ = nullptr;
     bool scanned_ = false;
     QFileSystemWatcher* componentWatcher_ = nullptr;
+    void watchComponentFolder();
     QString legacyLibrary_;
     void reportComponentIssues();
     // First folder: migrates the old custom-components.json, then switches (setting stays empty on failure).

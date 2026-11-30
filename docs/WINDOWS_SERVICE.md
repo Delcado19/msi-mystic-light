@@ -79,7 +79,8 @@ and has discovered itself as a supported lighting device (never a bare path from
 the project) with an exclusive open. A busy endpoint gets a 5 s real-time USB trace
 (Microsoft-Windows-USB-UCX and -USBHUB3) at most once a minute. Only a process other
 than Windows or Lighting Studio that dispatches a HID SET_REPORT to that device in
-the trace blocks it; holding the device open or reading from it does not (MSI
+the trace blocks it, and only as a stream: at least two reports per second, in all but one second of the
+trace, so a burst that has ended does not block (2026-11-30, not yet checked with a vendor suite). Holding the device open or reading from it does not (MSI
 Center's `CC_Engine_x64.exe` only reads the MSI controller). The trace names the
 sender even when it hides its handles, as SignalRGB does (verified on the owner's
 system 2026-11-16). The event layouts are undocumented and were observed on Windows

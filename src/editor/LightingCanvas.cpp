@@ -1120,6 +1120,11 @@ void LightingCanvas::updateEffectGesture(QPointF point)
         const auto local=transform.inverted().map(point)-anchor;
         // Local units are fractions of the press-time box, so these are scale factors per axis.
         double sx=std::abs(local.x())*(fromCenter ? 2 : 1), sy=std::abs(local.y())*(fromCenter ? 2 : 1);
+        // Signed shared factor: the larger change along the handle's diagonal wins. It passes through zero where the box
+        // flips, so size and side change together; taking the side from the diagonal but the size from the larger
+        // absolute axis jumped the box by its full width (CodeRabbit PR #10).
+        const double along=std::max(local.x()*std::copysign(1.0,corner.x()),local.y()*std::copysign(1.0,corner.y()));
+        if(proportional && !fromCenter) sx=sy=std::abs(along);
         if(proportional) {
             // Clamp the shared factor once so the 1..10000 extent bounds cannot change the aspect ratio
             // (CodeRabbit PR #10); if no factor fits both axes, the floor wins.
@@ -1131,12 +1136,9 @@ void LightingCanvas::updateEffectGesture(QPointF point)
             // Dragging past the anchor flips the box to that side; the anchor itself never moves.
             QPointF side(local.x()!=0 ? std::copysign(1.0,local.x()) : std::copysign(1.0,corner.x()),
                          local.y()!=0 ? std::copysign(1.0,local.y()) : std::copysign(1.0,corner.y()));
-            // Proportional: one shared scale, so flip only when the drag crosses the anchor along the handle's
-            // diagonal, not when one axis does (CodeRabbit PR #10: a 2 px move jumped the box a full width).
-            if(proportional) {
-                const QPointF diagonal(std::copysign(1.0,corner.x()),std::copysign(1.0,corner.y()));
-                side=diagonal*(local.x()*diagonal.x()+local.y()*diagonal.y()>=0 ? 1.0 : -1.0);
-            }
+            // Proportional: one shared scale, so flip only when both axes cross the anchor, not when one does
+            // (CodeRabbit PR #10: a 2 px move jumped the box a full width).
+            if(proportional) side=QPointF(std::copysign(1.0,corner.x()),std::copysign(1.0,corner.y()))*(along>=0 ? 1.0 : -1.0);
             const QPointF middle=anchor+QPointF(side.x()*changed.extent.width()/original.extent.width(),
                                                 side.y()*changed.extent.height()/original.extent.height())/2;
             changed.center=original.center+transform.map(middle)-transform.map(QPointF());

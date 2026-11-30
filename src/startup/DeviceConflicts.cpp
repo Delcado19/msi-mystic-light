@@ -74,9 +74,10 @@ QString deviceInstanceFromPath(const QString& interfacePath)
     return id.replace('#', '\\').toUpper();
 }
 
-bool sustainedWriter(int writes, int milliseconds)
+bool sustainedWriter(int writes, int activeSeconds, int milliseconds)
 {
-    return milliseconds > 0 && qint64(writes) * 1000 >= qint64(milliseconds) * 2;
+    return milliseconds > 0 && qint64(writes) * 1000 >= qint64(milliseconds) * 2 &&
+        qint64(activeSeconds) * 1000 >= qint64(milliseconds) - 1000;
 }
 
 QStringList probeableEndpoints(const QStringList& endpoints)
@@ -194,7 +195,7 @@ quint64 pointerProperty(PEVENT_RECORD record, const wchar_t* name)
 struct Capture {
     QHash<quint64, QString> devices;                       // fid_UsbDevice -> VID_xxxx&PID_yyyy
     QHash<quint64, QString> instances;                     // fid_UsbDevice -> USB device instance ID
-    struct Seen { int count = 0; quint64 last = 0; };
+    struct Seen { int count = 0; quint64 last = 0; QSet<quint64> seconds; };
     std::map<std::tuple<quint32, quint64, int>, Seen> writes; // (process, fid_UsbDevice, interface)
 };
 // The USB device (not an interface) that a HID collection belongs to, or empty.
@@ -232,7 +233,8 @@ void WINAPI onUsbEvent(PEVENT_RECORD record)
         if (!hidSetReport(setup, &interfaceNumber)) return;
         if (const auto device = pointerProperty(record, L"fid_UsbDevice")) {
             auto& seen = capture->writes[{quint32(record->EventHeader.ProcessId), device, interfaceNumber}];
-            ++seen.count; seen.last = std::max(seen.last, quint64(record->EventHeader.TimeStamp.QuadPart));
+            const auto time = quint64(record->EventHeader.TimeStamp.QuadPart); // FILETIME, 100 ns
+            ++seen.count; seen.last = std::max(seen.last, time); seen.seconds.insert(time / 10000000);
         }
     }
 }
@@ -291,7 +293,7 @@ QVector<UsbWrite> captureUsbWrites(int milliseconds, QString& error)
     for (const auto& [key, seen] : capture.writes) {
         const auto device = capture.devices.value(std::get<1>(key));
         if (!device.isEmpty()) result.append({std::get<0>(key), device, std::get<2>(key), seen.count,
-            capture.instances.value(std::get<1>(key)), seen.last});
+            capture.instances.value(std::get<1>(key)), seen.last, seen.seconds});
     }
     return result;
 }
@@ -307,6 +309,7 @@ QVector<EndpointCheck> findWriters(const QStringList& endpoints)
     const auto writes = captureUsbWrites(captureMs, error);
     if (!error.isEmpty()) { for (auto& check : checks) check.error = error; return checks; }
     QHash<QString, QHash<quint32, int>> counts; // endpoint -> writer pid -> reports in this capture
+    QHash<QString, QHash<quint32, QSet<quint64>>> seconds; // endpoint -> writer pid -> seconds with reports
     const auto self = GetCurrentProcessId(); const auto root = systemRoot(); const auto ours = ownExecutables();
     QHash<quint32, ConflictProcess> processes;
     QHash<QString, QString> parents; // endpoint -> USB device instance
@@ -329,7 +332,7 @@ QVector<EndpointCheck> findWriters(const QStringList& endpoints)
             // CWE-367); it gets no proof. The real writer has exited and needs no stop.
             if (writer.started && write.lastSeen && writer.started > write.lastSeen) continue;
             if (isExcludedImage(writer.path, root, ours)) continue;
-            counts[check.endpoint][writer.pid] += write.count;
+            counts[check.endpoint][writer.pid] += write.count; seconds[check.endpoint][writer.pid].unite(write.seconds);
             if (std::any_of(check.holders.cbegin(), check.holders.cend(), [&](const auto& h) { return h.pid == writer.pid; })) continue;
             writer.provenHolder = true; check.holders.append(writer);
         }
@@ -337,7 +340,8 @@ QVector<EndpointCheck> findWriters(const QStringList& endpoints)
     // Sporadic writers are not conflicts: our next frame overwrites them (see sustainedWriter).
     for (auto& check : checks)
         check.holders.erase(std::remove_if(check.holders.begin(), check.holders.end(), [&](const ConflictProcess& holder) {
-            return !sustainedWriter(counts.value(check.endpoint).value(holder.pid), captureMs);
+            return !sustainedWriter(counts.value(check.endpoint).value(holder.pid),
+                int(seconds.value(check.endpoint).value(holder.pid).size()), captureMs);
         }), check.holders.end());
     return checks;
 }

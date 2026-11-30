@@ -176,11 +176,24 @@ void ServicePanel::display(const QJsonObject& reply) {
     QSet<QString> selected;for(const auto* row:outputs_->selectedItems())selected.insert(row->data(0,Qt::UserRole).toString());
     outputs_->clear();int running=0,errors=0;
     QStringList messages;const auto discovery=reply.value("discoveryError").toString();if(!discovery.isEmpty())messages.append("RAM discovery: "+discovery);const auto error=reply.value("error").toString();if(!error.isEmpty())messages.append(error);
-    for(const auto& entry:reply.value("outputs").toArray()) {
-        const auto item=entry.toObject();
+    const auto deviceName=[this](const QJsonObject& item) {
         // Beginners read connector and device names; the USB path and profile ID are details (critique 2026-11-26).
         QString device=item.value("profileId").toString();
         for(const auto& profile:window_.document().profiles())if(profile.id==device && !profile.name.isEmpty())device=profile.name;
+        return device;
+    };
+    // Identical devices get " #1", " #2" like identical parts in Layout, ordered by endpoint so that a number does
+    // not move between polls (CodeRabbit PR #10).
+    QMap<QString,QStringList> endpoints;
+    for(const auto& entry:reply.value("outputs").toArray()) {
+        auto& list=endpoints[deviceName(entry.toObject())];const auto endpoint=entry.toObject().value("endpoint").toString();
+        if(!list.contains(endpoint))list.append(endpoint);
+    }
+    for(auto& list:endpoints)list.sort();
+    for(const auto& entry:reply.value("outputs").toArray()) {
+        const auto item=entry.toObject();
+        auto device=deviceName(item);
+        if(const auto& list=endpoints[device];list.size()>1)device+=QString(" #%1").arg(list.indexOf(item.value("endpoint").toString())+1);
         auto* row=new QTreeWidgetItem(outputs_,{item.value("channel").toString(),device,item.value("state").toString()});
         row->setToolTip(0,item.value("endpoint").toString()+" / "+item.value("channel").toString());row->setToolTip(1,item.value("profileId").toString());row->setData(0,Qt::UserRole,item.value("key").toString());row->setSelected(selected.contains(item.value("key").toString()));
         if(item.value("state").toString()=="Running")++running;

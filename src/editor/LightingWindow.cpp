@@ -299,10 +299,15 @@ LightingWindow::LightingWindow(ComponentCatalog catalog,
     confirmMoveComponents=[this](const QString& text) {
         return QMessageBox::question(this,"Move components",text,QMessageBox::Yes|QMessageBox::No,QMessageBox::Yes)==QMessageBox::Yes;
     };
-    componentWatcher_=new QFileSystemWatcher(this);
+    componentWatcher_=new QFileSystemWatcher(this); componentWatcher_->setObjectName("componentWatcher");
     // Files copied into the folder show up without a restart; reading happens on demand anyway.
-    connect(componentWatcher_,&QFileSystemWatcher::directoryChanged,this,[this] { reportComponentIssues(); if(componentPage_) componentPage_->reloadLibrary(); });
-    if(!libraryPath.isEmpty() && QFileInfo(libraryPath).isDir()) componentWatcher_->addPath(libraryPath);
+    connect(componentWatcher_,&QFileSystemWatcher::directoryChanged,this,[this](const QString& changed) {
+        watchComponentFolder();
+        // While the folder is missing an ancestor is watched; its other changes are not ours.
+        if(changed!=componentFolder() && !QFileInfo(componentFolder()).isDir()) return;
+        reportComponentIssues(); if(componentPage_) componentPage_->reloadLibrary();
+    });
+    watchComponentFolder();
     // A folder on a removed drive, or unreadable files in it, are named right at startup (final review 2026-11-27).
     // Files of earlier builds were named after their ID; they get "<name> - <tag>.json" once (owner request
     // 2026-11-28). The library finds files by the ID inside, so projects keep resolving.
@@ -2248,12 +2253,35 @@ bool LightingWindow::switchComponentFolder(const QString& folder)
 {
     QSettings settings; settings.setValue("components/userFolder",folder); settings.sync();
     if(settings.status()!=QSettings::NoError) return false;
-    const auto old=componentFolder();
-    if(!old.isEmpty()) componentWatcher_->removePath(old);
     document_.setComponentLibrary(folder);
-    if(QFileInfo(folder).isDir()) componentWatcher_->addPath(folder);
+    watchComponentFolder();
     renameComponentFiles(folder,document_.installedCatalog());
     return true;
+}
+
+// Windows drops the watch together with a removed folder, so a recreated one stayed unnoticed (CodeRabbit PR #10).
+// While it is missing the nearest existing ancestor is watched instead. Always re-armed: a folder removed and
+// recreated before the event arrives would otherwise keep a watch on the deleted one.
+void LightingWindow::watchComponentFolder()
+{
+    if(const auto old=componentWatcher_->directories(); !old.isEmpty()) componentWatcher_->removePaths(old);
+    if(componentFolder().isEmpty()) return;
+    const auto nearest=[this] {
+        auto path=componentFolder();
+        while(!QFileInfo(path).isDir()) {
+            const auto parent=QFileInfo(path).path();
+            if(parent==path) return QString(); // removed drive
+            path=parent;
+        }
+        return path;
+    };
+    // Checked again after arming: the next level may have appeared in between.
+    QString armed;
+    for(auto target=nearest(); target!=armed; target=nearest()) {
+        if(!armed.isEmpty()) componentWatcher_->removePath(armed);
+        if(!target.isEmpty()) componentWatcher_->addPath(target);
+        armed=target;
+    }
 }
 
 bool LightingWindow::ensureComponentFolder()

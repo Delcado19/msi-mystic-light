@@ -232,7 +232,10 @@ static QImage renderClippedBaseEffect(const EffectLayer& layer, double seconds)
         const bool wrapCenter=layer.effect==EffectKind::Pinwheel || layer.effect==EffectKind::Spiral ||
             layer.effect==EffectKind::ConicalGradient;
         const QPointF drifted=layer.center+QPointF(layer.driftX*seconds,layer.driftY*seconds);
-        const QPointF origin=wrapCenter ? QPointF(periodic(drifted.x(),image.width()),periodic(drifted.y(),image.height())) : drifted;
+        // A wrapped copy of a clipped frame (renderBaseEffect) keeps its whole-canvas offset; wrapping that away too
+        // showed another texture where the frame re-enters at the opposite edge (CodeRabbit PR #10).
+        const QPointF tile(layer.center.x()-periodic(layer.center.x(),image.width()),layer.center.y()-periodic(layer.center.y(),image.height()));
+        const QPointF origin=wrapCenter ? QPointF(periodic(drifted.x(),image.width()),periodic(drifted.y(),image.height()))+tile : drifted;
         const double phase=seconds*layer.patternSpeed;
         QVector<QPointF> sites;
         if(layer.effect==EffectKind::Voronoi || layer.effect==EffectKind::LavaLamp) {

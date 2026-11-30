@@ -3,6 +3,7 @@
 #include "service/ServiceRuntime.h"
 #include "service/ServicePanel.h"
 #include <QStatusBar>
+#include <QTreeWidget>
 #include <QPushButton>
 #include <QLabel>
 #include <QAction>
@@ -83,6 +84,7 @@ private slots:
  void editorRestoresServiceSnapshot();
  void identifyKeepsQueuedEditorState();
  void serviceErrorAnnouncedInStatusBar();
+ void identicalDevicesAreNumbered();
  void continuousEditsStreamToService();
  void canvasDragStreamsBeforeRelease();
 };
@@ -588,6 +590,26 @@ void ServiceTest::identifyKeepsQueuedEditorState() {
     for(int i=0;i<16;++i)panel.stopOutput();
     emit window.identifyRequested(QUuid::createUuid());
     QTRY_VERIFY_WITH_TIMEOUT(ops("project").size()>before,5000);
+    window.closing();
+}
+// CodeRabbit PR #10: two identical controllers gave rows that differed only in a tooltip.
+void ServiceTest::identicalDevicesAreNumbered() {
+    const auto profile=DeviceProfile::load(TEST_PROFILE_PATH);LightingWindow window({},[]{return QVector<ProfileCandidate>{};},nullptr,{profile});
+    const auto twice=std::make_shared<std::atomic_bool>(true);
+    ServicePanel panel(window,[profile,twice](const QJsonObject&){
+        const auto row=[&](const QString& endpoint,const QString& channel){return QJsonObject{{"endpoint",endpoint},{"profileId",profile.id},{"channel",channel},{"key",endpoint+channel},{"state","Running"},{"error",""}};};
+        // Listed in reverse: the number follows the endpoint, not the order of the reply.
+        QJsonArray outputs;if(*twice)outputs.append(row("path-b","JARGB1"));
+        outputs.append(row("path-a","JARGB1"));outputs.append(row("path-a","JARGB2"));
+        return QJsonObject{{"ok",true},{"enabled",true},{"playing",false},{"seconds",0.},{"devices",QJsonArray{}},{"outputs",outputs},{"error",""}};
+    });window.installOutputPanel(&panel);window.show();QVERIFY(QTest::qWaitForWindowExposed(&window));panel.activate();
+    auto* outputs=window.findChild<QTreeWidget*>("outputEndpoints");
+    QTRY_COMPARE(outputs->topLevelItemCount(),3);
+    QCOMPARE(outputs->topLevelItem(0)->text(1),profile.name+" #2");
+    QCOMPARE(outputs->topLevelItem(1)->text(1),profile.name+" #1");
+    QCOMPARE(outputs->topLevelItem(2)->text(1),profile.name+" #1");
+    *twice=false;QTRY_COMPARE(outputs->topLevelItemCount(),2); // a single device needs no number
+    QCOMPARE(outputs->topLevelItem(0)->text(1),profile.name);
     window.closing();
 }
 // A device blocked by the service guard used to stay dark with no visible reason (owner report 2026-11-26).

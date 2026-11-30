@@ -38,6 +38,7 @@
 #include <QVariantAnimation>
 #include <QLabel>
 #include <QStatusBar>
+#include <QFileSystemWatcher>
 #include <QApplication>
 #include <QDir>
 #include <QComboBox>
@@ -256,6 +257,8 @@ private slots:
     void projectsFromEarlierBuildsOpen();
     void libraryReadCost();
     void libraryCacheSeesExternalChanges();
+    void recreatedComponentFolderIsWatched();
+    void clippedGradientWrapsWithoutSeam();
     void componentEditor();
     void componentDraftOperations();
     void componentDraftLayers();
@@ -1285,15 +1288,50 @@ void EditorTest::libraryCacheSeesExternalChanges()
         QFile out(folder+"/"+file); QVERIFY(out.open(QIODevice::WriteOnly|QIODevice::Truncate)); out.write(QJsonDocument(definition.toJson()).toJson()); };
     for(int i=0;i<300;++i) { part.id=QString("custom.bulk%1").arg(i); part.name=QString("Bulk %1").arg(i); put(QString("bulk%1.json").arg(i),part); }
     LightingDocument document(catalog(),nullptr,{},folder);
-    QElapsedTimer clock; clock.start(); QCOMPARE(document.customComponents().size(),300); const auto first=clock.nsecsElapsed();
-    clock.restart(); for(int i=0;i<10;++i) QCOMPARE(document.customComponents().size(),300); const auto cached=clock.nsecsElapsed()/10;
-    QVERIFY2(cached*5<first,qPrintable(QString("first %1 us, cached %2 us").arg(first/1000).arg(cached/1000)));
+    // Two reads share their data only when the second came from the cache; a wall-clock ratio was flaky (CodeRabbit PR #10).
+    const auto first=document.customComponents(), cached=document.customComponents(); QCOMPARE(first.size(),300); QCOMPARE(cached.size(),300);
+    QCOMPARE(cached.value("custom.bulk0").positions.constData(),first.value("custom.bulk0").positions.constData());
     // Added, changed and removed files show at once.
     part.id="custom.extra"; part.name="Extra"; put("extra.json",part);
     QVERIFY(document.customComponents().contains("custom.extra"));
     part.name="Extra renamed"; put("extra.json",part);
     QCOMPARE(document.customComponents().value("custom.extra").name,QString("Extra renamed"));
     QVERIFY(QFile::remove(folder+"/extra.json")); QVERIFY(!document.customComponents().contains("custom.extra"));
+}
+
+void EditorTest::recreatedComponentFolderIsWatched()
+{
+    // CodeRabbit PR #10: Windows drops the watch with the folder, so a recreated folder stayed unnoticed.
+    QTemporaryDir temporary; QVERIFY(temporary.isValid());
+    const auto parent=temporary.filePath("Sync"), folder=parent+"/Mine"; QVERIFY(QDir().mkpath(folder));
+    LightingWindow window(catalog(),[]{return QVector<ProfileCandidate>{};},nullptr,{},false,folder);
+    window.show(); QVERIFY(QTest::qWaitForWindowExposed(&window));
+    auto* watcher=window.findChild<QFileSystemWatcher*>("componentWatcher"); QVERIFY(watcher);
+    QTRY_COMPARE(watcher->directories(),QStringList{folder});
+    // The parent can go too (a removed sync root): the nearest folder that still exists is watched.
+    QVERIFY(QDir(parent).removeRecursively());
+    QTRY_VERIFY(!watcher->directories().contains(folder));
+    QTRY_COMPARE(watcher->directories(),QStringList{QDir::cleanPath(temporary.path())});
+    QVERIFY(QDir().mkpath(folder));
+    QTRY_COMPARE(watcher->directories(),QStringList{folder});
+    QTest::qWait(200); window.statusBar()->clearMessage();
+    QFile bad(folder+"/broken.json"); QVERIFY(bad.open(QIODevice::WriteOnly)); bad.write("{"); bad.close();
+    QTRY_VERIFY2(window.statusBar()->currentMessage().contains("broken.json"),qPrintable(window.statusBar()->currentMessage()));
+    window.document().history()->setClean();
+}
+
+void EditorTest::clippedGradientWrapsWithoutSeam()
+{
+    // CodeRabbit PR #10: the #8 center wrap also moved the wrapped copy's origin, so the part that re-enters at the
+    // opposite canvas edge showed another texture. It must equal the same frame drawn in the canvas middle.
+    for(const auto kind:{EffectKind::Pinwheel,EffectKind::Spiral,EffectKind::ConicalGradient}) for(const double drift:{0.,30.}) {
+        auto middle=layer(Qt::cyan); middle.effect=kind; middle.center={320,200}; middle.extent={200,200}; middle.repetitions=3;
+        middle.secondaryColor=Qt::magenta; middle.clipToFrame=true; middle.driftX=drift;
+        auto edge=middle; edge.center={600,200};
+        const auto expected=renderEffect(middle,1), wrapped=renderEffect(edge,1);
+        for(const int x:{5,20,50}) for(const int y:{140,190,260})
+            QVERIFY2(wrapped.pixelColor(x,y)==expected.pixelColor(x+360,y),qPrintable(QString("kind %1 drift %2 at %3,%4").arg(int(kind)).arg(drift).arg(x).arg(y)));
+    }
 }
 
 void EditorTest::libraryReadCost()
@@ -4949,6 +4987,13 @@ void EditorTest::triangleAfterCrop()
     after=resize(QPointF(pinned.x()-2,corner.y()),Qt::NoModifier);
     QVERIFY(QLineF(effectTransform(after).map(QPointF(-.5,-.5)),pinned).length()<1.5); // the anchor stays put (CodeRabbit PR #10)
     QVERIFY2(after.center.x()>pinned.x(),qPrintable(QString("center %1 left of the pinned corner %2").arg(after.center.x()).arg(pinned.x())));
+    // CodeRabbit PR #10: crossing the anti-diagonal through the pinned corner flipped the box by its full width.
+    {const double w=before.extent.width(),h=before.extent.height();
+     const auto above=resize(pinned+QPointF(-.30*w,.34*h),Qt::NoModifier),below=resize(pinned+QPointF(-.34*w,.30*h),Qt::NoModifier);
+     QVERIFY2(QLineF(above.center,below.center).length()<.1*std::hypot(w,h),qPrintable(QString("jump %1").arg(QLineF(above.center,below.center).length())));
+     // Both axes past the anchor still flip, and the size shrinks to zero on the way instead of jumping.
+     const auto near=resize(pinned+QPointF(-.04*w,.04*h),Qt::NoModifier);QVERIFY(near.extent.width()<.1*w);
+     const auto flipped=resize(pinned-QPointF(.4*w,.4*h),Qt::NoModifier);QVERIFY(flipped.center.x()<pinned.x());QVERIFY(flipped.center.y()<pinned.y());}
     window.document().edit("Animated triangle",[](auto& state){auto& shape=state.layers.last();shape.driftX=180;shape.spin=20;shape.zoom=10;});
     window.findChild<QDoubleSpinBox*>("previewTime")->setValue(1.0);
     const auto animated=window.document().state().layers.last();
@@ -6309,6 +6354,16 @@ void EditorTest::connectorEditsAndChase()
     frame=doc.render(1.0); colors=doc.sampleChannels(frame,1.0).value(a.id);
     QCOMPARE(colors[7],QColor(Qt::yellow));
     doc.edit("Plain chase",[](auto& state){state.layers.last().cycleRate=0;});
+    // CodeRabbit PR #10: a Chase that cannot be seen must not recompose every channel. The given frame is then used as is.
+    {QImage green(LightingDocument::canvasSize(),QImage::Format_ARGB32_Premultiplied);green.fill(Qt::green);
+     const auto plain=[&]{return doc.sampleChannels(green,1.0).value(a.id)==QVector<QColor>(9,QColor(Qt::green));};
+     QVERIFY(!plain());
+     doc.edit("Transparent chase",[](auto& state){state.layers.last().transparency=100;});QVERIFY(plain());
+     doc.edit("Other channel",[](auto& state){state.layers.last().transparency=0;state.layers.last().allChannels=false;});
+     QCOMPARE(doc.sampleChannels(green,1.0).value(a.id),QVector<QColor>(9,QColor(Qt::blue)));
+     const auto group=doc.addEmptyLayer();
+     doc.edit("Hidden group",[&](auto& state){for(auto& item:state.layers){if(item.effect==EffectKind::Chase){item.allChannels=true;item.parentId=group;}if(item.id==group)item.visible=false;}});QVERIFY(plain());
+     for(int i=0;i<4;++i)doc.history()->undo();}
     frame=doc.render(1.0);
     doc.setIdentifyPlacement(copy);
     colors=doc.sampleChannels(frame,1.0).value(a.id);
