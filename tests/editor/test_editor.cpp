@@ -2176,6 +2176,21 @@ void EditorTest::attachQuickCreate()
     save->click();
     QVERIFY(reopened); QCOMPARE(selected,QString("Edited bar"));
     QVERIFY(!page->isVisible());
+    // The project holds one definition, the file was changed outside to another under the same ID: the dialog counts
+    // with the one that will be placed (CodeRabbit PR #10).
+    const auto library=window.document().customComponents(); ComponentDefinition held;
+    for(const auto& definition:library) if(definition.name=="Edited bar") held=definition;
+    QVERIFY(!held.id.isEmpty()); const int addresses=held.addresses();
+    window.document().edit("Hold",[&](LightingState& state){state.components.insert(held.id,held);});
+    auto changed=held; changed.positions.append({50,50}); changed.mapping.append(addresses); writeComponentFile(folder,changed);
+    QTRY_COMPARE(window.document().customComponents().value(held.id).addresses(),addresses+1);
+    int offered=0;
+    QTimer::singleShot(0,&window,[&] {
+        auto* dialog=dynamic_cast<HardwarePicker*>(QApplication::activeModalWidget());
+        if(dialog) { dialog->selectComponent(held.id); try { offered=dialog->component().addresses(); } catch(...) {} dialog->reject(); }
+    });
+    window.findChild<QPushButton*>("addHeaderComponents")->click();
+    QCOMPARE(offered,addresses);
     window.document().history()->setClean();
 }
 

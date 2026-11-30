@@ -2152,6 +2152,8 @@ void LightingWindow::addHeaderComponents(const QString& preselect)
     ComponentCatalog user;
     try { user=document_.customComponents(); }
     catch (const std::exception& error) { headerSummary_->setText(QString::fromUtf8(error.what())); return; }
+    // Attaching keeps the definition the project already holds, so offer that one, not a file changed since.
+    for(auto& definition:user) if(document_.state().components.contains(definition.id)) definition=document_.state().components[definition.id];
     HardwarePicker picker(document_.catalog(),user,choices,selectedHeader_,this);
     picker.saveComponent=[this](const ComponentDefinition& definition) {
         if(!ensureComponentFolder()) throw std::runtime_error("Choose a folder for your components first.");

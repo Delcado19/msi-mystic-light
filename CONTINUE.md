@@ -46,8 +46,8 @@ Open, in the owner's priority order:
 1. CodeRabbit findings on PR #10: worked through 2026-11-30, see "After R53" for what is not fixed or deferred. Many
    threads are still formally unresolved on GitHub. Not yet reviewed by CodeRabbit: the commits after 1d347cc
    (automatic reviews are off, fewer than 10 stars; each run needs a comment or the CLI, owner decision).
-   All 31 open threads checked against the code 2026-11-30: 28 done (#7, saved tab lost on restore, fixed then and
-   not packaged), 3 open: synchronous playback.json write (deferred), test watchdog in the custom-effect save test
+   All 31 open threads checked against the code 2026-11-30: 28 done (by reading code and commits, not each with
+   its own test; the lost saved tab on restore and the Attach dialog's held definition were fixed then, not packaged), 3 open: synchronous playback.json write (deferred), test watchdog in the custom-effect save test
    (declined), StudioWidgets icon on Qt 6.2 (not fixed).
    DESIGN.md: branch docs/impeccable-product-design no longer exists locally or on GitHub; the file survives only in
    the dangling commit 2cc8393 (2026-11-17). Its 14 color tokens equal StudioTheme.h; newer colors outside it: @danger,
