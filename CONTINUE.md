@@ -7,10 +7,10 @@ sections below it are history.
 ## Start here - state 2026-11-30
 
 Branch `feat/lighting-studio-ux-redesign`, PR #10 (draft). GitHub
-holds the branch as of 2026-11-30 19:05. PR title and text describe R58;
+holds the branch up to `7d45222`; later commits are local. PR title and text describe R58;
 all CodeRabbit threads are closed. Working tree clean except the owner's untracked
 `scripts/boot_cpu_trace.ps1` (never commit it). Build: `build\r36-build.cmd`; tests: `build\r36-ctest.cmd` (23 tests,
-all green for R58). Last ZIP: `Downloads\LightingStudio-local-r58.zip` (GS-06-R58, 307 files, SHA-256 42ff58ff...6ad090).
+all green for R59). Last ZIP: `Downloads\LightingStudio-local-r59.zip` (GS-06-R59, 382 files, SHA-256 bcf1d411...94f06a).
 The installer deletes the modules folder before copying, so module interface 1.1 cannot meet an old DLL.
 
 Done 2026-11-28 (details in the sections below and in `git log`):
@@ -67,6 +67,27 @@ Open, in the owner's priority order:
    forked on reopen (undo of a library edit) has no baseId.
 6. OpenRGB + Effects/VisualMap plugins (sibling folder `../OpenRGB`): updated to upstream on 2026-11-28,
    pushed to the owner's GitLab forks; backup branches `backup/master-before-update-2026-11-28`; not compiled.
+
+## Build GS-06-R59 - 2026-11-30 - LED-point rendering, RAM transfers, MSI boards
+
+23/23 CTest (before the build ID and a line-ending fix in test_modules). Not checked on hardware.
+Service computes only the sampled LED pixels (implemented by Codex, reviewed and finished here): 2788 raster cases stay
+byte-identical, point output equals frame sampling. 308 LEDs: Pinwheel 9.5 -> 0.07 ms, Plasma 17.5 -> 0.07, 16 mixed
+layers 252 -> 0.6 ms. QPainter sources keep their raster; Fireworks still 33 ms. Measured before on R58: the service used
+125 % of one core, 65 % of it rendering, 2 x 24 % kernel time (the two RAM modules, inferred).
+RAM: direct mode once a second, only changed LEDs. The owner's project changes 98-99 % of the RAM LEDs per frame, so
+about 20 % less is expected. A lower RAM frame rate would halve the rest: owner decision.
+75 MSI boards for msi.gen1 (`docs/hardware-inventory/msi-gen1-boards.*`), not hardware-tested.
+
+## Boards: owner decision 2026-11-30, take over every board OpenRGB and SignalRGB provide
+
+Codex does the bulk in worktrees; it hit its usage limit at 20:14 and can continue from 2026-12-01 00:45. State:
+- `../msi-mystic-light-gigabyte` (`feat/gigabyte-fusion2`): research note done, tests written, module not finished.
+- `../msi-mystic-light-asus` (`feat/asus-aura-usb`): research note only. SMBIOS manufacturer string still without evidence.
+- `../msi-mystic-light-inventory` (`docs/motherboard-inventory`): script started, no inventory yet.
+- `../msi-mystic-light-perf`, `../msi-mystic-light-boards`: merged here, can be removed.
+Then: the MSI 0x52/0x53 and 112/162/185 families, full ASRock and Gigabyte tables, JGINYUE. SMBus and Super I/O need an
+owner decision (same bus as SPD). SignalRGB: facts only, no license. Run at most two Codex jobs at once.
 
 ## Decided, not built - 2026-11-30
 
