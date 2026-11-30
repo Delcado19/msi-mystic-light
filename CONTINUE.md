@@ -74,8 +74,8 @@ apply the frame; an animated effect therefore still sends about as many reports 
 Scroll wheel experiment (owner GO): the Basilisk output is paused in the running R53 service since 13:55:59
 (`channels` command, stored in playback.json). The continuous rescan is not
 the cause of the failure at 13:30 (it was not running from 13:30:53 on; the minutes before were not measured). Paused
-until 15:15:35, then resumed on the owner's request; collisions unchanged (239). Whether the wheel failed while paused is
-not reported yet, so the experiment has no result. R55 is no proven fix for the wheel. After installing R55, check that
+until 15:15:35, then resumed on the owner's request; collisions unchanged (239). Owner: the wheel was fine
+for the whole pause (80 min). Points at our mouse reports, not proven: earlier failures were 20 min to over an hour apart. R55 is no proven fix for the wheel. After installing R55, check that
 the Basilisk still reports Paused (it is stored in playback.json).
 
 Known limits: port change is followed by the editor only, and an identical device that is plugged in but not in the
