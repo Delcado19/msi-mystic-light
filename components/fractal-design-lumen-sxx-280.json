@@ -1,0 +1,48 @@
+{
+    "category": "AiO",
+    "housing": [
+        -0.6635,
+        -0.4147,
+        10.2263,
+        6.1457
+    ],
+    "id": "hardware.5cff80495e634fc0.280",
+    "ledCount": 6,
+    "manufacturer": "Fractal Design",
+    "mapping": [
+        4,
+        3,
+        5,
+        2,
+        0,
+        1
+    ],
+    "name": "Fractal Design Lumen S28 (280 mm)",
+    "positions": [
+        [
+            6.8175,
+            3.5498
+        ],
+        [
+            5.9218,
+            4.0557
+        ],
+        [
+            7.7133,
+            4.0557
+        ],
+        [
+            5.9218,
+            4.5616
+        ],
+        [
+            7.7133,
+            4.5616
+        ],
+        [
+            6.8175,
+            5.0675
+        ]
+    ],
+    "schemaVersion": 1
+}

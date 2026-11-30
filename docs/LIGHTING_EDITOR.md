@@ -130,11 +130,12 @@ Vendor products (`hardware.*`) are shipped files in `components/` since 2026-11-
 They were converted once from the SignalRGB 2.5.86 component metadata (geometry,
 mapping and LED count only; no scripts, effects, drivers or artwork) by the app's
 former import, so positions, layers and IDs are unchanged and placed parts keep
-resolving. The app no longer reads a local SignalRGB installation. Its "AIO" entries light only the pump, so since
-2026-11-30 they are named "... Pump" in the type **Pumps**; **AiO** is kept for whole coolers. Parts from maker data
-(Corsair Nautilus RS ARGB, NZXT Kraken Core RGB and Kraken 120) and two entries the import had skipped (be quiet!
-Light Loop, Lian Li Galahad II) are marked `"verification": "unverified"`; the Attach dialog then says "LED layout not
-verified". Radiator fans are attached as separate parts. The four
+resolving. The app no longer reads a local SignalRGB installation. All-in-one coolers are type
+**AiO**, one part per radiator size (2026-11-30); the size in the name picks the photo with one, two or three fans, and
+a cooler without a size shows the drawing. Coolers from vendor data carry the LEDs of the pump only, so their radiator
+fans are attached as separate parts. Corsair Nautilus RS ARGB and NZXT Kraken Core RGB include their fans. New parts
+whose wiring nobody checked are marked `"verification": "unverified"`; the Attach dialog then says "LED layout not
+verified". The four
 "Generic ARGB Fan" profiles were dropped in favour of the built-in generic fans.
 
 The 256-definition cap counts only definitions that a project or the user's folder

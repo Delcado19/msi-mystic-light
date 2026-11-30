@@ -99,12 +99,18 @@ both kinds. USB or hub (own driver needed): Corsair iCUE LINK, NZXT Kraken 2023/
 (cap 19, fans 8 each, mirrored output), NZXT Kraken 120 (9, adapter), ASUS TUF LC II ARGB, Gigabyte Waterforce II
 (LED counts not published). OpenRGB lists only USB devices and has no list of ARGB header parts. Numbers are wire addresses: some entries have
 7 at the top left, and a part attached behind one M25 (6 addresses) starts at 7.
-AiO catalog built (owner GO): the 15 pump entries are "... AIO Pump" in Pumps with the pump photo (IDs, LEDs unchanged);
-new and marked unverified: Corsair Nautilus RS ARGB pump + RS120 ARGB fan, NZXT Kraken Core RGB pump + F RGB Core EV-B
-fan, Kraken 120 pump (8 + 1 inferred from the Kraken X3 in OpenRGB), be quiet! Light Loop pump, Lian Li Galahad II pump.
-Start LED, direction and whether several radiator fans share addresses are not documented. Galahad II: SignalRGB repeats
-4 addresses and omits 4; rebuilt as 12 outer + 8 inner, counterclockwise from the top (inferred). The former import skipped
-files over 128 KB (Light Loop; be quiet! Light Wings LX is still missing), more than 120 LEDs and "Reverse" fans.
+AiO catalog, second attempt (owner order 2026-11-30): naming coolers "... Pump" (217fef0, pushed, in no ZIP) was wrong and
+is undone. Every cooler is type AiO, one part per real size with the photo of its fan count (71 new or changed files,
+built from maker pages and shop/press listings); also nine entries that were filed under Pumps before (Antec Vortex, ML240 Illusion/
+Mirror/RGB, DeepCool Castle EX/LS/LE/LT, Gamdias Chione, MSI CoreLiquid). Only the Corsair XD5 is a pump; XC7 and the
+Corsair GPU block are water blocks. Old IDs stay (the 240 mm version, Gamdias 120, PL360 360). Vendor-data coolers light
+only the pump; LED counts are assumed equal across sizes. NZXT Kraken Core: cap output mirrors, fans share the cap's
+addresses from 1 and are assumed chained (19 or 24 addresses). Corsair Nautilus: fans then pump assumed chained (24 or
+32). If fans are really mirrored, all LEDs still light. Two-header wiring of these coolers has no part. Sizes resting on one weak listing: GAMDIAS
+E2-240, Silent Loop 2 120/280, MSI 120R. Galahad II: SignalRGB repeats 4 addresses and omits 4; rebuilt as 12 outer + 8
+inner, counterclockwise from the top (inferred). Kraken 120: 8 + 1 inferred from the Kraken X3 in OpenRGB. The former
+import skipped files over 128 KB (Light Loop; be quiet! Light Wings LX is still missing), more than 120 LEDs and
+"Reverse" fans.
 Open: which other AiOs with ARGB plugs to add (ASUS TUF LC II, Gigabyte Waterforce II, MSI, Thermalright, DeepCool,
 Cooler Master, Corsair Nautilus II: LED counts not found or not researched); USB AiOs need own drivers and test hardware.
 Checks with the owner: keyboard by cable (installed mode: regression check only); Synapse running without a false conflict.

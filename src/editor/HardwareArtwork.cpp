@@ -1,4 +1,5 @@
 #include "HardwareArtwork.h"
+#include <QRegularExpression>
 #include <QSet>
 #include "ComponentDraft.h"
 #include <QHash>
@@ -51,7 +52,7 @@ QPixmap hardwarePreviewPhoto(const ComponentDefinition& component)
     // Straight front views (owner-provided placeholders, 2026-11-26), named <part>_rgb_fv.
     static const QMap<QString,QString> photos{{"Fans","fan_120_rgb_fv"},{"Strips","led_strip_rgb_fv"},{"Cables","pc_light_cable_fv"},
         {"RAM","ram_rgb_fv"},{"Graphics cards","gpu_rgb_fv"},{"Keyboards","keyboard_rgb_fv"},
-        {"Mice","mouse_rgb_fv"},{"AiO","aio_240_rgb_fv"},{"Motherboards","mainboard_fv"},{"Cases","pc_case_fv"},
+        {"Mice","mouse_rgb_fv"},{"Motherboards","mainboard_fv"},{"Cases","pc_case_fv"},
         {"Water blocks","cpu_waterblock_fv"},{"CPU coolers","cpu_cooler_fv"},
         {"RAM accessories","ram_rgb_fv"},{"Fan frames","fan_120_rgb_fv"},{"Light panels","wall_panel_fv"},{"SSD heatsinks","ssd_cooler_fv"},{"Chairs","gaming_chair_fv"},{"Pumps","water_pump_fv"}};
     const auto category=hardwareArtworkCategory(component);
@@ -59,8 +60,15 @@ QPixmap hardwarePreviewPhoto(const ComponentDefinition& component)
     // Owner photos 2026-11-28: the MSI I/O shield part lights only the I/O cover; GPU water blocks have their own.
     if (component.id=="msi.ioshield") name="io_shield_rgb_fv";
     if (category=="Water blocks" && component.name.contains("GPU",Qt::CaseInsensitive)) name="gpu_waterblock_fv";
-    if (category=="AiO") for (const auto* length:{"120","360"})
-        if (component.name.contains(length)) name=QString("aio_%1_rgb_fv").arg(length);
+    if (category=="AiO") {
+        // The radiator size in the name picks the photo with that many fans (140 mm fans look alike). Without a size
+        // there is no photo: every such cooler used to look like a 240 (owner report 2026-11-30).
+        static const QRegularExpression radiator("(?<!\d)(120|140|240|280|360|420)(?!\d)");
+        if (const auto match=radiator.match(component.name); match.hasMatch()) {
+            const int mm=match.captured(1).toInt();
+            name=mm<=140 ? "aio_120_rgb_fv" : mm<=280 ? "aio_240_rgb_fv" : "aio_360_rgb_fv";
+        }
+    }
     if (name.isEmpty()) return {};
     // Devices redraws its thumbnail every preview frame; decode the ~2 MB source once and keep a copy of at
     // most 512x512 px (still 176 px at 200 % DPI). Kept here, not in QPixmapCache: the ~23 photos (up to 1 MB

@@ -259,7 +259,7 @@ private slots:
     void libraryCacheSeesExternalChanges();
     void recreatedComponentFolderIsWatched();
     void clippedGradientWrapsWithoutSeam();
-    void aioPumpCatalog();
+    void aioCatalog();
     void componentEditor();
     void componentDraftOperations();
     void componentDraftLayers();
@@ -1321,32 +1321,52 @@ void EditorTest::recreatedComponentFolderIsWatched()
     window.document().history()->setClean();
 }
 
-void EditorTest::aioPumpCatalog()
+void EditorTest::aioCatalog()
 {
-    // Owner GO 2026-11-30: vendor "AIO" entries light only the pump (6-20 LEDs), yet showed a 240 mm cooler.
-    // AiO is kept for whole coolers; parts whose LED count the maker states, but whose layout nobody checked, say so.
+    // Owner report 2026-11-30: an all-in-one cooler (radiator, fans, hoses, pump) was filed as a pump, or showed the
+    // 240 mm photo whatever its size. Every size is its own part with the photo of its fan count.
     const auto parts=shippedCatalog();
-    for(const auto& part:parts) if(hardwareCategory(part)=="AiO") QCOMPARE(part.id,QString("phanteks.glacier-one-360m25g2"));
-    const QMap<QString,int> added{{"corsair.nautilus-rs-argb-pump",8},{"corsair.rs120-argb",8},{"nzxt.kraken-core-rgb-pump",19},
-        {"nzxt.f-rgb-core-ev-b",8},{"nzxt.kraken-120-pump",9},{"bequiet.light-loop-pump",16},{"lianli.galahad-ii-pump",20}};
-    const auto pump=hardwarePreviewPhoto(parts.value("corsair.nautilus-rs-argb-pump")).toImage(); QVERIFY(!pump.isNull());
-    for(auto it=added.cbegin();it!=added.cend();++it) {
-        QVERIFY2(parts.contains(it.key()),qPrintable(it.key())); const auto part=parts.value(it.key());
-        QCOMPARE(part.addresses(),it.value()); QCOMPARE(part.verification,QString("unverified"));
-        if(hardwareCategory(part)=="Pumps") QCOMPARE(hardwarePreviewPhoto(part).toImage(),pump);
+    const auto photo=[&](const QString& id) { return hardwarePreviewPhoto(parts.value(id)).cacheKey(); };
+    const auto one=photo("nzxt.kraken-120"), two=photo("nzxt.kraken-core-240-rgb"), three=photo("nzxt.kraken-core-360-rgb");
+    QVERIFY(one!=two && two!=three && one!=three);
+    static const QRegularExpression size("(?<!\\d)(120|140|240|280|360|420)(?!\\d)");
+    int coolers=0; QStringList pumps;
+    for(const auto& part:parts) {
+        if(hardwareCategory(part)=="Pumps") pumps.append(part.name);
+        if(hardwareCategory(part)!="AiO") continue;
+        ++coolers; const auto match=size.match(part.name); QVERIFY2(match.hasMatch(),qPrintable(part.name));
+        QVERIFY2(!part.name.contains("pump",Qt::CaseInsensitive),qPrintable(part.name));
+        const int mm=match.captured(1).toInt();
+        QCOMPARE(hardwarePreviewPhoto(part).cacheKey(),mm<=140 ? one : mm<=280 ? two : three);
+        // LEDs lie on the cooler of the photo, not around it.
+        const auto image=hardwarePreviewPhoto(part);
+        QVERIFY2(qAbs(part.housing.width()/part.housing.height()-double(image.width())/image.height())<.02,qPrintable(part.name));
+        for(const auto& point:part.positions) QVERIFY2(part.housing.contains(point),qPrintable(part.name));
     }
-    for(const auto& part:parts) if(part.name.contains("Pure Loop 2 AIO Pump")) QCOMPARE(hardwarePreviewPhoto(part).toImage(),pump);
+    QVERIFY(coolers>60); QCOMPARE(pumps,QStringList{"Corsair Hydro X XD5 RGB Pump/Reservoir Combo"});
+    // Whole coolers from maker data. NZXT: the cap output mirrors its input, so the fans share the cap's addresses.
+    QCOMPARE(parts.value("nzxt.kraken-core-240-rgb").addresses(),19); QCOMPARE(parts.value("nzxt.kraken-core-240-rgb").positions.size(),35);
+    QCOMPARE(parts.value("nzxt.kraken-core-360-rgb").addresses(),24); QCOMPARE(parts.value("nzxt.kraken-120").addresses(),9);
+    QCOMPARE(parts.value("corsair.nautilus-240-rs-argb").addresses(),24); QCOMPARE(parts.value("corsair.nautilus-360-rs-argb").addresses(),32);
+    QCOMPARE(parts.value("lianli.galahad-ii-trinity-360").addresses(),20); QCOMPARE(parts.value("bequiet.light-loop-240").addresses(),16);
+    // A cooler whose name states no size shows the drawing instead of a wrong photo.
+    auto unknown=parts.value("nzxt.kraken-120"); unknown.name="NZXT Kraken"; QVERIFY(hardwarePreviewPhoto(unknown).isNull());
+    // Saved projects keep resolving: the old IDs are still there.
+    QCOMPARE(hardwareCategory(parts.value("hardware.b6a173c30d5c22e1")),QString("AiO"));
     HardwarePicker picker(parts,{},{});
-    picker.findChild<QLineEdit*>("hardwareSearch")->setText("Nautilus 240/360");
-    QCOMPARE(picker.findChild<QLabel*>("attachSelectionAddresses")->text(),QString("8 addresses · LED layout not verified"));
+    picker.findChild<QComboBox*>("hardwareCategory")->setCurrentText("AiO");
+    picker.findChild<QLineEdit*>("hardwareSearch")->setText("Kraken Core 240");
+    QCOMPARE(picker.findChild<QLabel*>("attachSelectionAddresses")->text(),QString("19 addresses · LED layout not verified"));
     QVERIFY(picker.findChild<QListWidget*>("hardwareProducts")->currentItem()->toolTip().contains("not verified"));
-    { LightingDocument document(parts); double x=20; for(auto it=added.cbegin();it!=added.cend();++it,x+=85) { const auto id=document.addComponent(it.key());
-        document.edit("Place",[&](auto& state){for(auto& item:state.placements) if(item.id==id) item.origin={x,120};}); }
-      LightingCanvas canvas(document,LightingCanvas::Context::Layout); canvas.resize(1200,700); canvas.show(); QVERIFY(QTest::qWaitForWindowExposed(&canvas)); canvas.fitToView();
-      QVERIFY(canvas.grab().save(artifactDirectory()+"/aio-pumps-layout.png")); }
-    QVERIFY(picker.grab().save(artifactDirectory()+"/aio-pumps-picker.png"));
-    picker.findChild<QLineEdit*>("hardwareSearch")->setText("Pure Loop 2 AIO");
+    picker.findChild<QLineEdit*>("hardwareSearch")->clear(); QVERIFY(picker.grab().save(artifactDirectory()+"/aio-picker.png"));
+    picker.findChild<QLineEdit*>("hardwareSearch")->setText("Pure Loop 2 240");
     QCOMPARE(picker.findChild<QLabel*>("attachSelectionAddresses")->text(),QString("10 addresses"));
+    LightingDocument document(parts); const QMap<QString,QPointF> shown{{"nzxt.kraken-core-240-rgb",{10,30}},{"corsair.nautilus-360-rs-argb",{220,30}},
+        {"nzxt.kraken-120",{470,30}},{"lianli.galahad-ii-trinity-360",{220,220}},{"bequiet.light-loop-240",{10,220}},{"hardware.b6a173c30d5c22e1",{470,220}}};
+    for(auto it=shown.cbegin();it!=shown.cend();++it) { const auto id=document.addComponent(it.key());
+        document.edit("Place",[&](auto& state){for(auto& item:state.placements) if(item.id==id) item.origin=it.value();}); }
+    LightingCanvas canvas(document,LightingCanvas::Context::Layout); canvas.resize(1600,1000); canvas.show(); QVERIFY(QTest::qWaitForWindowExposed(&canvas)); canvas.fitToView();
+    QVERIFY(canvas.grab().save(artifactDirectory()+"/aio-layout.png"));
 }
 
 void EditorTest::clippedGradientWrapsWithoutSeam()
@@ -2549,7 +2569,8 @@ void EditorTest::vendorProductsShipped()
     // profiles were dropped in favour of our generic fans.
     const auto parts=shippedCatalog(); int vendor=0;
     for(const auto& part:parts) {
-        if(part.id.startsWith("hardware.")) ++vendor;
+        // "hardware.<hash>.<size>" are further radiator sizes of a vendor cooler (2026-11-30).
+        if(part.id.startsWith("hardware.") && part.id.count('.')==1) ++vendor;
         QVERIFY2(!part.name.startsWith("Generic ARGB Fan") && !part.name.contains("Reverse",Qt::CaseInsensitive),qPrintable(part.name));
     }
     QCOMPARE(vendor,193);
@@ -2756,8 +2777,7 @@ void EditorTest::productPhotosByCategory()
     QCOMPARE(image(byName("Vertagear PL4500 RGB Top Kit (Chair Front and Back)")),chair);
     QCOMPARE(image(byName("Vertagear SL5000 RGB Top Kit (Chair Front and Back)")),chair);
     // Pumps (owner photo 2026-11-28); the Glacier stays an AiO with its own photo.
-    const auto pump=image(byName("DeepCool LT AIO Pump")); QVERIFY(!pump.isNull());
-    QCOMPARE(image(byName("Corsair Hydro X XD5 RGB Pump/Reservoir Combo")),pump);
+    const auto pump=image(byName("Corsair Hydro X XD5 RGB Pump/Reservoir Combo")); QVERIFY(!pump.isNull());
     QVERIFY(image(parts.value("phanteks.glacier-one-360m25g2"))!=pump);
     QVERIFY(image(cpu)!=image(gpu)); // each water block has its own photo
     QVERIFY(image(gpu)!=image(byName("Gigabyte RTX 5080 AERO OC / logo")));

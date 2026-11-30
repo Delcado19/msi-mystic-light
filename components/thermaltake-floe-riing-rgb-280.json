@@ -1,0 +1,48 @@
+{
+    "category": "AiO",
+    "housing": [
+        -0.6635,
+        -0.4147,
+        10.2263,
+        6.1457
+    ],
+    "id": "hardware.af701437f8b68df9.280",
+    "ledCount": 6,
+    "manufacturer": "Thermaltake",
+    "mapping": [
+        3,
+        4,
+        2,
+        5,
+        1,
+        0
+    ],
+    "name": "Thermaltake Floe Riing RGB 280",
+    "positions": [
+        [
+            6.519,
+            3.5498
+        ],
+        [
+            7.1161,
+            3.5498
+        ],
+        [
+            5.9218,
+            4.3086
+        ],
+        [
+            7.7133,
+            4.3086
+        ],
+        [
+            6.519,
+            5.0675
+        ],
+        [
+            7.1161,
+            5.0675
+        ]
+    ],
+    "schemaVersion": 1
+}

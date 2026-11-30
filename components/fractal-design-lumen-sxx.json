@@ -1,5 +1,11 @@
 {
-    "category": "Pumps",
+    "category": "AiO",
+    "housing": [
+        -0.5687,
+        -0.3555,
+        8.7654,
+        5.2678
+    ],
     "id": "hardware.5cff80495e634fc0",
     "ledCount": 6,
     "manufacturer": "Fractal Design",
@@ -11,31 +17,31 @@
         0,
         1
     ],
-    "name": "Fractal Design Lumen Sxx AIO Pump",
+    "name": "Fractal Design Lumen S24 (240 mm)",
     "positions": [
         [
-            1,
-            0
+            5.8436,
+            3.0427
         ],
         [
-            0,
-            1
+            5.0758,
+            3.4763
         ],
         [
-            2,
-            1
+            6.6114,
+            3.4763
         ],
         [
-            0,
-            2
+            5.0758,
+            3.91
         ],
         [
-            2,
-            2
+            6.6114,
+            3.91
         ],
         [
-            1,
-            3
+            5.8436,
+            4.3436
         ]
     ],
     "schemaVersion": 1

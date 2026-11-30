@@ -1,0 +1,48 @@
+{
+    "category": "AiO",
+    "housing": [
+        -0.5981,
+        -0.6171,
+        11.6867,
+        6.7025
+    ],
+    "id": "hardware.5cff80495e634fc0.360",
+    "ledCount": 6,
+    "manufacturer": "Fractal Design",
+    "mapping": [
+        4,
+        3,
+        5,
+        2,
+        0,
+        1
+    ],
+    "name": "Fractal Design Lumen S36 (360 mm)",
+    "positions": [
+        [
+            6.8639,
+            3.4177
+        ],
+        [
+            5.5633,
+            3.8196
+        ],
+        [
+            8.1646,
+            3.8196
+        ],
+        [
+            5.5633,
+            4.2215
+        ],
+        [
+            8.1646,
+            4.2215
+        ],
+        [
+            6.8639,
+            4.6234
+        ]
+    ],
+    "schemaVersion": 1
+}
