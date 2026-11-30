@@ -7,7 +7,10 @@
 #include "protocol/AjazzAk35iV4Protocol.h"
 #include <QObject>
 #include <QJsonArray>
+#include <algorithm>
 #include <chrono>
+#include <stdexcept>
+#include <string>
 #include <thread>
 
 namespace {
@@ -54,19 +57,20 @@ public:
             // and the reconnect left the keys black for 3 s. A busy answer now only postpones the frame
             // (framePending()); the next attempt starts a fresh transaction. More than maxBusyFrames in a row still fail visibly.
             const auto chunks=BuildAjazzDirectChunks(rgb);
-            const auto busy=[this] { return ++busyFrames_<=maxBusyFrames; };
+            const auto busy=[this] { if(++busyFrames_<=maxBusyFrames) return true;
+                throw std::runtime_error("Keyboard stayed busy for 150 frames; "+ackDetail_); };
             if(!initialized_) {
                 const auto start=ajazzCommand(0x18);
-                if(start==Ack::Failed) return false;
+                if(start==Ack::Failed) throw std::runtime_error(ackDetail_);
                 if(start==Ack::Busy) return busy();
                 initialized_=true;
             }
             auto ack=ajazzCommand(0x20,8);
             if(ack==Ack::Ok) {
-                for(const auto& chunk:chunks) if(!feature(chunk)) return false;
+                for(const auto& chunk:chunks) if(!feature(chunk)) throw std::runtime_error("Keyboard color data was not sent");
                 ack=ajazzCommand(0x02);
             }
-            if(ack==Ack::Failed) return false;
+            if(ack==Ack::Failed) throw std::runtime_error(ackDetail_);
             if(ack==Ack::Busy) return busy();
             busyFrames_=0; return true;
         }
@@ -89,11 +93,14 @@ private:
     // few times without repeating the SET; FF, or 00 that never clears, means busy. Anything else fails.
     enum class Ack { Ok, Busy, Failed };
     Ack ajazzCommand(std::uint8_t opcode,std::uint8_t arg8=0) {
-        if(!feature(BuildAjazzCommand(opcode,arg8))) return Ack::Failed;
+        const auto name=QString("Keyboard command 04 %1").arg(opcode,2,16,QChar('0'));
+        if(!feature(BuildAjazzCommand(opcode,arg8))) { ackDetail_=(name+" was not sent").toStdString(); return Ack::Failed; }
         for(int read=0;read<4;++read) {
             AjazzReport reply{};
             const auto length=transport_.getFeatureReport(reply.data(),reply.size());
             if(AjazzAckOk(reply.data(),length,opcode)) return Ack::Ok;
+            // Which step got which answer: the only trace a short dropout leaves (owner report 2026-11-30).
+            ackDetail_=(name+QString(": answer of %1 bytes: ").arg(length)+QByteArray(reinterpret_cast<const char*>(reply.data()),int(std::min<std::size_t>(length,8))).toHex(' ')).toStdString();
             const bool echo=length==AJAZZ_V4_REPORT && reply[0]==0 && reply[1]==0x04 && reply[2]==opcode;
             if(!echo || (reply[4]!=0x00 && reply[4]!=0xFF)) return Ack::Failed;
             if(reply[4]==0xFF) return Ack::Busy;
@@ -104,6 +111,7 @@ private:
     static constexpr int maxBusyFrames=150; // about 5 s at 30 fps; busy phases seen on hardware lasted ~2 s
     IHidDevice& transport_; ChannelProfile channel_; bool initialized_=false; int busyFrames_=0;
     std::chrono::steady_clock::time_point brightnessSent_;
+    std::string ackDetail_;
     decltype(BuildBasiliskColorsReport({})) basiliskSent_{};
 };
 }

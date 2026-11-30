@@ -32,6 +32,8 @@ public:
     // owner's system 2026-11-30). Opens no device, unlike hid_enumerate, which opens every HID device and
     // reads its USB strings. Empty optional: the list is unavailable.
     static std::optional<QSet<QString>> presentHidPaths();
+    // True only for a Windows HID path the list does not contain; unknown kinds of endpoints are never "absent".
+    static bool knownAbsent(const QString& endpoint);
 signals:
     void statusChanged(); // Read status(); queued notifications may refer to an older generation.
 private:

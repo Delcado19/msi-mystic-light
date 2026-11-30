@@ -52,11 +52,13 @@ OutputPanel::OutputPanel(LightingWindow& window, Authorize authorize, QWidget* p
     automatic_=new QTimer(this); automatic_->setInterval(2000);
     connect(automatic_,&QTimer::timeout,this,[this] {
         if(window_.document().state().assignments.isEmpty()) return;
-        if(!active()) start();
+        // Unplugged devices need no attempt: the window rescans when one is plugged in, and that starts output again.
+        const auto& assignments=window_.document().state().assignments;
+        if(!active()) { if(std::any_of(assignments.cbegin(),assignments.cend(),[](const auto& a) { return !OutputScheduler::knownAbsent(a.endpoint); })) start(); }
         else if(std::any_of(connections_.begin(),connections_.end(),[this](const auto& connection) {
             const auto state=connection.scheduler->status().state;
             return (state==OutputScheduler::State::Faulted || state==OutputScheduler::State::Stopped) &&
-                !enabledFrame(connection.approved).channels.isEmpty();
+                !enabledFrame(connection.approved).channels.isEmpty() && !OutputScheduler::knownAbsent(connection.approved.endpoint);
         })) start(true,true); // A failed RAM endpoint must not stay stopped merely because a peer is healthy.
     });
     auto* inventory=window_.findChild<QTreeWidget*>("layoutComponents");

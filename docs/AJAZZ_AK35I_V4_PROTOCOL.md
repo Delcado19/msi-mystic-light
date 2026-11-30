@@ -29,7 +29,10 @@ status 00 (re-reading after a few ms often clears it) or FF for up to ~2 s, then
 driver skips busy frames instead of failing them (fault only after 150 in a row); before, each busy
 answer faulted the output and the reconnect left the keys black for ~3 s. Since 2026-11-30 the output session
 keeps a skipped frame and sends it again until it is applied or a newer one replaces it (last frame with the
-preview stopped; test `busyKeyboardKeepsLastFrame`, not yet checked on the keyboard).
+preview stopped; test `busyKeyboardKeepsLastFrame`, not yet checked on the keyboard). Owner report 2026-11-30 (R55,
+wired): short dropouts to the keyboard's own scheme. The service showed Not responding "Software frame write failed" at
+15:41:49 and Running again at 15:41:54, the retry's 5 s. Whether the keyboard stayed busy for 150 frames or gave another
+answer is unknown; since R56 the error names the command and the answer bytes. A failed transaction is still not replayed.
 Not yet tested: full key map on 0109. The 2.4 GHz dongle and Bluetooth were investigated on 2026-11-26
 (next paragraph): no volatile per-key path over either.
 

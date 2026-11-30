@@ -76,8 +76,15 @@ QString requestClose(const ConflictProcess& process);
 QString stopApprovedProcess(quint32 pid, quint64 started);
 
 // Thread-safe; shared by the periodic output guard and the editor's conflict dialog.
+// What the user can do about this program, or empty. Vendor suites are never stopped (owner decision 2026-11-16).
+QString conflictAdvice(const QString& executable);
+
 class DeviceConflictMonitor {
 public:
+    // Tests replace the exclusive-open probe and the USB trace; the defaults touch real devices.
+    using Busy = std::function<bool(const QString& endpoint)>;
+    using Writers = std::function<QVector<EndpointCheck>(const QStringList& endpoints)>;
+    explicit DeviceConflictMonitor(Busy busy = {}, Writers writers = {}) : busyCheck_(std::move(busy)), trace_(std::move(writers)) {}
     // Periodic guard: probes every endpoint; a busy one gets a 5 s USB capture at most once a minute.
     // Returns the endpoints another process writes to, each with "device: programs"; error reports a failed capture.
     QMap<QString, QString> blocked(const QStringList& endpoints, QString& error);
@@ -91,6 +98,8 @@ private:
     // waits and reuses verdicts younger than 10 s instead of failing (a failed verdict never blocks,
     // so a lost race would let the service connect to a device another program writes to).
     QVector<EndpointCheck> writersFor(const QStringList& endpoints);
+    Busy busyCheck_;
+    Writers trace_;
     QMutex capture_;
     mutable QMutex mutex_;
     QHash<QString, EndpointCheck> busy_; // Verdict per endpoint, kept while it stays busy.

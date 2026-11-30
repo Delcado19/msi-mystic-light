@@ -956,8 +956,10 @@ void LightingCanvas::updateCursor(bool hover)
     const auto point=canvasPoint(pointer_);
     if(const int grip=gripAt(point);grip==4){setCursor(rotateCursor());return;}
     else if(grip>=0) {
-        // The arrow follows the turned corner, not the upright box.
-        const auto points=gripPoints();const auto delta=points[grip]-(points[0]+points[2])/2;
+        // Along the corner's bisector, so it is diagonal on a wide part too (owner report 2026-11-30) and turns with it.
+        const auto points=gripPoints();
+        const auto unit=[](QPointF v){const double length=std::hypot(v.x(),v.y());return length>0 ? v/length : v;};
+        const auto delta=unit(points[grip]-points[(grip+1)%4])+unit(points[grip]-points[(grip+3)%4]);
         const double angle=std::fmod(std::atan2(delta.y(),delta.x())*180/3.141592653589793+360,180);
         setCursor(angle<22.5 || angle>=157.5 ? Qt::SizeHorCursor : angle<67.5 ? Qt::SizeFDiagCursor : angle<112.5 ? Qt::SizeVerCursor : Qt::SizeBDiagCursor);return;
     }
@@ -1516,7 +1518,7 @@ void LightingCanvas::keyReleaseEvent(QKeyEvent* event)
 
 QVector<QUuid> LightingCanvas::hitsAt(QPointF point) const
 {
-    QVector<QUuid> hits;
+    QVector<QUuid> hits,frames;
     if(context_==Context::Layout){for(auto it=document_.state().placements.crbegin();it!=document_.state().placements.crend();++it)if(editable(it->id) && (componentBounds(*it).contains(point) || (showLabels_ && componentLabel(*it).contains(point))))hits.append(it->id);return hits;}
     const auto pixel=point.toPoint();
     QVector<const EffectLayer*> order;
@@ -1533,8 +1535,10 @@ QVector<QUuid> LightingCanvas::hitsAt(QPointF point) const
         if(!previewChannel_.isNull()) {const auto& target=root ? *root : *it;if(!target.allChannels && !target.channelTargets.contains(previewChannel_))continue;}
         const auto source=renderEffect(*it,seconds_);
         if(source.rect().contains(pixel) && (!root || !root->maskEnabled || renderMask(*root,seconds_).pixelColor(pixel).red()>0) && source.pixelColor(pixel).alpha()>0 && (!it->maskEnabled || renderMask(*it,seconds_).pixelColor(pixel).red()>0))hits.append(it->id);
+        // Particles leave most of their frame empty; it is grabbed there too, after everything that is visible.
+        else if(isParticle(it->effect) && effectTransform(*it,seconds_).map(QPolygonF(QRectF(-.5,-.5,1,1))).containsPoint(point,Qt::OddEvenFill))frames.append(it->id);
     }
-    return hits;
+    return hits+frames;
 }
 void LightingCanvas::selectAt(QPointF point) {const auto hits=hitsAt(point);selectMany(hits.isEmpty() ? QSet<QUuid>{} : QSet<QUuid>{hits.first()},hits.value(0));}
 

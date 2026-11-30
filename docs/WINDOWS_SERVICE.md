@@ -89,7 +89,7 @@ reads the USB strings of every HID device, runs only at start, after resume, whe
 plugged in, on Refresh or Resume all output, after a conflict stop, and again with the same delays if it failed. A retry enumerates only
 the device's own USB vendor/product ID. RAM and GPU endpoints raise no plug-in events and are always
 retried as Not responding. The `retry` command (`endpoint`) tries one device at once. The portable
-editor still has its own two-second retry.
+editor retries every two seconds, but not devices Windows does not list.
 Conflicts are detected per device, not by program name. Before each connection
 attempt the service probes every configured HID endpoint it does not hold itself
 and has discovered itself as a supported lighting device (never a bare path from

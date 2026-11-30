@@ -354,6 +354,8 @@ private slots:
     void panelsSurviveMinimizeAndClose();
     void disconnectedDevicesHidden();
     void portChangeKeepsSetup();
+    void cornerCursorOnWideParts();
+    void moveToolGrabsParticles();
     void removeAbsentDevice();
     void hotplugRescansHardware();
     void recordedWindowArtworkStartup();
@@ -2156,7 +2158,7 @@ void EditorTest::attachQuickCreate()
     window.show(); QVERIFY(QTest::qWaitForWindowExposed(&window));
     auto* tree=window.findChild<QTreeWidget*>("layoutComponents"); tree->setCurrentItem(tree->topLevelItem(0)->child(0));
     QTimer::singleShot(0,&window,[&] { // window as context: cancelled if the test returns early (CodeRabbit PR #10)
-        auto* dialog=dynamic_cast<HardwarePicker*>(QApplication::activeModalWidget()); QVERIFY(dialog);
+        auto* dialog=dynamic_cast<HardwarePicker*>(QApplication::activeModalWidget()); if(!dialog) { rejectModal(); QVERIFY(dialog); }
         auto* list=dialog->findChild<QListWidget*>("hardwareProducts");
         dialog->findChild<QLineEdit*>("hardwareSearch")->setText("Edited bar");
         for(int i=0;i<list->count();++i) if(list->item(i)->text()=="+ Create \"Edited bar\"") list->setCurrentRow(i);
@@ -2837,19 +2839,21 @@ void EditorTest::layoutShowsPhotos()
     }
     // Owner 2026-11-29: the one-LED Nanoleaf Panel profile drew its photo 1x1 grid unit small; a light
     // panel with a single address keeps a minimum size, like a one-zone graphics card.
-    for(const auto& part:parts) if(part.name=="Nanoleaf Panel") {
+    int fixtures=0; // A renamed or removed product must fail here instead of checking nothing.
+    for(const auto& part:parts) if(part.name=="Nanoleaf Panel") { ++fixtures;
         const auto body=hardwareBodyBounds(part);
         QVERIFY2(body.width()>=6 && body.height()>=6,qPrintable(QString("%1x%2").arg(body.width()).arg(body.height())));
         QCOMPARE(body.center(),part.positions.first());
     }
     // A case lights only its narrow front strip: the photo grows around it (as in Devices) instead of shrinking
     // into the strip's frame.
-    for(const auto& part:parts) if(part.name=="be quiet! Dark Base 701 Case") {
+    for(const auto& part:parts) if(part.name=="be quiet! Dark Base 701 Case") { ++fixtures;
         const auto image=render(part,true); const auto body=hardwareBodyBounds(part);
         const double bodyWidth=body.width()*200/std::max({.01,body.width(),body.height()});
         int left=240,right=-1; for(int y=0;y<240;++y) for(int x=0;x<240;++x) if(qAlpha(image.pixel(x,y))>32) { left=std::min(left,x); right=std::max(right,x); }
         QVERIFY2(right-left>3*bodyWidth,qPrintable(QString("ink %1 px, body %2 px").arg(right-left).arg(bodyWidth)));
     }
+    QCOMPARE(fixtures,2);
 }
 
 void EditorTest::centeredPatternsWrapWhileMoving()
@@ -3897,7 +3901,7 @@ void EditorTest::explicitDiscovery()
     auto attach=[&](const QString& query,int quantity) {
         bool attached=false;
         QTimer::singleShot(0,[&] {
-            auto* dialog=dynamic_cast<HardwarePicker*>(QApplication::activeModalWidget()); QVERIFY(dialog);
+            auto* dialog=dynamic_cast<HardwarePicker*>(QApplication::activeModalWidget()); if(!dialog) { rejectModal(); QVERIFY(dialog); }
             dialog->findChild<QLineEdit*>("hardwareSearch")->setText(query);
             dialog->findChild<QSpinBox*>("hardwareQuantity")->setValue(64);
             auto* ok=dialog->findChild<QPushButton*>("confirmAddHardware"); QVERIFY(!ok->isEnabled());
@@ -4356,6 +4360,48 @@ void EditorTest::hotplugRescansHardware()
 }
 
 // Owner decision 2026-11-30: the same device at another USB port keeps its setup when the match is unambiguous.
+void EditorTest::cornerCursorOnWideParts()
+{
+    // Owner report 2026-11-30: corners of a wide part showed a horizontal arrow, taken from the line to its centre.
+    LightingDocument document(catalog()); const auto id=document.addComponent("test.strip");
+    document.edit("Wide",[](auto& state){state.placements[0].origin={120,200};state.placements[0].scale={4,1};});
+    LightingCanvas canvas(document,LightingCanvas::Context::Layout); canvas.resize(1000,700); canvas.show(); QVERIFY(QTest::qWaitForWindowExposed(&canvas));
+    for(const double rotation:{0.,90.,45.}) {
+        document.edit("Turn",[&](auto& state){state.placements[0].rotation=rotation;});
+        canvas.fitToView(); canvas.select(id); canvas.repaint();
+        const auto frame=frameOf(canvas,document.state().placements[0],document.catalog()["test.strip"]);
+        QList<Qt::CursorShape> expected{Qt::SizeFDiagCursor,Qt::SizeBDiagCursor,Qt::SizeFDiagCursor,Qt::SizeBDiagCursor};
+        if(rotation==90) expected={Qt::SizeBDiagCursor,Qt::SizeFDiagCursor,Qt::SizeBDiagCursor,Qt::SizeFDiagCursor};
+        if(rotation==45) expected={Qt::SizeVerCursor,Qt::SizeHorCursor,Qt::SizeVerCursor,Qt::SizeHorCursor};
+        for(int corner=0;corner<4;++corner) {
+            // Sent directly: the offscreen pointer may already rest there after another test, and then no move is delivered.
+            const auto at=canvas.viewportPoint(frame[corner]).toPoint();
+            QMouseEvent move(QEvent::MouseMove,at,canvas.mapToGlobal(at),Qt::NoButton,Qt::NoButton,Qt::NoModifier); QApplication::sendEvent(&canvas,&move);
+            QVERIFY2(canvas.cursor().shape()==expected[corner],qPrintable(QString("%1 deg, corner %2: %3").arg(rotation).arg(corner).arg(int(canvas.cursor().shape()))));
+        }
+    }
+    document.history()->setClean();
+}
+void EditorTest::moveToolGrabsParticles()
+{
+    // Between its particles a particle effect could not be dragged: the press started a selection rectangle.
+    LightingDocument document(catalog()); const auto layer=document.addLayer(EffectKind::Rain);
+    document.edit("Frame",[](auto& state){auto& l=state.layers[0];l.center={320,200};l.extent={300,200};l.particleCount=1;});
+    LightingCanvas canvas(document,LightingCanvas::Context::Effects); canvas.resize(1000,700); canvas.show(); QVERIFY(QTest::qWaitForWindowExposed(&canvas));
+    canvas.fitToView(); canvas.setPreviewFrame(document.render(),0); canvas.select({}); canvas.repaint();
+    QPointF empty; const auto image=document.render();
+    for(int x=200;x<440 && empty.isNull();x+=7) for(int y=120;y<280;y+=7) if(image.pixelColor(x,y).alpha()==0 || image.pixelColor(x,y)==QColor(Qt::black)) { empty={double(x),double(y)}; break; }
+    QVERIFY(!empty.isNull());
+    const auto drag=[&](QPointF from,QPointF by) {
+        const auto a=canvas.viewportPoint(from).toPoint(),b=canvas.viewportPoint(from+by).toPoint();
+        QTest::mousePress(&canvas,Qt::LeftButton,Qt::AltModifier,a); QTest::mouseMove(&canvas,(a+b)/2); QTest::mouseMove(&canvas,b); QTest::mouseRelease(&canvas,Qt::LeftButton,Qt::AltModifier,b); };
+    drag(empty,{40,25});
+    QCOMPARE(canvas.selection(),layer);
+    QVERIFY2(QLineF(document.state().layers[0].center,QPointF(360,225)).length()<2,qPrintable(QString("%1,%2").arg(document.state().layers[0].center.x()).arg(document.state().layers[0].center.y())));
+    // Outside its frame nothing is grabbed, and a visible shape below keeps priority over the empty frame.
+    canvas.select({}); drag({20,20},{10,10}); QVERIFY(QLineF(document.state().layers[0].center,QPointF(360,225)).length()<2);
+    document.history()->setClean();
+}
 void EditorTest::portChangeKeepsSetup()
 {
     const auto profile=channelProfile();QStringList paths{"fake://one"};
@@ -6841,7 +6887,10 @@ void EditorTest::offlineDevicesWorkflow()
         }
         dialog->reject();
     });
-    QTest::mouseClick(window.findChild<QPushButton*>("saveCustomEffect"),Qt::LeftButton);
+    // A failed write opens a message box the dialog's own timer cannot reach: close whatever is open, so the click
+    // returns and the assertion below names the failure (CodeRabbit PR #10).
+    QTimer watchdog; watchdog.setInterval(10000); connect(&watchdog,&QTimer::timeout,&watchdog,[]{rejectModal();}); watchdog.start();
+    QTest::mouseClick(window.findChild<QPushButton*>("saveCustomEffect"),Qt::LeftButton); watchdog.stop();
     QVERIFY(QFileInfo::exists(path));
 }
 

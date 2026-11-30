@@ -19,7 +19,7 @@ void compress(ComponentDraft& draft)
 {
     auto order = QSet<int>(draft.mapping.cbegin(), draft.mapping.cend()).values();
     std::sort(order.begin(), order.end());
-    for (auto& address : draft.mapping) address = int(order.indexOf(address));
+    for (auto& address : draft.mapping) address = int(std::lower_bound(order.cbegin(), order.cend(), address) - order.cbegin());
 }
 QVector<int> targetRows(const ComponentDraft& draft, const QSet<int>& rows)
 {

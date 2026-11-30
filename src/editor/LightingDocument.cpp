@@ -755,7 +755,8 @@ QMap<QUuid, QVector<QColor>> LightingDocument::sampleChannels(const QImage& fram
     };
     for (const auto& assignment : state_.assignments) if (assignment.software) {
         const bool chase=chaseShows(assignment.id);
-        const auto raster=(restricted || assignment.timeScale!=1 || assignment.timeOffset!=0)
+        // Chase composes every address itself below; its channel raster would be rendered and thrown away.
+        const auto raster=!chase && (restricted || assignment.timeScale!=1 || assignment.timeOffset!=0)
             ? renderForChannel(assignment.id,seconds) : rgb;
         QVector<QVector<QColor>> sampled;
         QVector<int> counts;

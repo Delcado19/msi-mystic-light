@@ -52,6 +52,13 @@ quint64 OutputScheduler::deviceGeneration()
 {
     auto& changes = deviceChanges(); const std::lock_guard<std::mutex> lock(changes.mutex); return changes.generation;
 }
+bool OutputScheduler::knownAbsent(const QString& endpoint)
+{
+    const auto path = endpoint.toLower();
+    if (!path.startsWith("\\\\?\\hid#")) return false;
+    const auto present = presentHidPaths();
+    return present && !present->contains(path);
+}
 std::optional<QSet<QString>> OutputScheduler::presentHidPaths()
 {
 #ifdef Q_OS_WIN

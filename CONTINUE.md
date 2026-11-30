@@ -7,9 +7,9 @@ sections below it are history.
 ## Start here - state 2026-11-30
 
 Branch `feat/lighting-studio-ux-redesign`, PR #10 (draft, title and description updated for R54 on 2026-11-30). GitHub
-holds everything up to the R55 docs commit (pushed 2026-11-30 on the owner's request; PR title and text describe R55). Working tree clean except the owner's untracked
+holds everything up to the `64dab90` (2026-11-30; PR title and text describe R55); later commits are local. Working tree clean except the owner's untracked
 `scripts/boot_cpu_trace.ps1` (never commit it). Build: `build\r36-build.cmd`; tests: `build\r36-ctest.cmd` (23 tests,
-all green for R55). Last ZIP: `Downloads\LightingStudio-local-r55.zip` (GS-06-R55, 307 files, SHA-256 7783d9ed...1df96e).
+all green for R56). Last ZIP: `Downloads\LightingStudio-local-r56.zip` (GS-06-R56, 307 files, SHA-256 9db04ef9...ba1e75).
 The installer deletes the modules folder before copying, so module interface 1.1 cannot meet an old DLL.
 
 Done 2026-11-28 (details in the sections below and in `git log`):
@@ -66,6 +66,23 @@ Open, in the owner's priority order:
    forked on reopen (undo of a library edit) has no baseId.
 6. OpenRGB + Effects/VisualMap plugins (sibling folder `../OpenRGB`): updated to upstream on 2026-11-28,
    pushed to the owner's GitLab forks; backup branches `backup/master-before-update-2026-11-28`; not compiled.
+
+## Build GS-06-R56 - 2026-11-30 - corner cursor, AK35I fault reason, CodeRabbit leftovers
+
+23/23 CTest. ZIP checked like R55. Not checked in the real app. Fixed, each with a test that failed before unless noted:
+diagonal cursor on wide parts (owner report); Move tool grabs a particle effect anywhere in its frame, after everything
+visible there (a selection rectangle can no longer start inside it); saved workspace kept on restore; Attach offers the
+definition the project holds; portable editor leaves unplugged HID devices alone; AK35I error names command and answer;
+LEDKeeper2 is shown with "switch Mystic Light off in MSI Center"; `DeviceConflictMonitor::blocked` has a test. Without
+an own test: Chase no longer renders a discarded channel raster, renumbering uses a binary search, test dialogs are
+closed, photo fixtures must exist.
+Measured (game running): QSaveFile 16 KB 1.4 ms, 2 MB 2.7 ms, 8 MB 6.4 ms median (max 9.3), so playback.json stays
+synchronous. Render per frame: 1 layer 8.5 ms, 2: 22, 4: 29, 8: 62, 16: 124 ms (mixed effects); the service ticks every
+33 ms, so more than about four such layers lower the frame rate. Not changed.
+Deliberately left: port change without the editor (the service would rewrite the project beside an open editor), Vulcan
+interrupt writes, occasional writers, RAM/GPU writers (no known detection), AK35I read timeout (hidapi offers none; the
+service already abandons a hung worker after 1 s), library cache on same size and mtime, Qt 6.2 icon, the editor test
+crash of 2026-11-27 (not reproduced).
 
 ## Build GS-06-R55 - 2026-11-30 - unreachable devices, canvas review, Basilisk unchanged frames
 

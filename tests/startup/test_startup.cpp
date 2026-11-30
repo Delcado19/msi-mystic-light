@@ -136,6 +136,29 @@ private slots:
         QVERIFY(!isExcludedImage("C:/Program Files (x86)/MSI/MSI Center/Engine/CC_Engine_x64.exe","C:\\Windows",own));
         QVERIFY(!isExcludedImage("C:/WindowsApps/x.exe","C:\\Windows",own));   // Prefix only on a folder boundary.
         QVERIFY(!isExcludedImage({},"C:\\Windows",own));                        // Unknown image is shown, not trusted.
+        // The service's guard: which endpoints stay closed, with the program; one verdict per minute (2026-11-30).
+        {
+            const QString a("\\\\?\\hid#a"),b("\\\\?\\hid#b"),c("\\\\?\\hid#c");
+            QStringList busyNow{a,b}; QStringList traced; bool fails=false;
+            DeviceConflictMonitor monitor([&](const QString& endpoint){return busyNow.contains(endpoint);},[&](const QStringList& endpoints) {
+                traced+=endpoints; QVector<EndpointCheck> checks;
+                for(const auto& endpoint:endpoints) { EndpointCheck check; check.endpoint=endpoint; check.checkedAt=QDateTime::currentMSecsSinceEpoch();
+                    if(fails) check.error="Fixture trace failed";
+                    else if(endpoint==a) { ConflictProcess keeper; keeper.executable="LEDKeeper2.exe"; check.holders={keeper}; }
+                    checks.append(check); }
+                return checks;
+            });
+            QString error; auto blocked=monitor.blocked({a,b,c},error);
+            QCOMPARE(blocked.keys(),QStringList{a}); QVERIFY(blocked[a].contains("LEDKeeper2.exe")); QVERIFY(error.isEmpty());
+            QVERIFY(blocked[a].contains("switch Mystic Light off in MSI Center"));
+            QCOMPARE(traced,(QStringList{a,b})); // c is free: no trace for it.
+            // A retry of b alone keeps the verdict on a; neither is traced again within the minute.
+            monitor.blocked({b},error); QCOMPARE(monitor.blocked({a},error).keys(),QStringList{a}); QCOMPARE(traced.size(),2);
+            // Released by the other program: free at once, and traced again when it is taken again.
+            busyNow.removeAll(a); QVERIFY(monitor.blocked({a},error).isEmpty());
+            busyNow.append(a); fails=true; QVERIFY(monitor.blocked({a},error).isEmpty()); // a failed trace never blocks
+            QVERIFY(error.contains("Fixture trace failed")); QCOMPARE(traced.size(),3);
+        }
         // Only a sustained writer competes with our ~26 frames/s. USB captures 2026-11-26: Synapse sent
         // 1 frame per 5 s ("Static") or a handful of reports on resume, which blocked the mouse for a minute.
         QVERIFY(!sustainedWriter(5,5,5000)); QVERIFY(!sustainedWriter(9,5,5000));

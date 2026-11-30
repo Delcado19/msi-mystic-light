@@ -541,10 +541,15 @@ QVector<EndpointCheck> DeviceConflictMonitor::writersFor(const QStringList& endp
 #endif
 }
 
+QString conflictAdvice(const QString& executable)
+{
+    return executable.compare("LEDKeeper2.exe", Qt::CaseInsensitive) == 0 ? QString(" (switch Mystic Light off in MSI Center)") : QString();
+}
+
 QMap<QString, QString> DeviceConflictMonitor::blocked(const QStringList& endpoints, QString& error)
 {
     QStringList busy;
-    for (const auto& endpoint : probeableEndpoints(endpoints)) if (endpointBusy(endpoint)) busy.append(endpoint);
+    for (const auto& endpoint : probeableEndpoints(endpoints)) if (busyCheck_ ? busyCheck_(endpoint) : endpointBusy(endpoint)) busy.append(endpoint);
     QStringList stale;
     {
         QMutexLocker lock(&mutex_);
@@ -555,13 +560,11 @@ QMap<QString, QString> DeviceConflictMonitor::blocked(const QStringList& endpoin
         for (const auto& endpoint : busy)
             if (!busy_.contains(endpoint) || now - busy_.value(endpoint).checkedAt >= 60000) stale.append(endpoint);
     }
-#ifdef Q_OS_WIN
     if (!stale.isEmpty()) {
-        const auto checks = writersFor(stale);
+        const auto checks = trace_ ? trace_(stale) : writersFor(stale);
         QMutexLocker lock(&mutex_);
         for (const auto& check : checks) busy_.insert(check.endpoint, check);
     }
-#endif
     QMap<QString, QString> result; QStringList errors;
     QMutexLocker lock(&mutex_);
     for (const auto& endpoint : busy) {
@@ -569,7 +572,7 @@ QMap<QString, QString> DeviceConflictMonitor::blocked(const QStringList& endpoin
         // Detection that cannot run must not switch the lighting off; it is reported instead.
         if (!check.error.isEmpty() && !errors.contains(check.error)) errors.append(check.error);
         if (!check.blocks()) continue;
-        QStringList names; for (const auto& holder : check.holders) names.append(holder.executable);
+        QStringList names; for (const auto& holder : check.holders) names.append(holder.executable + conflictAdvice(holder.executable));
         result.insert(endpoint, endpointLabel(endpoint) + ": " + names.join(", "));
     }
     if (!errors.isEmpty()) error = "Conflict detection unavailable: " + errors.join("; ");
@@ -615,7 +618,7 @@ QVector<ConflictProcess> DeviceConflictMonitor::conflicts(const QStringList& end
         // A verdict can be up to 10 s old; a writer stopped since then must not be listed again
         // (CodeRabbit review 2026-11-17). Unknown creation time: alive() cannot tell, so keep it.
         for (const auto& writer : check.holders) if (!writer.started || alive(writer))
-            add(writer, "Sends lighting commands to " + endpointLabel(check.endpoint));
+            add(writer, "Sends lighting commands to " + endpointLabel(check.endpoint) + conflictAdvice(writer.executable));
     }
     if (!result.isEmpty()) {
         // Add each writer's program family, topmost first, so a launcher is listed and stopped before

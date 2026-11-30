@@ -93,6 +93,7 @@ private slots:
     void headerControls();
     void auxiliaryInventory();
     void independentConnections();
+    void absentHidIsLeftAlone();
     void automaticMixedRecovery();
     void delayedDiscoveryStartsMissingOutput();
     void scopeGuard();
@@ -275,6 +276,19 @@ void OutputUiTest::independentConnections()
     panel.stopOutput(); window.document().history()->setClean();
 }
 
+// 2026-11-30: the portable editor looked for an unplugged device every two seconds.
+void OutputUiTest::absentHidIsLeftAlone() {
+    const QString gone="\\\\?\\hid#vid_ffff&pid_ffff#7&0&0&0000#{4d1e55b2-f16f-11cf-88cb-001111000030}";
+    const auto paths=OutputScheduler::presentHidPaths(); if(!paths) QSKIP("No HID device list here");
+    QVERIFY(OutputScheduler::knownAbsent(gone)); QVERIFY(!OutputScheduler::knownAbsent("fake")); QVERIFY(!OutputScheduler::knownAbsent("pawnio://x"));
+    for(const auto& path:*paths) QVERIFY(!OutputScheduler::knownAbsent(path.toUpper()));
+    LightingWindow window({},[] { return QVector<ProfileCandidate>{}; },nullptr,{profile()}); configure(window.document());
+    window.document().edit("Unplugged",[&](auto& state) { for(auto& a:state.assignments) a.endpoint=gone; });
+    int asked=0; OutputPanel panel(window,[&](QWidget*,const QVector<OutputFrame>&) { ++asked; return QVector<OutputConnection>{}; });
+    panel.enableAutomaticOutput(); QTest::qWait(800); // the start itself and the window's first scan may ask
+    const int before=asked; QTest::qWait(4600); QCOMPARE(asked,before);
+    panel.stopOutput(); window.document().history()->setClean();
+}
 void OutputUiTest::automaticMixedRecovery() try {
     LightingWindow window({},[] { return QVector<ProfileCandidate>{}; },nullptr,{profile()}); configure(window.document());
     auto peer=window.document().state().assignments[0]; peer.id=QUuid::createUuid(); peer.endpoint="healthy-peer";

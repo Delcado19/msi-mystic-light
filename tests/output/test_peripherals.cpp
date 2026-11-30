@@ -107,14 +107,21 @@ private slots:
             FakeHidDevice device; QVERIFY(device.open(0,0));
             auto driver=modules.create(proof.identity,proof.profile,device,&error); QVERIFY(driver);
             device.featureReportQueue={start,reply};
-            QVERIFY(!driver->driver().pushColors("AjazzAk35iV4",proof.initial.channels[0].colors));
+            // The output still faults at once (no blind replay), and says which step got which answer (owner report
+            // 2026-11-30: a short dropout, the message named neither).
+            QString reason; try { driver->driver().pushColors("AjazzAk35iV4",proof.initial.channels[0].colors); } catch(const std::exception& e) { reason=QString::fromUtf8(e.what()); }
+            QVERIFY2(reason.contains("04 20"),qPrintable(reason)); QVERIFY2(reason.contains(QString("%1 bytes").arg(reply.size())),qPrintable(reason));
             QCOMPARE(device.operations.size(),std::size_t(4)); // START, ACK, 04 20, failed ACK: no data chunk follows
         }
         FakeHidDevice device; QVERIFY(device.open(0,0));
         auto driver=modules.create(proof.identity,proof.profile,device,&error); QVERIFY(driver);
         device.featureReportQueue={std::vector<std::uint8_t>(65,0)};
-        QVERIFY(!driver->driver().pushColors("AjazzAk35iV4",proof.initial.channels[0].colors));
+        QVERIFY_EXCEPTION_THROWN(driver->driver().pushColors("AjazzAk35iV4",proof.initial.channels[0].colors),std::runtime_error);
         QCOMPARE(device.operations.size(),std::size_t(2)); // failed START ACK: nothing else
+        FakeHidDevice deaf; QVERIFY(deaf.open(0,0)); deaf.sendSucceeds=false;
+        auto refused=modules.create(proof.identity,proof.profile,deaf,&error); QVERIFY(refused);
+        QString reason; try { refused->driver().pushColors("AjazzAk35iV4",proof.initial.channels[0].colors); } catch(const std::exception& e) { reason=QString::fromUtf8(e.what()); }
+        QVERIFY2(reason.contains("04 18") && reason.contains("not sent"),qPrintable(reason));
     }
     void busyKeyboardSkipsFrames() {
         // Owner hardware test 2026-11-26: status 00/FF phases of ~2 s; they must not fault the output.
@@ -138,8 +145,8 @@ private slots:
         // A keyboard that stays busy fails visibly after 150 skipped frames in a row.
         for(int frameIndex=1;frameIndex<=151;++frameIndex) {
             device.featureReportQueue={busy};
-            const bool ok=driver->driver().pushColors("AjazzAk35iV4",colors);
-            QCOMPARE(ok,frameIndex<=150);
+            bool ok=false; QString reason; try { ok=driver->driver().pushColors("AjazzAk35iV4",colors); } catch(const std::exception& e) { reason=QString::fromUtf8(e.what()); }
+            QCOMPARE(ok,frameIndex<=150); QCOMPARE(reason.contains("busy"),frameIndex>150);
         }
     }
     void busyKeyboardKeepsLastFrame() {
