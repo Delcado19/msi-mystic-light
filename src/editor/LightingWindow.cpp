@@ -2007,6 +2007,25 @@ void LightingWindow::scanHeaders()
         discovered_.removeIf([this](const ProfileCandidate& candidate) {
             return std::none_of(document_.profiles().cbegin(),document_.profiles().cend(),[&](const DeviceProfile& profile){return profile.id==candidate.profileId;});
         });
+        // Without its own serial number a USB device gets another path at another port. If exactly one is missing and
+        // exactly one of the same kind is new, it is that device: keep its setup (owner decision 2026-11-30). Must run
+        // before the loop below, which would add a second, default setup for the new path.
+        QStringList moved;
+        for(const auto& profile:document_.profiles()) {
+            if(profile.match.value("transport").toString("hid")!="hid") continue;
+            QSet<QString> saved,present;
+            for(const auto& assignment:document_.state().assignments)
+                if(assignment.profileId==profile.id && !assignment.endpoint.startsWith("offline:")) saved.insert(assignment.endpoint);
+            for(const auto& candidate:discovered_) if(candidate.profileId==profile.id) present.insert(candidate.device.path);
+            const auto missing=saved-present,added=present-saved;
+            if(missing.isEmpty() || added.isEmpty()) continue;
+            if(missing.size()>1 || added.size()>1)
+                moved.append(profile.name+" was found at another connection. Choose Device actions > Assign to another device to keep its setup.");
+            else {
+                document_.reassignDevice(*missing.cbegin(),*added.cbegin(),profile.id);
+                moved.append(profile.name+" was found at another USB port; its setup was kept.");
+            }
+        }
         for(const auto& candidate:discovered_) {
             const auto& profile=assignmentProfile(document_.profiles(),candidate.profileId);
             const bool dedicated=profile.driverId=="lighting.peripherals" || profile.driverId=="lighting.auxiliary";
@@ -2028,7 +2047,7 @@ void LightingWindow::scanHeaders()
             }
         }
         refresh(); emit hardwareDiscovered();
-        statusBar()->showMessage(discovered_.isEmpty() ? "No supported controller detected. Saved layouts remain available." : "Controllers detected. Select a header to attach fans and strips.");
+        statusBar()->showMessage(!moved.isEmpty() ? moved.join(" ") : discovered_.isEmpty() ? "No supported controller detected. Saved layouts remain available." : "Controllers detected. Select a header to attach fans and strips.");
     } catch(const std::exception& error) {
         statusBar()->showMessage("Header discovery failed: "+QString::fromUtf8(error.what()));
     }
@@ -2539,12 +2558,14 @@ namespace {
 QString outputTrafficLight(const QString& state)
 {
     // "faulted" counts channels with an error; service-wide errors are in "errors" only.
-    const auto match=QRegularExpression("^(\\d+) active / (\\d+) configured / (\\d+) errors(?: / (\\d+) faulted)?$").match(state);
+    const auto match=QRegularExpression("^(\\d+) active / (\\d+) configured / (\\d+) errors(?: / (\\d+) faulted)?(?: / (\\d+) not connected)?$").match(state);
     if(!match.hasMatch())return "Devices: "+state.toHtmlEscaped();
     const int active=match.captured(1).toInt(),configured=match.captured(2).toInt(),errors=match.captured(3).toInt();
     const int faulted=match.captured(4).isEmpty() ? errors : match.captured(4).toInt();
+    // Absent devices are neither idle nor an error; they are named in words (owner concept 2026-11-30).
+    const auto absent=match.captured(5).isEmpty() ? QString{} : "&nbsp;&nbsp;&middot; "+match.captured(5)+" not connected";
     const auto dot=[](const char* color,int count){return QString("<span style=\"color:%1\">&#9679;</span> %2").arg(color).arg(count);};
-    return dot("#3fb950",active)+"&nbsp;&nbsp;"+dot("#8b949e",std::max(0,configured-active-faulted))+"&nbsp;&nbsp;"+dot("#f85149",errors);
+    return dot("#3fb950",active)+"&nbsp;&nbsp;"+dot("#8b949e",std::max(0,configured-active-faulted))+"&nbsp;&nbsp;"+dot("#f85149",errors)+absent;
 }
 }
 
@@ -2559,7 +2580,7 @@ void LightingWindow::setOutputState(const QString& state)
     action->setToolTip(summary);
     auto labels=findChildren<QLabel*>("fullscreenOutputStatus");labels.prepend(findChild<QLabel*>("toolbarOutputStatus"));
     for(auto* label:labels) {
-        label->setText(outputTrafficLight(state));label->setToolTip(summary);label->setProperty("outputState",state.contains(" errors") ? "faulted" : state.contains(" active") ? (state.startsWith("0 active") ? "stopped" : "running") : state.toLower());
+        label->setText(outputTrafficLight(state));label->setToolTip(summary);label->setProperty("outputState",state.contains(QRegularExpression("\b[1-9]\d* errors")) ? "faulted" : state.contains(" active") ? (state.startsWith("0 active") ? "stopped" : "running") : state.toLower());
         label->style()->unpolish(label);label->style()->polish(label);
     }
 }

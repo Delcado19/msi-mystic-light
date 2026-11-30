@@ -3,6 +3,8 @@
 #include "startup/DeviceConflicts.h"
 #include <QJsonObject>
 #include <QLabel>
+#include <QPushButton>
+#include <QSet>
 #include <QTreeWidget>
 #include <QTimer>
 #include <future>
@@ -19,10 +21,13 @@ private:
     QJsonObject project();
     void display(const QJsonObject& status);
     void flushOnClose();
+    void fillDeviceMenu();
     Rpc rpc_;
     LightingWindow& window_;
     QLabel* status_;
     QTreeWidget* outputs_;
+    QPushButton* deviceActions_;
+    QSet<QString> reminded_; // Endpoints whose 30-day removal offer was made by this panel.
     QTimer timer_;
     std::future<QJsonObject> pending_;
     QList<QJsonObject> commands_;

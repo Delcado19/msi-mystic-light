@@ -537,6 +537,34 @@ QUuid LightingDocument::duplicateComponent(const QUuid& id)
     return copy.id;
 }
 
+namespace {
+void eraseDevice(LightingState& state, const QString& endpoint, const QString& profileId)
+{
+    QSet<QUuid> placements, gone;
+    for (const auto& assignment : state.assignments) if (assignment.endpoint == endpoint && assignment.profileId == profileId) {
+        gone.insert(assignment.id);
+        for (const auto& id : assignment.placements) placements.insert(id);
+    }
+    state.assignments.removeIf([&](const auto& assignment) { return gone.contains(assignment.id); });
+    for (auto& layer : state.layers) for (const auto& id : gone) layer.channelTargets.removeAll(id);
+    state.placements.removeIf([&](const auto& placement) { return placements.contains(placement.id); });
+}
+}
+void LightingDocument::removeDevice(const QString& endpoint, const QString& profileId)
+{
+    edit("Remove device", [&](LightingState& state) { eraseDevice(state, endpoint, profileId); });
+}
+
+void LightingDocument::reassignDevice(const QString& endpoint, const QString& target, const QString& profileId)
+{
+    if (endpoint == target) return;
+    edit("Assign to another device", [&](LightingState& state) {
+        eraseDevice(state, target, profileId);
+        for (auto& assignment : state.assignments)
+            if (assignment.endpoint == endpoint && assignment.profileId == profileId) assignment.endpoint = target;
+    });
+}
+
 void LightingDocument::removeComponents(const QSet<QUuid>& ids)
 {
     edit("Remove components", [&](LightingState& state) {

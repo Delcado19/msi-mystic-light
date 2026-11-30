@@ -353,6 +353,8 @@ private slots:
     void sessionRestoresWorkspaceTab();
     void panelsSurviveMinimizeAndClose();
     void disconnectedDevicesHidden();
+    void portChangeKeepsSetup();
+    void removeAbsentDevice();
     void hotplugRescansHardware();
     void recordedWindowArtworkStartup();
     void headerArtworkFits_data();
@@ -4328,6 +4330,53 @@ void EditorTest::hotplugRescansHardware()
     offline.hardwareChanged(); QTest::qWait(2000); QCOMPARE(offlineScans,0);
 }
 
+// Owner decision 2026-11-30: the same device at another USB port keeps its setup when the match is unambiguous.
+void EditorTest::portChangeKeepsSetup()
+{
+    const auto profile=channelProfile();QStringList paths{"fake://one"};
+    LightingWindow window(catalog(),[&paths,profile] {
+        QVector<ProfileCandidate> result;for(const auto& path:paths){ProfileCandidate candidate;candidate.profileId=profile.id;candidate.device.path=path;result.append(candidate);}return result;
+    },nullptr,{profile});
+    window.show();QVERIFY(QTest::qWaitForWindowExposed(&window));QTRY_COMPARE(window.discoveredHardware().size(),1);
+    const auto part=window.document().addComponent("test.strip"),other=window.document().addComponent("test.strip");
+    window.document().edit("Attach",[&](LightingState& state) {
+        ChannelAssignment one;one.endpoint="fake://one";one.profileId=profile.id;one.channelId="Direct";one.software=true;one.placements={part};one.timeOffset=3;
+        auto planned=one;planned.id=QUuid::createUuid();planned.endpoint="offline:"+profile.id;planned.placements={other};state.assignments={one,planned};
+    });
+    auto* refresh=window.findChild<QPushButton*>("refreshHeaders");
+    paths={"fake://two"};refresh->click();
+    QCOMPARE(window.document().state().assignments.size(),2);
+    QCOMPARE(window.document().state().assignments[0].endpoint,QString("fake://two"));
+    QCOMPARE(window.document().state().assignments[0].placements,QVector<QUuid>{part});QCOMPARE(window.document().state().assignments[0].timeOffset,3.);
+    QCOMPARE(window.document().state().assignments[1].endpoint,"offline:"+profile.id); // Planning is never adopted.
+    QVERIFY(window.statusBar()->currentMessage().contains("setup was kept"));
+    window.document().history()->undo();QCOMPARE(window.document().state().assignments[0].endpoint,QString("fake://one"));
+    // Two new ones: ask, change nothing. Unplugged only: change nothing.
+    paths={"fake://two","fake://three"};refresh->click();
+    QCOMPARE(window.document().state().assignments[0].endpoint,QString("fake://one"));QVERIFY(window.statusBar()->currentMessage().contains("Assign to another device"));
+    paths={};refresh->click();QCOMPARE(window.document().state().assignments[0].endpoint,QString("fake://one"));
+    window.document().history()->setClean();
+}
+void EditorTest::removeAbsentDevice()
+try {
+    LightingDocument document(catalog(),nullptr,{channelProfile()});
+    const auto a=document.addComponent("test.strip"),b=document.addComponent("test.strip"),c=document.addComponent("test.strip");
+    const auto layer=document.addLayer(EffectKind::Circle);
+    ChannelAssignment old;old.endpoint="old";old.profileId="test.device";old.channelId="Direct";old.software=true;old.placements={b,a};
+    document.assignChannel(old);auto fresh=old;fresh.id=QUuid::createUuid();fresh.endpoint="new";fresh.placements={c};document.assignChannel(fresh);
+    const auto oldId=document.state().assignments[0].id;
+    document.edit("Target",[&](LightingState& state){for(auto& l:state.layers)if(l.id==layer){l.allChannels=false;l.channelTargets={oldId};}});
+    // Reassign: order and targets move over, the default setup at the new endpoint goes.
+    document.reassignDevice("old","new","test.device");
+    QCOMPARE(document.state().assignments.size(),1);QCOMPARE(document.state().assignments[0].endpoint,QString("new"));
+    QCOMPARE(document.state().assignments[0].placements,(QVector<QUuid>{b,a}));QCOMPARE(document.state().placements.size(),2);
+    QCOMPARE(document.state().layers[0].channelTargets.size(),1);
+    document.history()->undo();QCOMPARE(document.state().assignments.size(),2);
+    document.removeDevice("old","test.device");
+    QCOMPARE(document.state().assignments.size(),1);QCOMPARE(document.state().placements.size(),1);QCOMPARE(document.state().placements[0].id,c);
+    QVERIFY(document.state().layers[0].channelTargets.isEmpty());
+    document.history()->undo();QCOMPARE(document.state().placements.size(),3);document.history()->setClean();
+} catch(const std::exception& error) { QFAIL(error.what()); }
 void EditorTest::disconnectedDevicesHidden()
 {
     QSettings().remove("editor/disconnectedDevices");
@@ -7195,6 +7244,10 @@ void EditorTest::menusFollowWorkspace()
     // A service-wide error with one offline channel: the channel stays counted as idle.
     window.setOutputState("0 active / 1 configured / 1 errors / 0 faulted");
     QVERIFY(status->text().contains("#8b949e\">&#9679;</span> 1"));
+    // Unplugged devices are counted in words, neither idle nor an error (owner concept 2026-11-30).
+    window.setOutputState("9 active / 9 configured / 0 errors / 0 faulted / 2 not connected");
+    QCOMPARE(status->property("outputState").toString(),QString("running")); // "0 errors" is none; the pill was always red.
+    QVERIFY(status->text().contains("2 not connected"));QVERIFY(status->text().contains("#8b949e\">&#9679;</span> 0"));
 }
 
 // Final review 2026-11-17: every picker input path on a newly added stop must survive Apply and

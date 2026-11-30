@@ -60,6 +60,18 @@ Open, in the owner's priority order:
 6. OpenRGB + Effects/VisualMap plugins (sibling folder `../OpenRGB`): updated to upstream on 2026-11-28,
    pushed to the owner's GitLab forks; backup branches `backup/master-before-update-2026-11-28`; not compiled.
 
+## Unreachable devices and canvas - 2026-11-30 (local, not packaged)
+
+Owner GO for the concept (four states, docs/WINDOWS_SERVICE.md) and the canvas review. Built: service states and
+targeted retries, Not connected section, Device actions, port change keeps the setup, Basilisk skips unchanged frames,
+Layout selection/labels/photos. Verified by unit tests only; the full CTest series was not run (owner has not released
+it) and nothing ran on hardware. Custom mode stays paired with every changed Basilisk frame, because OpenRGB uses it to
+apply the frame; an animated effect therefore still sends about as many reports as before.
+
+Scroll wheel experiment (owner GO): the Basilisk output is paused in the running R53 service since 13:55:59
+(`channels` command, stored in playback.json). Do not resume it before the owner reports. The continuous rescan is not
+the cause of the failure at 13:30 (it was not running from 13:30:53 on; the minutes before were not measured).
+
 ## Owner report on R53 - 2026-11-30 (open)
 
 "Stop all output": all lights went out, the mouse scroll wheel stopped working; "Resume all output" and "Resume

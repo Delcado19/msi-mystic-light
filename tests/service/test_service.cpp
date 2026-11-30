@@ -2,6 +2,9 @@
 #include "service/ServiceProtocol.h"
 #include "service/ServiceRuntime.h"
 #include "service/ServicePanel.h"
+#include <QCryptographicHash>
+#include <QMenu>
+#include <QSettings>
 #include <QStatusBar>
 #include <QTreeWidget>
 #include <QPushButton>
@@ -64,7 +67,12 @@ struct Child {
 class ServiceTest:public QObject {
  Q_OBJECT
 private slots:
+ void initTestCase() { // Never the owner's settings: the panel stores since when a device is missing.
+    QCoreApplication::setOrganizationName("LightingStudioTests");QSettings::setDefaultFormat(QSettings::IniFormat);
+    QSettings::setPath(QSettings::IniFormat,QSettings::UserScope,settingsDirectory_.path());
+ }
  void protocolBounds();
+ void absentDevicesHaveOwnSection();
  void persistedPlaybackAndAtomicReject();
  void customComponentsSurviveRestart();
  void identifyCommand();
@@ -92,7 +100,45 @@ private slots:
  void usedDeviceIsCheckedOncePerMinute();
  void continuousEditsStreamToService();
  void canvasDragStreamsBeforeRelease();
+private:
+ QTemporaryDir settingsDirectory_;
 };
+// Owner concept 2026-11-30: unplugged devices sit in a closed section, count in words, and only they can be removed.
+void ServiceTest::absentDevicesHaveOwnSection() {
+    const auto profile=DeviceProfile::load(TEST_PROFILE_PATH);LightingWindow window({},[]{return QVector<ProfileCandidate>{};},nullptr,{profile});
+    struct State{std::mutex mutex;QStringList retried;QString second="Not connected";};auto state=std::make_shared<State>();
+    ServicePanel panel(window,[state,profile](const QJsonObject& request){
+        const std::lock_guard<std::mutex> lock(state->mutex);
+        if(request.value("op")=="retry")state->retried.append(request.value("endpoint").toString());
+        const auto row=[&](const QString& endpoint,const QString& s){return QJsonObject{{"endpoint",endpoint},{"profileId",profile.id},{"channel","JARGB1"},{"key",endpoint},{"state",s},{"error",s=="Not responding"?"Fixture failure":""}};};
+        return QJsonObject{{"ok",true},{"enabled",true},{"playing",false},{"seconds",0.},{"devices",QJsonArray{}},{"outputs",QJsonArray{row("path-b",state->second),row("path-a","Running")}},{"error",""}};
+    });window.installOutputPanel(&panel);window.show();QVERIFY(QTest::qWaitForWindowExposed(&window));
+    const auto key="notConnected/"+QString::fromLatin1(QCryptographicHash::hash("path-b",QCryptographicHash::Md5).toHex());
+    QSettings().setValue(key,QDateTime::currentSecsSinceEpoch()-31*86400);
+    panel.activate();auto* outputs=window.findChild<QTreeWidget*>("outputEndpoints");
+    QTRY_COMPARE(outputs->topLevelItemCount(),2);
+    auto* group=outputs->topLevelItem(1);QCOMPARE(group->text(0),QString("Not connected (1)"));QVERIFY(!group->isExpanded());QCOMPARE(group->childCount(),1);
+    auto* pill=window.findChild<QLabel*>("toolbarOutputStatus");
+    QVERIFY(pill->text().contains("1 not connected"));QVERIFY(pill->text().contains("#f85149\">&#9679;</span> 0"));
+    // Offered once after 30 days.
+    auto* status=window.findChild<QLabel*>("outputStatus");QVERIFY(status->text().contains("30 days"));QCOMPARE(QSettings().value(key).toLongLong(),0);
+    // Opened by the user, it stays open across the one-second refresh, and the selection survives.
+    group->setExpanded(true);group->child(0)->setSelected(true);QTest::qWait(2300);
+    group=outputs->topLevelItem(1);QVERIFY(group->isExpanded());QVERIFY(group->child(0)->isSelected());
+    window.findChild<QAction*>("workspaceHardware")->trigger();window.resize(1440,900);QTest::qWait(50);
+    QDir().mkpath(TEST_SERVICE_ARTIFACT_DIR);QVERIFY(window.grab().save(QString(TEST_SERVICE_ARTIFACT_DIR)+"/not-connected-"+QGuiApplication::platformName()+".png"));
+    group=outputs->topLevelItem(1);auto* menu=window.findChild<QPushButton*>("deviceActions")->menu();
+    const auto action=[&](const QString& text){emit menu->aboutToShow();for(auto* a:menu->actions())if(a->text()==text)return a;return static_cast<QAction*>(nullptr);};
+    QVERIFY(action("Remove from project")->isEnabled());QVERIFY(!action("Try again")->isEnabled());QVERIFY(!action("Assign to another device...")->isEnabled());
+    // A failing device: an error of its own, retried on request, not removable.
+    {const std::lock_guard<std::mutex> lock(state->mutex);state->second="Not responding";}
+    QTRY_COMPARE_WITH_TIMEOUT(outputs->topLevelItem(0)->text(2),QString("Not responding"),4000);
+    QVERIFY(!QSettings().contains(key));QVERIFY(!status->text().contains("30 days"));QVERIFY(status->text().contains("Fixture failure"));
+    QVERIFY(outputs->topLevelItem(0)->isSelected());QVERIFY(!action("Remove from project")->isEnabled());
+    action("Try again")->trigger();
+    QTRY_VERIFY([&]{const std::lock_guard<std::mutex> lock(state->mutex);return state->retried==QStringList{"path-b"};}());
+    window.closing();
+}
 void ServiceTest::protocolBounds(){
     const auto encoded=StudioService::encode(cmd("status"));QCOMPARE(qFromBigEndian<quint32>(encoded.constData()),quint32(encoded.size()-4));
     QCOMPARE(StudioService::decode(encoded.mid(4)),cmd("status"));

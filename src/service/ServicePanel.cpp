@@ -8,7 +8,10 @@
 #include <QFile>
 #include <QJsonArray>
 #include <QJsonDocument>
+#include <QCryptographicHash>
+#include <QMenu>
 #include <QPushButton>
+#include <QSettings>
 #include <QStatusBar>
 #include <QMessageBox>
 #include <QHeaderView>
@@ -127,6 +130,9 @@ ServicePanel::ServicePanel(LightingWindow& window,Rpc rpc):QWidget(&window),rpc_
         if(keys.isEmpty()){status_->setText("Select one or more output channels first.");return;}
         auto c=command("channels");c["keys"]=keys;c["paused"]=pause;send(c);
     });
+    deviceActions_=new QPushButton("Device actions");deviceActions_->setObjectName("deviceActions");deviceActions_->setMenu(new QMenu(deviceActions_));
+    deviceActions_->setToolTip("Try a failing device again, or remove or reassign one that is not connected");
+    buttons->addWidget(deviceActions_);connect(deviceActions_->menu(),&QMenu::aboutToShow,this,[this]{fillDeviceMenu();});
     status_=new QLabel;status_->setObjectName("outputStatus");status_->setTextFormat(Qt::PlainText);status_->setWordWrap(true);layout->addWidget(status_);
     outputs_=new QTreeWidget;outputs_->setObjectName("outputEndpoints");outputs_->setHeaderLabels({"Output","Device","State"});
     outputs_->setSelectionMode(QAbstractItemView::ExtendedSelection);outputs_->setTextElideMode(Qt::ElideMiddle);
@@ -171,10 +177,34 @@ QJsonObject ServicePanel::project() {
     for(const auto& queued:commands_)if(queued.value("op")=="output")enabled=queued.value("enabled").toBool();
     result["enabled"]=enabled;result["playing"]=window_.findChild<QPushButton*>("playPreview")->isChecked();result["seconds"]=window_.previewSeconds();return result;
 }
+void ServicePanel::fillDeviceMenu() {
+    auto* menu=deviceActions_->menu();menu->clear();
+    const auto rows=outputs_->selectedItems();
+    const auto* row=rows.isEmpty() ? nullptr : rows.first();
+    const auto state=row ? row->data(0,Qt::UserRole+3).toString() : QString{};
+    const auto endpoint=row ? row->data(0,Qt::UserRole+1).toString() : QString{},profileId=row ? row->data(0,Qt::UserRole+2).toString() : QString{};
+    const bool absent=state=="Not connected";
+    auto* again=menu->addAction("Try again");again->setEnabled(state=="Not responding" || state=="In use");
+    connect(again,&QAction::triggered,this,[this,endpoint]{auto c=command("retry");c["endpoint"]=endpoint;send(c);});
+    // A connected device would come back with the next scan, so only an absent one can be removed or handed on.
+    auto* assign=menu->addMenu("Assign to another device...");int targets=0;
+    if(absent)for(const auto& candidate:window_.discoveredHardware())if(candidate.profileId==profileId && candidate.device.path!=endpoint) {
+        QString name=profileId;for(const auto& profile:window_.document().profiles())if(profile.id==profileId)name=profile.name;
+        auto* target=assign->addAction(QString("%1 #%2 (replaces its current setup)").arg(name).arg(++targets));target->setToolTip(candidate.device.path);
+        connect(target,&QAction::triggered,this,[this,endpoint,path=candidate.device.path,profileId]{
+            window_.document().reassignDevice(endpoint,path,profileId);window_.statusBar()->showMessage("Setup assigned. Undo reverts it.",8000);});
+    }
+    assign->menuAction()->setEnabled(targets>0);
+    auto* remove=menu->addAction("Remove from project");remove->setEnabled(absent);
+    connect(remove,&QAction::triggered,this,[this,endpoint,profileId]{
+        window_.document().removeDevice(endpoint,profileId);window_.statusBar()->showMessage("Device removed from the project. Undo restores it.",8000);});
+    if(!row)menu->addAction("Select a device below first")->setEnabled(false);
+}
 void ServicePanel::display(const QJsonObject& reply) {
     enabled_=reply.value("enabled").toBool();
     QSet<QString> selected;for(const auto* row:outputs_->selectedItems())selected.insert(row->data(0,Qt::UserRole).toString());
-    outputs_->clear();int running=0,errors=0;
+    bool expanded=false;for(int i=0;i<outputs_->topLevelItemCount();++i)if(outputs_->topLevelItem(i)->childCount())expanded=outputs_->topLevelItem(i)->isExpanded();
+    outputs_->clear();int running=0,errors=0,configured=0,absent=0;QTreeWidgetItem* absentGroup=nullptr;QSet<QString> absentEndpoints,presentEndpoints;
     QStringList messages;const auto discovery=reply.value("discoveryError").toString();if(!discovery.isEmpty())messages.append("RAM discovery: "+discovery);const auto error=reply.value("error").toString();if(!error.isEmpty())messages.append(error);
     const auto deviceName=[this](const QJsonObject& item) {
         // Beginners read connector and device names; the USB path and profile ID are details (critique 2026-11-26).
@@ -194,11 +224,40 @@ void ServicePanel::display(const QJsonObject& reply) {
         const auto item=entry.toObject();
         auto device=deviceName(item);
         if(const auto& list=endpoints[device];list.size()>1)device+=QString(" #%1").arg(list.indexOf(item.value("endpoint").toString())+1);
-        auto* row=new QTreeWidgetItem(outputs_,{item.value("channel").toString(),device,item.value("state").toString()});
-        row->setToolTip(0,item.value("endpoint").toString()+" / "+item.value("channel").toString());row->setToolTip(1,item.value("profileId").toString());row->setData(0,Qt::UserRole,item.value("key").toString());row->setSelected(selected.contains(item.value("key").toString()));
+        const auto state=item.value("state").toString();const bool missing=state=="Not connected";
+        auto text=state;
+        if(missing) {
+            // One section of its own, closed and grey: an unplugged device is no error (owner concept 2026-11-30).
+            if(!absentGroup) {absentGroup=new QTreeWidgetItem;absentGroup->setFlags(Qt::ItemIsEnabled);}
+            ++absent;absentEndpoints.insert(item.value("endpoint").toString());
+            for(const auto& profile:window_.document().profiles())if(profile.id==item.value("profileId").toString())
+                for(const auto& channel:profile.channels)if(channel.address.value("protocol").toString()=="ajazz-ak35i-v4")text+=" - live lighting only via cable";
+        } else {++configured;presentEndpoints.insert(item.value("endpoint").toString());}
+        auto* row=missing ? new QTreeWidgetItem(absentGroup,{item.value("channel").toString(),device,text})
+            : new QTreeWidgetItem(outputs_,{item.value("channel").toString(),device,text});
+        if(missing)for(int column=0;column<3;++column)row->setForeground(column,outputs_->palette().brush(QPalette::Disabled,QPalette::Text));
+        row->setData(0,Qt::UserRole+1,item.value("endpoint").toString());row->setData(0,Qt::UserRole+2,item.value("profileId").toString());row->setData(0,Qt::UserRole+3,state);
+        row->setToolTip(0,item.value("endpoint").toString()+" / "+item.value("channel").toString());row->setToolTip(1,item.value("profileId").toString());row->setData(0,Qt::UserRole,item.value("key").toString());
+        if(!missing)row->setSelected(selected.contains(item.value("key").toString())); // Items outside the tree cannot be selected yet.
         if(item.value("state").toString()=="Running")++running;
         const auto failure=item.value("error").toString();if(!failure.isEmpty()){++errors;messages.append(failure);row->setToolTip(2,failure);}
     }
+    if(absentGroup) {
+        absentGroup->setText(0,QString("Not connected (%1)").arg(absent));outputs_->addTopLevelItem(absentGroup);
+        absentGroup->setFirstColumnSpanned(true);absentGroup->setExpanded(expanded);
+        for(int i=0;i<absentGroup->childCount();++i)absentGroup->child(i)->setSelected(selected.contains(absentGroup->child(i)->data(0,Qt::UserRole).toString()));
+    }
+    // Never removed automatically; after 30 days without it, one line offers it once (owner concept 2026-11-30).
+    QSettings settings;
+    const auto since=[](const QString& endpoint) {return "notConnected/"+QString::fromLatin1(QCryptographicHash::hash(endpoint.toUtf8(),QCryptographicHash::Md5).toHex());};
+    for(const auto& endpoint:presentEndpoints)if(settings.contains(since(endpoint)))settings.remove(since(endpoint));
+    for(const auto& endpoint:absentEndpoints) {
+        const auto key=since(endpoint);const auto first=settings.value(key).toLongLong();const auto now=QDateTime::currentSecsSinceEpoch();
+        if(!settings.contains(key))settings.setValue(key,now);
+        else if(first>0 && now-first>=30*86400) {settings.setValue(key,0);reminded_.insert(endpoint);} // 0: offered.
+    }
+    reminded_.intersect(absentEndpoints);
+    if(!reminded_.isEmpty())messages.append("Not connected for 30 days: select it below and choose Device actions > Remove from project if it is gone for good.");
     messages.removeDuplicates();
     status_->setText(messages.isEmpty()?"Service connected. Playback continues when the editor closes.":messages.join("\n"));
     // A blocked device used to stay dark with the reason only in Devices and a tooltip (owner report
@@ -208,7 +267,7 @@ void ServicePanel::display(const QJsonObject& reply) {
     if(!notice){notice=new QLabel;notice->setObjectName("serviceNotice");notice->setTextFormat(Qt::PlainText);window_.statusBar()->addPermanentWidget(notice,1);}
     notice->setText(error);notice->setToolTip(error);notice->setVisible(!error.isEmpty());
     // A service-wide error counts as an error but is no faulted channel: idle channels stay idle (CodeRabbit review 2026-11-18).
-    window_.setOutputState(QString("%1 active / %2 configured / %3 errors / %4 faulted").arg(running).arg(outputs_->topLevelItemCount()).arg(errors+(!error.isEmpty()?1:0)).arg(errors));
+    window_.setOutputState(QString("%1 active / %2 configured / %3 errors / %4 faulted").arg(running).arg(configured).arg(errors+(!error.isEmpty()?1:0)).arg(errors)+(absent ? QString(" / %1 not connected").arg(absent) : QString{}));
 }
 void ServicePanel::poll() {
     if(!active_)return;

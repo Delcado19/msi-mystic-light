@@ -139,6 +139,11 @@ public:
     // Registers a copy under "custom.<slug>.<8 hex>" and returns the new ID.
     QString saveComponentCopy(const ComponentDefinition& definition);
     QUuid duplicateComponent(const QUuid& placement);
+    // A device that is gone for good: its assignments and everything attached to them, as one undo step.
+    void removeDevice(const QString& endpoint, const QString& profileId);
+    // Same product at another endpoint (other USB port, replaced unit): layout, order and clocks move over, whatever
+    // discovery had set up at the new endpoint is replaced (owner concept 2026-11-30).
+    void reassignDevice(const QString& endpoint, const QString& target, const QString& profileId);
     void removeComponents(const QSet<QUuid>& placements);
     void moveComponent(const QUuid& placement, ChannelAssignment destination);
     int availableAddresses(const ChannelAssignment& assignment) const;

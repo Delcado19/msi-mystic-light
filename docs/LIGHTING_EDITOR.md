@@ -192,8 +192,10 @@ and the Devices list can still select and remove them. Presence uses the exact
 profile and endpoint path of the last scan. Once a scan has run, plugging or unplugging
 any device (Windows `WM_DEVICECHANGE`) rescans once 1.5 s after the last notification,
 so an unplugged keyboard leaves the canvas and comes back when reconnected (owner
-report 2026-11-28). A device on another USB port counts as
-absent at its old path, and discovery adds a new placement for the new one. Without
+report 2026-11-28). A device on another USB port has another path. If exactly one device of a kind is missing and
+exactly one of that kind is new, the scan moves its setup there and says so in the status bar (2026-11-30, undoable);
+otherwise it asks for *Device actions > Assign to another device...*. This happens in the editor, not in the service
+alone. Without
 any scan result (offline planning, discovery off) every component shows. Merely
 selecting or attaching components never starts output. A running output session
 monitors endpoint presence independently of these rescans.
@@ -202,6 +204,12 @@ Selection on the Layout canvas (2026-11-30): a white-on-dark frame 6 screen pixe
 with the part, white corner grips (resize about the opposite corner) and a round grip (rotate), each with its own
 cursor. The housing itself always moves the part, also where a small part's grips overlap it. Header tabs and chips
 keep their screen size at every zoom; a header group shows corner marks and its full frame on hover or selection.
+
+With the installed service, unplugged devices sit in a closed **Not connected** section of the output list, grey and
+without an error; the status pill counts them in words. *Device actions* offers **Try again** for a failing device or
+one in use, and for an absent one **Assign to another device...** (same product only; replaces what discovery set up
+there) and **Remove from project**; both can be undone. Nothing is removed automatically; after 30 days one line
+offers it once (per-user setting `notConnected/<hash>`).
 
 ## Layers and masks
 
