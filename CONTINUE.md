@@ -79,6 +79,13 @@ is unsuitable, so the GPU has to show the frame itself. Qt Shader Tools 6.8.3 in
 headers are missing. Planned: shader frame, LED points from the point path, static overlay, CPU fallback. Stage 1 (owner
 GO 23:12): Effects canvas with two patterns, measured before the rest is built.
 
+R61 on the owner's PC (00:09-00:13): service 38-40 %, editor 147 % on average (R59 114-129 %): the row threads cost more
+CPU than they save. They go when the GPU preview comes; on one thread about 93 % is computed, not measured.
+Window prototype, canvas 1865x1166 at 30 frames, RTX 5080, no game (00:20): CPU picture with a moving overlay 25.8 % of a
+core (picture not computed), GPU frame alone 1.3 %, with a static overlay 2.1 %, with an overlay repainted every frame
+26.8 %. So the LED points have to be drawn by the GPU and labels, frames and photos only on a change. Readback without
+the game: D3D11 0.74 ms, p95 1.07. A first run of the window test was wrong (busy wait), its 94-98 % do not count.
+
 ## Build GS-06-R60 - 2026-11-30 - editor preview, RAM at 15 frames
 
 23/23 CTest. Not checked in the real app. R59 measured on the owner's PC (22:05): service 125 % -> 54 % of one core
