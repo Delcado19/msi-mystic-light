@@ -3014,7 +3014,21 @@ void EditorTest::glacierOneProduct()
     for(int fan=0;fan<3;++fan) for(int i=0;i<6;++i) QCOMPARE(aio.mapping[fan*6+i],i);
     for(int i=0;i<8;++i) QCOMPARE(aio.mapping[18+i],i);
     // Address 1 at 3 o'clock, address 2 counterclockwise above it (screen y grows downwards).
-    QVERIFY(aio.positions[0].x()>1.5 && qAbs(aio.positions[0].y()-1.5)<1e-9); QVERIFY(aio.positions[1].y()<1.5);
+    QVERIFY(aio.positions[0].x()>1.5 && qAbs(aio.positions[0].y()-1.5)<1e-3); QVERIFY(aio.positions[1].y()<1.5);
+    // Owner report 2026-11-30: the points sat beside the fans and the pump of the photo. The housing frame has the
+    // photo's shape, so every view draws it there, the pump points lie on its light frame and the
+    // fan points just inside the light rings (on them, LED 1 and the next fan's LED 4 would touch and shrink all markers).
+    const auto photo=hardwarePreviewPhoto(aio).toImage(); QVERIFY(aio.housing.isValid());
+    QVERIFY(qAbs(aio.housing.width()/aio.housing.height()-double(photo.width())/photo.height())<.01);
+    for(int row=0;row<26;++row) { const auto point=aio.positions[row];
+        QVERIFY(aio.housing.contains(point)); if(row<18) continue;
+        const auto at=QPointF((point.x()-aio.housing.x())/aio.housing.width()*photo.width(),(point.y()-aio.housing.y())/aio.housing.height()*photo.height()).toPoint();
+        int lit=0; for(int y=-8;y<=8;++y) for(int x=-8;x<=8;++x) if(photo.rect().contains(at+QPoint(x,y))) { const auto c=photo.pixelColor(at+QPoint(x,y)); if(c.alpha()>200 && c.hsvSaturation()>120 && c.value()>150) ++lit; }
+        QVERIFY2(lit>20,qPrintable(QString("point %1,%2").arg(point.x()).arg(point.y())));
+    }
+    { LightingDocument document(shippedCatalog()); document.addComponent(aio.id); LightingCanvas canvas(document,LightingCanvas::Context::Layout);
+      canvas.resize(900,640); canvas.show(); QVERIFY(QTest::qWaitForWindowExposed(&canvas)); canvas.fitToView(); QVERIFY(canvas.grab().save(artifactDirectory()+"/glacier-layout.png")); }
+    QVERIFY2(hardwarePreviewLedRadius(aio,{1,1})>3,qPrintable(QString::number(hardwarePreviewLedRadius(aio,{1,1}))));
     HardwarePicker picker(parts,{},{});
     auto* list=picker.findChild<QListWidget*>("hardwareProducts");
     for(int row=0;row<list->count();++row) QVERIFY(!list->item(row)->data(Qt::UserRole).toString().startsWith("instance."));

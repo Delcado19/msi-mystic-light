@@ -89,6 +89,12 @@ Not fixed: library cache on same size and mtime (rare; needs reading every file)
 Deferred: AK35I ACK read without timeout (shutdown can wait), synchronous playback.json write in the service.
 Module interface 1.1: a module DLL of an older build in the modules folder is refused and then blocks all output;
 check that the next ZIP/installer replaces the whole modules folder.
+Glacier One: LED points and a housing frame match the 360 photo (owner report; same addresses, placed parts follow).
+AiO catalog check 2026-11-30 (nothing else changed): SignalRGB's 26 "AIO" component entries have 6-20 LEDs (pump lighting, inferred)
+and no fans; we show 14 of them (plus EK-Nucleus) as AiO with the 240 photo unless the name has 120/360. Missing from its
+list: be quiet! Light Loop AIO (16), Lian Li Galahad II AIO (20, shared addresses). Corsair, NZXT, ASUS, Gigabyte
+AiOs are USB devices (SignalRGB plugins) and need own driver modules. Numbers are wire addresses: some entries have
+7 at the top left, and a part attached behind one M25 (6 addresses) starts at 7.
 Checks with the owner: keyboard by cable (installed mode: regression check only); Synapse running without a false conflict.
 
 ## Build GS-06-R53 - 2026-11-29 - CodeRabbit PR #10 fixes, Chase effects, Strimers, matrix rows/columns
