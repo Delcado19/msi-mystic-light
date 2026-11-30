@@ -92,8 +92,11 @@ check that the next ZIP/installer replaces the whole modules folder.
 Glacier One: LED points and a housing frame match the 360 photo (owner report; same addresses, placed parts follow).
 AiO catalog check 2026-11-30 (nothing else changed): SignalRGB's 26 "AIO" component entries have 6-20 LEDs (pump lighting, inferred)
 and no fans; we show 14 of them (plus EK-Nucleus) as AiO with the 240 photo unless the name has 120/360. Missing from its
-list: be quiet! Light Loop AIO (16), Lian Li Galahad II AIO (20, shared addresses). Corsair, NZXT, ASUS, Gigabyte
-AiOs are USB devices (SignalRGB plugins) and need own driver modules. Numbers are wire addresses: some entries have
+list: be quiet! Light Loop AIO (16), Lian Li Galahad II AIO (20, shared addresses). Correction 2026-11-30: these makers sell
+both kinds. USB or hub (own driver needed): Corsair iCUE LINK, NZXT Kraken 2023/Elite, ASUS Ryuo/Ryujin. 5 V ARGB header
+(works with our header output), maker data: Corsair Nautilus RS ARGB (pump 8, fans 8 each), NZXT Kraken Core RGB 2025
+(cap 19, fans 8 each, mirrored output), NZXT Kraken 120 (9, adapter), ASUS TUF LC II ARGB, Gigabyte Waterforce II
+(LED counts not published). OpenRGB lists only USB devices and has no list of ARGB header parts. Numbers are wire addresses: some entries have
 7 at the top left, and a part attached behind one M25 (6 addresses) starts at 7.
 Checks with the owner: keyboard by cable (installed mode: regression check only); Synapse running without a false conflict.
 
