@@ -418,7 +418,10 @@ software connector. Use Source to set color, speed in addresses per second,
 length in addresses and direction. Points sharing an address always show the
 same color in preview and software output. Chase needs a configured software
 connector to preview its address order. Its band color follows the palette loop, hue rotation and the
-intensity modes (pulse, breathe) like any other effect (owner decision 2026-11-29).
+intensity modes (pulse, breathe) like any other effect (owner decision 2026-11-29). Motion therefore shows only
+Intensity modulation and Color animation for Chase; rotation, drift, size change, distortion, trails and the
+canvas handles are hidden, saved values are kept (owner decision 2026-11-30). Apply motion to all visible
+objects copies only intensity and color animation when Chase is the source or the target.
 
 ## Project files and boundaries
 
@@ -565,8 +568,11 @@ workspaces or closing the window.
 - **Properties** (right): Device (name, manufacturer, category, ID), Shape
   (Matrix, Strip, Ring, Fan, L-Shape, U-Shape; the LEDs field opens at the part's own
   count, which arranges the existing LEDs and keeps their wiring; another count replaces
-  all LEDs; **Rows** and **Columns** set the matrix and follow each other from the LED count,
-  any value is allowed and the last row may be shorter; the matrix is wired zigzag, row 1
+  all LEDs; the highlighted button is the part's current shape, none when its LEDs follow no
+  shape; **Rows** and **Columns** (slider and number) appear for Matrix only and follow each
+  other from the LED count: any column count is allowed, the last row may be shorter, and Rows
+  stops only at counts that exist; one slider drag is one undo step (owner decision 2026-11-30);
+  the matrix is wired zigzag, row 1
   left to right, row 2 back (owner request 2026-11-29, for Strimers)),
   Wiring (presets: rows, serpentine rows, columns, clockwise; **Assign** gives the
   selected LEDs one shared address), Layers (move the selection to a layer; the highest

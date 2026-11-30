@@ -121,15 +121,21 @@ ComponentDraft withShape(ComponentDraft draft, DraftShape shape, int count, int 
     return draft;
 }
 
+static QVector<int> rowsByAddress(const ComponentDraft& draft)
+{
+    QVector<int> rows(draft.positions.size());
+    for (int i = 0; i < rows.size(); ++i) rows[i] = i;
+    std::stable_sort(rows.begin(), rows.end(), [&](int a, int b) { return draft.mapping.value(a) < draft.mapping.value(b); });
+    return rows;
+}
+
 ComponentDraft withReshaped(ComponentDraft draft, DraftShape shape, int columns)
 {
     const int count = int(draft.positions.size());
     if (count == 0) return draft;
     // Positions come from the unlocked template generator; nothing but positions is taken over.
     const auto templatePoints = withShape(ComponentDraft{}, shape, count, columns).positions;
-    QVector<int> rows(count);
-    for (int i = 0; i < count; ++i) rows[i] = i;
-    std::stable_sort(rows.begin(), rows.end(), [&](int a, int b) { return draft.mapping.value(a) < draft.mapping.value(b); });
+    const auto rows = rowsByAddress(draft);
     // Keep the part where it was: the template is scaled uniformly to the current LEDs' larger extent and
     // centred on them, so a reshaped RAM stick or fan stays on its artwork instead of the template origin.
     // Min/max by hand: QRectF::united ignores zero-size rects, so point rects cannot build the box.
@@ -147,6 +153,41 @@ ComponentDraft withReshaped(ComponentDraft draft, DraftShape shape, int columns)
     const double scale = currentExtent > 1e-9 && shapeExtent > 1e-9 ? currentExtent / shapeExtent : 1.0;
     for (int i = 0; i < count; ++i) draft.positions[rows[i]] = current.center() + (templatePoints[i] - shapeBox.center()) * scale;
     return draft;
+}
+
+int matrixColumns(const ComponentDraft& draft)
+{
+    const auto rows = rowsByAddress(draft);
+    int columns = 0;
+    while (columns < rows.size() && std::abs(draft.positions[rows[columns]].y() - draft.positions[rows[0]].y()) < 1e-6) ++columns;
+    return std::max(1, columns);
+}
+
+bool hasShape(const ComponentDraft& draft, DraftShape shape)
+{
+    if (draft.positions.isEmpty()) return false;
+    // Reshaping keeps place and size, so a part that already has the shape does not move.
+    const auto points = withReshaped(draft, shape, matrixColumns(draft)).positions;
+    for (int i = 0; i < points.size(); ++i) {
+        const auto distance = points[i] - draft.positions[i];
+        if (std::abs(distance.x()) > 1e-6 || std::abs(distance.y()) > 1e-6) return false;
+    }
+    return true;
+}
+
+std::optional<DraftShape> detectedShape(const ComponentDraft& draft)
+{
+    const auto circleShape = draft.category == "Fans" ? DraftShape::Fan : DraftShape::Ring;
+    for (const auto shape : {DraftShape::Strip, DraftShape::Matrix, circleShape, DraftShape::LShape, DraftShape::UShape})
+        if (hasShape(draft, shape)) return shape;
+    return std::nullopt;
+}
+
+int columnsForRows(int count, int rows, int current)
+{
+    const int columns = (count + rows - 1) / rows;
+    const int possible = (count + columns - 1) / columns;
+    return rows > current && possible <= current ? std::max(1, columns - 1) : columns;
 }
 
 ComponentDraft withWireOrder(ComponentDraft draft, const QVector<int>& addressOrder)

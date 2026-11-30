@@ -61,6 +61,17 @@ Open, in the owner's priority order:
 6. OpenRGB + Effects/VisualMap plugins (sibling folder `../OpenRGB`): updated to upstream on 2026-11-28,
    pushed to the owner's GitLab forks; backup branches `backup/master-before-update-2026-11-28`; not compiled.
 
+## After R53 - 2026-11-30 - owner findings on R53 (local, not pushed, not packaged)
+
+Correction: R53 claimed Chase follows hue rotation and pulse/breathe. Only the renderer did; the Inspector kept the
+controls disabled (guards from a46159c, and a test that still required them). Fixed, with these owner decisions:
+- Chase shows only Intensity modulation and Color animation; rotation, drift, size, distortion, trails and the canvas
+  frame/handles are hidden. Apply motion copies only intensity/color from or to Chase.
+- Component Editor: shape buttons show the current shape (read from the LEDs); Rows/Columns are sliders with fields,
+  shown for Matrix only; Rows stops at counts that exist; one drag is one undo step.
+23/23 CTest, offscreen renders checked; not checked in the real app. Open observation, not changed: starting output
+from a paused preview starts playback for animated layers, but OutputPanel's list does not include Chase itself.
+
 ## Build GS-06-R53 - 2026-11-29 - CodeRabbit PR #10 fixes, Chase effects, Strimers, matrix rows/columns
 
 R52 plus 524462a..b004f29: CodeRabbit majors (component folder move keeps sources until the switch is saved,

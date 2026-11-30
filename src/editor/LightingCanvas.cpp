@@ -30,6 +30,8 @@
 #include <QMenu>
 
 namespace {
+// Static Color covers the canvas and Chase follows LED addresses: neither can be moved, resized or rotated.
+bool hasGeometry(const EffectLayer& layer) { return layer.effect!=EffectKind::StaticColor && layer.effect!=EffectKind::Chase; }
 bool centeredGradient(EffectKind kind) { return kind==EffectKind::RadialGradient || kind==EffectKind::ConicalGradient || kind==EffectKind::Pinwheel || kind==EffectKind::Spiral; }
 QPair<QPointF,QPointF> gradientEndpoints(const EffectLayer& layer, double seconds) {
     const auto transform=effectTransform(layer,seconds);
@@ -271,9 +273,11 @@ void LightingCanvas::paintEvent(QPaintEvent*)
         }
         if(!maskTarget_ && drawingTool_==Tool::Move && selections().size()>1) {
             QRectF bounds;for(const auto& layer:document_.state().layers)if(selections().contains(layer.id))bounds=bounds.united(effectBounds(transformedSelection(layer)));
-            painter.setPen(QPen(studioThemeColor("@accent"),1/zoom_));painter.setBrush(Qt::NoBrush);painter.drawRect(bounds);
-            for(const auto point:{bounds.topLeft(),bounds.topRight(),bounds.bottomLeft(),bounds.bottomRight()})painter.drawRect(QRectF(point-QPointF(3/zoom_,3/zoom_),QSizeF(6/zoom_,6/zoom_)));
-            const auto top=QPointF(bounds.center().x(),bounds.top());painter.drawLine(top,top-QPointF(0,24/zoom_));painter.drawEllipse(top-QPointF(0,24/zoom_),5/zoom_,5/zoom_);
+            if(!bounds.isEmpty()) {
+                painter.setPen(QPen(studioThemeColor("@accent"),1/zoom_));painter.setBrush(Qt::NoBrush);painter.drawRect(bounds);
+                for(const auto point:{bounds.topLeft(),bounds.topRight(),bounds.bottomLeft(),bounds.bottomRight()})painter.drawRect(QRectF(point-QPointF(3/zoom_,3/zoom_),QSizeF(6/zoom_,6/zoom_)));
+                const auto top=QPointF(bounds.center().x(),bounds.top());painter.drawLine(top,top-QPointF(0,24/zoom_));painter.drawEllipse(top-QPointF(0,24/zoom_),5/zoom_,5/zoom_);
+            }
         }
         if (!maskTarget_ && selections().size()<=1) for (const auto& stored : document_.state().layers) if (stored.id==selected_ && !stored.container) {
             const auto& layer=workingEffect_ ? *workingEffect_ : stored;
@@ -281,7 +285,7 @@ void LightingCanvas::paintEvent(QPaintEvent*)
             const QRectF bounds(-0.5,-0.5,1,1);
             painter.setPen(QPen(cropTool_ ? Qt::cyan : QColor("#a9c2ff"),1/zoom_)); painter.setBrush(Qt::NoBrush);
             if(layer.effect==EffectKind::StaticColor)painter.drawRect(QRectF(0,0,640,400));
-            else painter.drawPolygon(transform.map(QPolygonF(bounds)));
+            else if(hasGeometry(layer)) painter.drawPolygon(transform.map(QPolygonF(bounds)));
             if(cropTool_ && cropBase_) {
                 const auto cropTransform=effectTransform(*cropBase_,cropSeconds_);
                 painter.drawPolygon(cropTransform.map(QPolygonF(cropRect_)));
@@ -292,7 +296,7 @@ void LightingCanvas::paintEvent(QPaintEvent*)
                 const auto local=transform.inverted();
                 painter.drawPolygon(transform.map(QPolygonF(QRectF(local.map(start_),local.map(last_)).normalized())));
             }
-            else if (!cropTool_ && drawingTool_==Tool::Move && layer.effect!=EffectKind::StaticColor && editable(layer.id)) {
+            else if (!cropTool_ && drawingTool_==Tool::Move && hasGeometry(layer) && editable(layer.id)) {
                 for (auto point : {bounds.topLeft(),bounds.topRight(),bounds.bottomRight(),bounds.bottomLeft()}) {
                     const auto handle=transform.map(point); painter.drawRect(QRectF(handle-QPointF(3/zoom_,3/zoom_),QSizeF(6/zoom_,6/zoom_)));
                 }
@@ -301,7 +305,7 @@ void LightingCanvas::paintEvent(QPaintEvent*)
                 painter.drawLine(top,rotation); painter.drawEllipse(rotation,5/zoom_,5/zoom_);
             }
         }
-        for(const auto& layer:document_.state().layers)if(layer.id!=selected_ && selections().contains(layer.id)) {
+        for(const auto& layer:document_.state().layers)if(layer.id!=selected_ && selections().contains(layer.id) && layer.effect!=EffectKind::Chase) {
             painter.setPen(QPen(studioThemeColor("@accent"),1/zoom_));painter.setBrush(Qt::NoBrush);painter.drawRect(effectBounds(transformedSelection(layer)));
         }
         if(marquee_){painter.setPen(QPen(studioThemeColor("@accent"),1/zoom_,Qt::DashLine));painter.setBrush(studioThemeColor("@accent",30));painter.drawRect(QRectF(start_,last_).normalized());}
@@ -806,9 +810,9 @@ bool LightingCanvas::selectedHandleAt(QPointF point) const
     const auto ids=selections();
     if(ids.size()>1 || (!ids.isEmpty() && !ids.contains(selected_))){
         QRectF bounds;for(const auto& layer:document_.state().layers)if(ids.contains(layer.id))bounds=bounds.united(effectBounds(layer));
-        for(const auto corner:{bounds.topLeft(),bounds.topRight(),bounds.bottomLeft(),bounds.bottomRight(),QPointF(bounds.center().x(),bounds.top()-24/zoom_)})if(QLineF(point,corner).length()<12/zoom_)return true;
+        if(!bounds.isEmpty())for(const auto corner:{bounds.topLeft(),bounds.topRight(),bounds.bottomLeft(),bounds.bottomRight(),QPointF(bounds.center().x(),bounds.top()-24/zoom_)})if(QLineF(point,corner).length()<12/zoom_)return true;
     }
-    for(const auto& layer:document_.state().layers)if(layer.id==selected_ && editable(layer.id) && !layer.container && layer.effect!=EffectKind::StaticColor){
+    for(const auto& layer:document_.state().layers)if(layer.id==selected_ && editable(layer.id) && !layer.container && hasGeometry(layer)){
         const auto transform=effectTransform(layer,seconds_);
         for(const auto corner:{QPointF(-.5,-.5),QPointF(.5,-.5),QPointF(.5,.5),QPointF(-.5,.5),QPointF(0,-.5-24/(zoom_*layer.extent.height()))})if(QLineF(point,transform.map(corner)).length()<12/zoom_)return true;
     }
@@ -868,10 +872,10 @@ void LightingCanvas::mousePressEvent(QMouseEvent* event)
     if((context_==Context::Layout || (!maskTarget_ && drawingTool_==Tool::Move)) && hitsAt(start_).isEmpty()) {
         // An existing selection's grips remain reachable outside painted pixels.
         bool onGrip=false;
-        if(context_==Context::Effects && selections().size()>1){QRectF bounds;for(const auto& layer:document_.state().layers)if(selections().contains(layer.id))bounds=bounds.united(effectBounds(layer));for(const auto point:{bounds.topLeft(),bounds.topRight(),bounds.bottomLeft(),bounds.bottomRight(),QPointF(bounds.center().x(),bounds.top()-24/zoom_)})onGrip|=QLineF(start_,point).length()<12/zoom_;}
+        if(context_==Context::Effects && selections().size()>1){QRectF bounds;for(const auto& layer:document_.state().layers)if(selections().contains(layer.id))bounds=bounds.united(effectBounds(layer));if(!bounds.isEmpty())for(const auto point:{bounds.topLeft(),bounds.topRight(),bounds.bottomLeft(),bounds.bottomRight(),QPointF(bounds.center().x(),bounds.top()-24/zoom_)})onGrip|=QLineF(start_,point).length()<12/zoom_;}
         if(context_==Context::Layout && !selectionBounds().isEmpty()) {
             const auto bounds=selectionBounds();for(const auto point:{bounds.topLeft(),bounds.topRight(),bounds.bottomLeft(),bounds.bottomRight(),rotationHandle().second})onGrip|=QLineF(start_,point).length()<12/zoom_;
-        } else for(const auto& layer:document_.state().layers)if(layer.id==selected_ && editable(layer.id)) {
+        } else for(const auto& layer:document_.state().layers)if(layer.id==selected_ && editable(layer.id) && layer.effect!=EffectKind::Chase) {
             const auto transform=effectTransform(layer,seconds_);for(const auto point:{QPointF(-.5,-.5),QPointF(.5,-.5),QPointF(-.5,.5),QPointF(.5,.5),QPointF(0,-.5-24/(zoom_*layer.extent.height()))})onGrip|=QLineF(start_,transform.map(point)).length()<12/zoom_;
             if(isGradient(layer.effect) || layer.gradientFill){const auto ends=gradientEndpoints(layer,seconds_);onGrip|=QLineF(start_,ends.first).length()<12/zoom_ || QLineF(start_,ends.second).length()<12/zoom_;}
         }
@@ -953,7 +957,7 @@ void LightingCanvas::mousePressEvent(QMouseEvent* event)
         if(!selectedIds_.contains(hit))select(hit);
         dragging_ = !hit.isNull();
     } else if (!maskTarget_) {
-        for (const auto& layer : document_.state().layers) if (layer.id==selected_ && editable(layer.id) && layer.effect!=EffectKind::StaticColor) {
+        for (const auto& layer : document_.state().layers) if (layer.id==selected_ && editable(layer.id) && hasGeometry(layer)) {
             const auto transform=effectTransform(layer,seconds_);
             const QRectF bounds(-0.5,-0.5,1,1);
             if (cropTool_ && (layer.effect!=EffectKind::Image || layer.image.isNull())) return;
@@ -1035,7 +1039,7 @@ void LightingCanvas::mouseMoveEvent(QMouseEvent* event)
         ((context_==Context::Layout && handle_==0) || (context_==Context::Effects && handle_==6))) {
         const auto ids=selections();QRectF moving;QVector<QRectF> others;
         if(context_==Context::Layout){for(const auto& item:document_.state().placements){const auto bounds=componentBounds(item);if(ids.contains(item.id))moving=moving.united(bounds);else others.append(bounds);}}
-        else for(const auto& layer:document_.state().layers)if(!layer.container && layer.visible){const auto bounds=effectBounds(layer);if(ids.contains(layer.id))moving=moving.united(bounds);else others.append(bounds);}
+        else for(const auto& layer:document_.state().layers)if(!layer.container && layer.visible && layer.effect!=EffectKind::Chase){const auto bounds=effectBounds(layer);if(ids.contains(layer.id))moving=moving.united(bounds);else others.append(bounds);}
         const auto shifted=moving.translated(point-start_);QPointF correction;
         for(int axis=0;axis<2;++axis) {
             const auto scale=displayScale();double best=6/(zoom_*(axis==0 ? scale.width() : scale.height()));std::optional<QLineF> guide;
@@ -1458,6 +1462,7 @@ bool LightingCanvas::selectionHasLocked() const
 }
 QRectF LightingCanvas::effectBounds(const EffectLayer& layer) const
 {
+    if(layer.effect==EffectKind::Chase) return {}; // no place on the canvas, its LEDs decide
     return layer.effect==EffectKind::StaticColor ? QRectF(0,0,640,400) : effectTransform(layer,seconds_).mapRect(QRectF(-.5,-.5,1,1));
 }
 EffectLayer LightingCanvas::transformedSelection(const EffectLayer& layer) const

@@ -280,7 +280,7 @@ private slots:
     void proportionalResizeKeepsAspectAtLimit();
     void hiddenPlacementLeavesFit();
     void quickCreateShowsSavedButNotFitting();
-    void chaseDisablesUnusedMotion();
+    void chaseMotionControls();
     void identifyWithoutSoftwareStaysLocal();
     void vendorProductsShipped();
     void builtInsDoNotCountTowardLimit();
@@ -2402,17 +2402,54 @@ void EditorTest::quickCreateShowsSavedButNotFitting()
     QVERIFY(shown);
 }
 
-void EditorTest::chaseDisablesUnusedMotion()
+void EditorTest::chaseMotionControls()
 {
-    // CodeRabbit PR #10 #4: Chase output ignores pulse, hue rotation and the color cycle, so their controls are off.
+    // Owner decision 2026-11-30: Chase offers what its renderer uses (intensity, hue rotation, palette loop) and hides
+    // what never reaches its band. R53 kept the former controls disabled although the renderer already used them.
     LightingWindow window(catalog(),[]{return QVector<ProfileCandidate>{};},nullptr,{});
     window.show(); QVERIFY(QTest::qWaitForWindowExposed(&window));
     addEffect(window,EffectKind::Chase);
-    for(const auto* name:{"intensityMode","animationRate1","animationRate2","colorCycle"})
-        QVERIFY2(!window.findChild<QWidget*>(name)->isEnabled(),name);
-    addEffect(window,EffectKind::StaticColor);
-    QVERIFY(window.findChild<QWidget*>("intensityMode")->isEnabled());
-    QVERIFY(window.findChild<QWidget*>("colorCycle")->isEnabled());
+    for(const auto* name:{"intensityMode","animationRate2","cycleRate","colorCycle"})
+        QVERIFY2(window.findChild<QWidget*>(name)->isEnabled(),name);
+    window.findChild<QDoubleSpinBox*>("animationRate2")->setValue(30);
+    window.findChild<QComboBox*>("intensityMode")->setCurrentIndex(3);
+    QCOMPARE(window.document().state().layers.last().hueShift,30.0);
+    QVERIFY(window.findChild<QWidget*>("animationRate1")->isEnabled());
+    QVERIFY(window.findChild<QWidget*>("breathe")->isEnabled());
+    auto* tabs=window.findChild<QWidget*>("advancedMotion")->parentWidget();
+    QVERIFY(!window.findChild<QWidget*>("advancedMotion")->isVisibleTo(tabs));
+    QVERIFY(!window.findChild<QWidget*>("animationRate0")->isVisibleTo(tabs));
+    // Copying motion between Chase and other objects leaves their geometric motion alone, in both directions.
+    addEffect(window,EffectKind::Circle);
+    QVERIFY(window.findChild<QWidget*>("advancedMotion")->isVisibleTo(tabs));
+    window.findChild<QDoubleSpinBox*>("driftX")->setValue(80);
+    window.findChild<QPushButton*>("applyMotionToAll")->click();
+    const auto chase=std::find_if(window.document().state().layers.cbegin(),window.document().state().layers.cend(),[](const auto& layer){return layer.effect==EffectKind::Chase;});
+    QVERIFY(chase!=window.document().state().layers.cend());
+    QCOMPARE(chase->driftX,0.0); QCOMPARE(chase->hueShift,0.0);
+    const auto chaseId=chase->id;
+    auto* canvas=window.findChild<LightingCanvas*>("effectsCanvas"); QVERIFY(canvas);
+    canvas->select(chaseId);
+    window.findChild<QDoubleSpinBox*>("animationRate2")->setValue(45);
+    window.findChild<QPushButton*>("applyMotionToAll")->click();
+    for(const auto& layer:window.document().state().layers) if(layer.effect==EffectKind::Circle) { QCOMPARE(layer.driftX,80.0); QCOMPARE(layer.hueShift,45.0); }
+    // No frame to drag on the canvas: a Chase layer has no position.
+    LightingDocument document(catalog()); document.addLayer(EffectKind::Chase);
+    const auto before=document.state().layers.last();
+    LightingCanvas bare(document,LightingCanvas::Context::Effects); bare.resize(800,600); bare.show(); QVERIFY(QTest::qWaitForWindowExposed(&bare));
+    bare.select(before.id);
+    const auto corner=before.center-QPointF(before.extent.width()/2,before.extent.height()/2);
+    for(const auto& from:{before.center,corner}) {
+        QTest::mousePress(&bare,Qt::LeftButton,Qt::NoModifier,bare.viewportPoint(from).toPoint());
+        QTest::mouseMove(&bare,bare.viewportPoint(from+QPointF(60,40)).toPoint());
+        QTest::mouseRelease(&bare,Qt::LeftButton,Qt::NoModifier,bare.viewportPoint(from+QPointF(60,40)).toPoint());
+        bare.select(before.id);
+        QCOMPARE(document.state().layers.last().center,before.center); QCOMPARE(document.state().layers.last().extent,before.extent);
+    }
+    window.resize(1450,900); window.findChild<QTabWidget*>("layerInspectorTabs")->setCurrentIndex(1);
+    for(const auto* name:{"advancedMotion","colorAnimationSection"}) window.findChild<QWidget*>(name)->findChild<QToolButton*>()->setChecked(true);
+    QCoreApplication::processEvents();
+    QVERIFY(window.grab().save(artifactDirectory()+"/r54-chase-motion.png"));
     window.document().history()->setClean();
 }
 
@@ -7601,13 +7638,47 @@ void EditorTest::matrixRowsAndColumns()
     page.findChild<QPushButton*>("componentNew")->click();
     page.findChild<QSpinBox*>("componentShapeCount")->setValue(120);
     page.findChild<QPushButton*>("componentShapeStrip")->click();
-    auto* rowsField=page.findChild<QSpinBox*>("componentMatrixRows"); auto* columnsField=page.findChild<QSpinBox*>("componentMatrixColumns");
+    auto* rowsField=page.findChild<QDoubleSpinBox*>("componentMatrixRows"); auto* columnsField=page.findChild<QDoubleSpinBox*>("componentMatrixColumns");
     QVERIFY(rowsField && columnsField);
-    rowsField->setValue(6); QCOMPARE(columnsField->value(),20);
+    // Rows and Columns belong to Matrix only; the buttons show which shape the part has (owner decision 2026-11-30).
+    auto* box=page.findChild<QWidget*>("componentMatrixBox"); auto* matrix=page.findChild<QPushButton*>("componentShapeMatrix");
+    auto* strip=page.findChild<QPushButton*>("componentShapeStrip");
+    QVERIFY(strip->isChecked() && !matrix->isChecked() && box->isHidden());
+    matrix->click(); QVERIFY(matrix->isChecked() && !strip->isChecked() && !box->isHidden());
+    matrix->click(); QVERIFY(matrix->isChecked()); // a second click keeps it
+    QCOMPARE(columnsField->value(),11.0);
+    rowsField->setValue(6); QCOMPARE(columnsField->value(),20.0);
     QSet<double> shown; for(const auto& point:page.draft().positions) shown.insert(point.y());
     QCOMPARE(shown.size(),6); QCOMPARE(page.draft().positions.size(),120);
-    columnsField->setValue(40); QCOMPARE(rowsField->value(),3);
-    rowsField->setValue(7); QCOMPARE(columnsField->value(),18); // 7 rows of 18 hold 120, the last one shorter
+    columnsField->setValue(40); QCOMPARE(rowsField->value(),3.0);
+    rowsField->setValue(7); QCOMPARE(columnsField->value(),18.0); // 7 rows of 18 hold 120, the last one shorter
+    // 120 LEDs never make 13 rows: the next lower count is taken, stepping up from 12 goes on to 14.
+    rowsField->setValue(13); QCOMPARE(rowsField->value(),12.0);
+    rowsField->stepUp(); QCOMPARE(rowsField->value(),14.0);
+    rowsField->stepDown(); QCOMPARE(rowsField->value(),12.0);
+    for(int count=1;count<=130;++count) for(int rows=1;rows<count;) { // every step up leads further, up to one LED per row
+        const int next=(count+columnsForRows(count,rows+1,rows)-1)/columnsForRows(count,rows+1,rows);
+        QVERIFY(next>rows); rows=next;
+    }
+    // One drag is one undo step; one row stays a matrix while it is set, undo reads the shape from the LEDs.
+    QSlider* slider=nullptr;
+    for(auto* item:box->findChildren<QSlider*>()) if(item->property("numericField").value<QObject*>()==columnsField) slider=item;
+    QVERIFY(slider);
+    const auto beforeDrag=page.draft();
+    slider->setSliderDown(true); slider->setValue(700); slider->setValue(400); slider->setValue(1000); slider->setSliderDown(false);
+    QCOMPARE(columnsField->value(),120.0); QCOMPARE(rowsField->value(),1.0); QVERIFY(!box->isHidden());
+    page.show(); QVERIFY(QTest::qWaitForWindowActive(&page));
+    QTest::keyClick(&page,Qt::Key_Z,Qt::ControlModifier);
+    QCOMPARE(page.draft().positions,beforeDrag.positions);
+    QCOMPARE(columnsField->value(),10.0); QVERIFY(matrix->isChecked());
+    page.resize(1450,900); QCoreApplication::processEvents();
+    QVERIFY(page.grab().save(artifactDirectory()+"/r54-matrix-sliders.png"));
+    // Detection on saved parts: every shape is found again, moved LEDs have none.
+    for(const auto shape:{DraftShape::Matrix,DraftShape::Strip,DraftShape::Ring,DraftShape::Fan,DraftShape::LShape,DraftShape::UShape})
+        QVERIFY(detectedShape(withShape(empty,shape,24,5))==shape);
+    auto moved=withShape(empty,DraftShape::Matrix,24,5); moved.positions[3].ry()+=.5;
+    QVERIFY(!detectedShape(moved));
+    QCOMPARE(matrixColumns(withShape(empty,DraftShape::Matrix,120,24)),24);
     page.askUnsaved=[](const QString&){return QMessageBox::Discard;};
 }
 

@@ -12,6 +12,7 @@ class ComponentCanvas;
 class QButtonGroup;
 class QComboBox;
 class QKeyEvent;
+class QDoubleSpinBox;
 class QSpinBox;
 class QToolButton;
 class QLabel;
@@ -102,12 +103,14 @@ private:
     QLabel* layerLabel_ = nullptr;
     QSpinBox* moveLayer_ = nullptr;
     QSpinBox *shapeCount_ = nullptr, *address_ = nullptr;
-    // Matrix rows and columns follow each other from the LED count; a change arranges the part as a matrix
-    // (owner request 2026-11-29). Until the user sets one, they show the square default.
-    QSpinBox *matrixRows_ = nullptr, *matrixColumns_ = nullptr;
-    bool matrixChosen_ = false;
+    // Matrix rows and columns follow each other from the LED count (owner request 2026-11-29). They show only for
+    // the Matrix shape, so they never turn a ring or strip into a matrix (owner decision 2026-11-30).
+    QDoubleSpinBox *matrixRows_ = nullptr, *matrixColumns_ = nullptr;
+    QWidget* matrixBox_ = nullptr;
+    std::optional<DraftShape> shape_; // the checked shape button: the clicked one while the LEDs keep it, else detected
+    int dragId_ = 0; bool dragging_ = false; // one Rows/Columns drag is one undo step
     int shapeTargetCount() const; // LEDs the next shape has: the existing ones unless a new count was typed
-    void syncMatrixFields(bool fromRows = false);
+    void syncMatrixFields(bool fromRows = false, bool edited = false);
     void applyShape(DraftShape shape, const QString& label);
     QLabel *cursor_ = nullptr, *zoom_ = nullptr, *hint_ = nullptr;
     QWidget* helpOverlay_ = nullptr;

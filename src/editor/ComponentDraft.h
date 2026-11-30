@@ -39,6 +39,14 @@ ComponentDraft withShape(ComponentDraft draft, DraftShape shape, int count, int 
 // order (ties by row), so the wire order follows the shape. Allowed for count-locked drafts: fixed
 // connectors may be rearranged but not resized (owner request 2026-11-26).
 ComponentDraft withReshaped(ComponentDraft draft, DraftShape shape, int columns = 0);
+// Whether the LEDs, in address order, already lie on `shape` (any size and place). Fan and Ring are the same points.
+bool hasShape(const ComponentDraft& draft, DraftShape shape);
+// The shape a part has, if any; one row counts as a strip, a circle as a fan only in the Fans category.
+std::optional<DraftShape> detectedShape(const ComponentDraft& draft);
+int matrixColumns(const ComponentDraft& draft); // LEDs in the first row, by address
+// Columns of the matrix closest to `rows`. Not every row count exists (120 LEDs never make 13 rows): the next lower
+// one is taken, or the next higher one when that would not leave `current`, so stepping up never sticks.
+int columnsForRows(int count, int rows, int current);
 ComponentDraft withPreset(ComponentDraft draft, WiringPreset preset);
 // Rows share `address` (zero-based); unused addresses are compressed afterwards.
 ComponentDraft withSharedAddress(ComponentDraft draft, const QSet<int>& rows, int address);

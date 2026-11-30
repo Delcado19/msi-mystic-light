@@ -1151,7 +1151,10 @@ LightingWindow::LightingWindow(ComponentCatalog catalog,
     auto* applyMotion=new QPushButton("Apply motion to all visible objects");applyMotion->setObjectName("applyMotionToAll");motionControls->addWidget(applyMotion);
     connect(applyMotion,&QPushButton::clicked,this,[this]{
         const auto found=std::find_if(document_.state().layers.begin(),document_.state().layers.end(),[this](const auto& layer){return layer.id==selectedLayer_;});if(found==document_.state().layers.end())return;const auto source=*found;
-        document_.edit("Copy motion to visible layers",[=](auto& state){for(auto& layer:state.layers)if(layer.visible && !layer.container && layer.id!=source.id){layer.spin=source.spin;layer.pulse=source.pulse;layer.breathe=source.breathe;layer.hueShift=source.hueShift;layer.driftX=source.driftX;layer.driftY=source.driftY;layer.zoom=source.zoom;layer.warp=source.warp;layer.warpY=source.warpY;layer.trails=source.trails;layer.cycleRate=source.cycleRate;layer.colorCycle=source.colorCycle;layer.colorCyclePositions=source.colorCyclePositions;layer.patternSpeed=source.patternSpeed;}});
+        document_.edit("Copy motion to visible layers",[=](auto& state){for(auto& layer:state.layers)if(layer.visible && !layer.container && layer.id!=source.id){layer.pulse=source.pulse;layer.breathe=source.breathe;layer.hueShift=source.hueShift;layer.cycleRate=source.cycleRate;layer.colorCycle=source.colorCycle;layer.colorCyclePositions=source.colorCyclePositions;
+            // Chase hides the geometric motion; copying it would overwrite other objects with values nobody sees.
+            if(source.effect==EffectKind::Chase || layer.effect==EffectKind::Chase)continue;
+            layer.spin=source.spin;layer.driftX=source.driftX;layer.driftY=source.driftY;layer.zoom=source.zoom;layer.warp=source.warp;layer.warpY=source.warpY;layer.trails=source.trails;layer.patternSpeed=source.patternSpeed;}});
     });
     disclosure(motionControls,"Intensity modulation",intensity);
     auto* particles=new QWidget; particles->setObjectName("particleParameters"); auto* particleForm=new QFormLayout(particles); particleForm->setContentsMargins(0,0,0,0);
@@ -2751,7 +2754,11 @@ void LightingWindow::refreshProperties()
     const int selectedIndex=selected ? int(selected-document_.state().layers.constData()) : -1;
     findChild<QAction*>("moveLayerUp")->setEnabled(tabs_->currentIndex()==1 && selectedIndex>=0 && selectedIndex+1<document_.state().layers.size());
     findChild<QAction*>("moveLayerDown")->setEnabled(tabs_->currentIndex()==1 && selectedIndex>0);
-    animationControls_->setVisible(selected && !editingMask_);
+    // Chase lights addresses in order: rotation, drift, size, distortion and trails never reach its band, so only
+    // intensity and color animation are offered (owner decision 2026-11-30). Saved values stay in the project.
+    const bool chase=selected && selected->effect==EffectKind::Chase;
+    animationControls_->setVisible(selected && !editingMask_ && !chase);
+    findChild<QWidget*>("advancedMotion")->setVisible(!chase);
     findChild<QWidget*>("particleParameters")->setVisible(selected && isParticle(selected->effect));
     findChild<QPushButton*>("resetCrop")->setVisible(selected && !editingMask_ && selected->effect==EffectKind::Image);
     findChild<QWidget*>("cropSection")->setVisible(selected && !editingMask_ && selected->effect == EffectKind::Image);
@@ -2786,18 +2793,14 @@ void LightingWindow::refreshProperties()
         }
         {const QSignalBlocker block(findChild<QComboBox*>("intensityMode"));findChild<QComboBox*>("intensityMode")->setCurrentIndex(selected->pulse>0 ? (selected->breathe>0 ? 3 : 1) : selected->breathe>0 ? 2 : 0);}
         animation_[0]->setEnabled(selected->effect != EffectKind::StaticColor);
-        // Chase output writes the layer color straight to the lit addresses: pulse, breathe, hue rotation and the
-        // color cycle have no effect there, so their controls are off (CodeRabbit PR #10).
-        const bool chase=selected->effect==EffectKind::Chase;
-        animation_[2]->setEnabled(selected->effect!=EffectKind::Image && selected->effect!=EffectKind::Paint && !chase);
-        findChild<QComboBox*>("intensityMode")->setEnabled(!chase);
+        animation_[2]->setEnabled(selected->effect!=EffectKind::Image && selected->effect!=EffectKind::Paint);
         const QSignalBlocker blockLink(maskLinked_), blockCycle(colorCycle_);
         maskLinked_->setChecked(selected->maskLinked);
         {auto* clip=findChild<QCheckBox*>("clipToFrame");const QSignalBlocker block(clip);clip->setChecked(selected->clipToFrame);clip->setVisible(isGradient(selected->effect));}
         colorCycle_->setStops(selected->colorCycle,selected->colorCyclePositions);
         const auto stops=selected->gradientColors.isEmpty() ? QVector<QColor>{selected->color,selected->secondaryColor} : selected->gradientColors;
         gradientColors_->setStops(stops,selected->gradientPositions); effectsCanvas_->setGradientStops(stops,selected->gradientPositions);
-        colorCycle_->setEnabled(selected->effect != EffectKind::Image && !chase);
+        colorCycle_->setEnabled(selected->effect != EffectKind::Image);
         const auto& parameters = advancedParameters();
         for (int i=0;i<advanced_.size();++i) {
             const QSignalBlocker block(advanced_[i]);
@@ -2867,7 +2870,7 @@ void LightingWindow::refreshProperties()
         geometry_[3]->setEnabled(selected->effect != EffectKind::LinearGradient &&
             selected->effect != EffectKind::Stripes && selected->effect != EffectKind::Waves);
     }
-    if(selected){animation_[1]->setEnabled(selected->pulse>0 && selected->effect!=EffectKind::Chase);for(auto* field:advanced_)if(field->objectName()=="breathe")field->setEnabled(selected->breathe>0 && selected->effect!=EffectKind::Chase);}
+    if(selected){animation_[1]->setEnabled(selected->pulse>0);for(auto* field:advanced_)if(field->objectName()=="breathe")field->setEnabled(selected->breathe>0);}
     // Effect controls show plain numbers; scale conversion remains in the existing numeric contract.
     for(auto* field:inspectorTabs_->findChildren<QDoubleSpinBox*>()) field->setSuffix({});
     for(auto* field:inspectorTabs_->findChildren<QSpinBox*>()) field->setSuffix({});
