@@ -34,6 +34,21 @@
 #include <aclapi.h>
 #include <sddl.h>
 #endif
+// Explicit member-pointer instantiation lets this test inspect existing caches without a production test API.
+template<class Tag, typename Tag::Type Member> struct TestMember {
+    friend typename Tag::Type testMember(Tag) { return Member; }
+};
+struct RuntimeDocument {
+    using Type=std::unique_ptr<LightingDocument> ServiceRuntime::*;
+    friend Type testMember(RuntimeDocument);
+};
+struct DocumentFrames {
+    using Type=QMap<QString,QImage> LightingDocument::*;
+    friend Type testMember(DocumentFrames);
+};
+template struct TestMember<RuntimeDocument,&ServiceRuntime::document_>;
+template struct TestMember<DocumentFrames,&LightingDocument::frameCache_>;
+
 namespace {
 QJsonObject cmd(const QString& op) {return {{"version",1},{"op",op}};}
 QJsonObject project(const DeviceProfile& profile, bool secondEndpoint=false) {
@@ -72,6 +87,7 @@ private slots:
     QCoreApplication::setOrganizationName("LightingStudioTests");QSettings::setDefaultFormat(QSettings::IniFormat);
     QSettings::setPath(QSettings::IniFormat,QSettings::UserScope,settingsDirectory_.path());
  }
+ void patternTickSkipsRaster();
  void protocolBounds();
  void absentDevicesHaveOwnSection();
  void persistedPlaybackAndAtomicReject();
@@ -144,6 +160,31 @@ void ServiceTest::absentDevicesHaveOwnSection() {
     QTRY_VERIFY([&]{const std::lock_guard<std::mutex> lock(state->mutex);return state->retried==QStringList{"path-b"};}());
     window.closing();
 }
+void ServiceTest::patternTickSkipsRaster() try {
+    QTemporaryDir folder;QVERIFY(folder.isValid());
+    const auto profile=DeviceProfile::load(TEST_PROFILE_PATH);auto record=std::make_shared<Recording>();
+    const auto output=[record,profile](const QVector<OutputFrame>& frames){
+        QVector<OutputConnection> result;for(const auto& frame:frames)result.append({frame,[record,profile]{
+            ModuleRegistry modules;QString error;if(!modules.load(TEST_MODULE_PATH,&error))throw std::runtime_error(error.toStdString());
+            auto session=std::make_unique<OutputSession>();
+            if(!session->connect(modules,identity(),profile,std::make_unique<Transport>(record)))throw std::runtime_error(session->error().toStdString());
+            return session;
+        },[record]{return record->present.load();}});return result;
+    };
+    ServiceRuntime runtime({}, {profile},folder.path(),[profile]{return QVector<ProfileCandidate>{{identity(),profile.id}};},output);
+    auto request=project(profile);auto state=request["project"].toObject();auto layers=state["layers"].toArray();
+    auto effect=layers[0].toObject();auto source=effect["effect"].toObject();source["type"]="pinwheel";effect["effect"]=source;layers[0]=effect;state["layers"]=layers;request["project"]=state;
+    const auto reply=runtime.command(request);QVERIFY2(reply["ok"].toBool(),qPrintable(reply["error"].toString()));
+    auto& document=*(runtime.*testMember(RuntimeDocument{}));
+    QCOMPARE(document.state().layers.first().effect,EffectKind::Pinwheel);
+    auto& cache=document.*testMember(DocumentFrames{});
+    QVERIFY2(cache.isEmpty(),"Project preparation built a full canvas frame");
+    QTRY_VERIFY(record->writes>1);
+    const int writes=record->writes;QTRY_VERIFY(record->writes>writes+2);
+    QVERIFY2(cache.isEmpty(),"The service timer tick built a full canvas frame");
+    QVERIFY(runtime.status()["error"].toString().isEmpty());
+} catch(const std::exception& e){QFAIL(e.what());}
+
 void ServiceTest::protocolBounds(){
     const auto encoded=StudioService::encode(cmd("status"));QCOMPARE(qFromBigEndian<quint32>(encoded.constData()),quint32(encoded.size()-4));
     QCOMPARE(StudioService::decode(encoded.mid(4)),cmd("status"));

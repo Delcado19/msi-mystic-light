@@ -128,7 +128,7 @@ QString reconcileDefinition(ComponentDefinition definition, const ComponentCatal
 }
 
 QImage composeLighting(const QVector<EffectLayer>& layers, double seconds, const QUuid& channel,
-                       const QVector<QPoint>* addresses = nullptr);
+                       const QVector<QPoint>* addresses = nullptr, QMap<QPair<QUuid,double>,QImage>* sourceRasters = nullptr);
 
 QColor identifyColor(const QColor& color)
 {
@@ -718,8 +718,8 @@ QVector<QColor> LightingDocument::sampleComponent(const ComponentPlacement& plac
         // A zone takes its color from its first declared light point, regardless of how many points mirror it.
         if (sampled[mapping[i]]) continue;
         sampled[mapping[i]] = true;
-        const QPointF point((points[i].x()-bounds.left())/bounds.width()*rgb.width(),
-                            (points[i].y()-bounds.top())/bounds.height()*rgb.height());
+        const QPointF point((points[i].x()-bounds.left())/bounds.width()*canvasSize().width(),
+                            (points[i].y()-bounds.top())/bounds.height()*canvasSize().height());
         // Preview and hardware use the same world-to-raster mapping, including transient drags.
         if (point.x() >= 0 && point.y() >= 0 && point.x() < rgb.width() && point.y() < rgb.height()) {
             const auto pixel = rgb.pixel(int(point.x()), int(point.y()));
@@ -738,14 +738,25 @@ void LightingDocument::assignChannel(const ChannelAssignment& assignment)
     });
 }
 
+QMap<QUuid, QVector<QColor>> LightingDocument::sampleChannels(double seconds, const QVector<ComponentPlacement>* placements) const
+{
+    return sampleChannelsImpl(QImage{},seconds,placements,true);
+}
+
 QMap<QUuid, QVector<QColor>> LightingDocument::sampleChannels(const QImage& frame, double seconds, const QVector<ComponentPlacement>* placements) const
 {
+    return sampleChannelsImpl(frame,seconds,placements,false);
+}
+
+QMap<QUuid, QVector<QColor>> LightingDocument::sampleChannelsImpl(const QImage& frame, double seconds, const QVector<ComponentPlacement>* placements, bool pointPath) const
+{
     if (!std::isfinite(seconds) || seconds<0 || seconds>86400) throw std::invalid_argument("Invalid global channel time");
-    if (frame.size() != canvasSize()) throw std::invalid_argument("Sampling requires a canvas-sized frame");
+    if (!pointPath && frame.size() != canvasSize()) throw std::invalid_argument("Sampling requires a canvas-sized frame");
     validateChannelAssignments(state_, profiles_);
     const auto rgb = frame.convertToFormat(QImage::Format_ARGB32_Premultiplied);
     const auto bounds=layoutBounds(placements);
     QMap<QUuid, QVector<QColor>> result;
+    QMap<QPair<QUuid,double>,QImage> sourceRasters;
     const bool restricted=std::any_of(state_.layers.cbegin(),state_.layers.cend(),[](const auto& layer) { return !layer.allChannels; });
     // Same rules as composeLighting: an unseen Chase must not recompose every channel (CodeRabbit PR #10).
     // Inside a group the group's channel targets apply.
@@ -764,15 +775,18 @@ QMap<QUuid, QVector<QColor>> LightingDocument::sampleChannels(const QImage& fram
     };
     for (const auto& assignment : state_.assignments) if (assignment.software) {
         const bool chase=chaseShows(assignment.id);
+        const bool atlas=pointPath || chase;
         // Chase composes every address itself below; its channel raster would be rendered and thrown away.
-        const auto raster=!chase && (restricted || assignment.timeScale!=1 || assignment.timeOffset!=0)
+        const auto raster=!atlas && (restricted || assignment.timeScale!=1 || assignment.timeOffset!=0)
             ? renderForChannel(assignment.id,seconds) : rgb;
         QVector<QVector<QColor>> sampled;
         QVector<int> counts;
         QVector<QUuid> ids;
         for (const auto& id : assignment.placements)
             for (const auto& placement : placements ? *placements : state_.placements) if (placement.id == id) {
-                ids.append(id); sampled.append(sampleComponent(placement, raster, bounds)); counts.append(int(sampled.last().size()));
+                ids.append(id);
+                sampled.append(atlas ? QVector<QColor>(catalog()[placement.componentId].addresses(),QColor(Qt::black)) : sampleComponent(placement, raster, bounds));
+                counts.append(int(sampled.last().size()));
             }
         // A preview subset may omit placements; positions then fall back to the serial order.
         const auto starts = counts.size() == assignment.placements.size() ? chainStarts(assignment) : QVector<int>{};
@@ -787,9 +801,9 @@ QMap<QUuid, QVector<QColor>> LightingDocument::sampleChannels(const QImage& fram
             if (chain.size() < end) {
                 chain.resize(end, QColor(Qt::black));
                 owned.resize(end, false);
-                if (chase) addressPoints.resize(end, QPoint(-1,-1));
+                if (atlas) addressPoints.resize(end, QPoint(-1,-1));
             }
-            if (chase) {
+            if (atlas) {
                 const auto& instances=placements ? *placements : state_.placements;
                 const auto placement=std::find_if(instances.cbegin(),instances.cend(),[&](const auto& item) { return item.id==ids[index]; });
                 const auto points=componentPoints(*placement);
@@ -800,19 +814,28 @@ QMap<QUuid, QVector<QColor>> LightingDocument::sampleChannels(const QImage& fram
                     const int output=offsets[index]+address;
                     if (owned[output] || supplied[address]) continue;
                     supplied[address]=true;
-                    const double x=(points[i].x()-bounds.left())/bounds.width()*rgb.width();
-                    const double y=(points[i].y()-bounds.top())/bounds.height()*rgb.height();
-                    if (x>=0 && x<rgb.width() && y>=0 && y<rgb.height()) addressPoints[output]=QPoint(int(x),int(y));
+                    const double x=(points[i].x()-bounds.left())/bounds.width()*canvasSize().width();
+                    const double y=(points[i].y()-bounds.top())/bounds.height()*canvasSize().height();
+                    if (x>=0 && x<canvasSize().width() && y>=0 && y<canvasSize().height()) addressPoints[output]=QPoint(int(x),int(y));
                 }
             }
             for (int led = 0; led < counts[index]; ++led) if (!owned[offsets[index] + led]) {
                 chain[offsets[index] + led] = sampled[index][led]; owned[offsets[index] + led] = true;
             }
         }
-        if (chase && !addressPoints.isEmpty()) {
-            const auto composed=composeLighting(state_.layers,channelTime(assignment.id,seconds),assignment.id,&addressPoints);
+        if (atlas && !addressPoints.isEmpty()) {
+            QVector<QPoint> distinct;
+            QVector<int> indices;
+            QHash<QPoint,int> pixels;
+            for(const auto point:addressPoints) {
+                auto found=pixels.constFind(point);
+                if(chase || found==pixels.cend()) {
+                    indices.append(distinct.size());pixels.insert(point,distinct.size());distinct.append(point);
+                } else indices.append(*found);
+            }
+            const auto composed=composeLighting(state_.layers,channelTime(assignment.id,seconds),assignment.id,&distinct,pointPath ? &sourceRasters : nullptr);
             for (int address=0;address<chain.size();++address) {
-                const auto pixel=composed.pixel(address,0);
+                const auto pixel=composed.pixel(indices[address],0);
                 chain[address]=QColor(qRed(pixel),qGreen(pixel),qBlue(pixel));
             }
         }
@@ -1485,8 +1508,9 @@ QImage LightingDocument::render(const LightingState& state, double seconds, cons
 
 namespace {
 QImage composeLighting(const QVector<EffectLayer>& layers, double seconds, const QUuid& channel,
-                       const QVector<QPoint>* addresses)
+                       const QVector<QPoint>* addresses, QMap<QPair<QUuid,double>,QImage>* sourceRasters)
 {
+    const bool pointRendering=sourceRasters!=nullptr;
     // An address atlas preserves independent addresses even when their points overlap on the canvas.
     const auto size = addresses ? QSize(addresses->size(),1) : LightingDocument::canvasSize();
     QImage result(size,QImage::Format_ARGB32_Premultiplied);
@@ -1501,7 +1525,7 @@ QImage composeLighting(const QVector<EffectLayer>& layers, double seconds, const
             QVector<EffectLayer> group;
             if(!layer.container){auto own=layer;own.parentId={};own.maskEnabled=false;own.transparency=0;own.blend=LayerBlend::Normal;group.append(own);}
             for(auto child:layers)if(child.parentId==layer.id){child.parentId={};child.allChannels=true;group.append(child);}
-            source=composeLighting(group,seconds,{},addresses);
+            source=composeLighting(group,seconds,{},addresses,sourceRasters);
         } else if (layer.container || (layer.effect==EffectKind::Chase && addresses)) {
             source=QImage(size,QImage::Format_ARGB32_Premultiplied);
             source.fill(Qt::transparent);
@@ -1516,25 +1540,27 @@ QImage composeLighting(const QVector<EffectLayer>& layers, double seconds, const
                 }
             }
         } else {
-            const auto raster=renderEffect(layer,seconds);
-            if (!addresses) source=raster;
+            if(!addresses) source=renderEffect(layer,seconds);
+            else if(pointRendering && (isGradient(layer.effect) || layer.effect==EffectKind::StaticColor)) source=renderEffectPoints(layer,*addresses,seconds);
             else {
+                // QPainter sources are rendered once per layer/time, even across several channels.
+                const auto key=qMakePair(layer.id,seconds);
+                const auto raster=sourceRasters ? (sourceRasters->contains(key) ? sourceRasters->value(key)
+                    : sourceRasters->insert(key,renderEffect(layer,seconds)).value()) : renderEffect(layer,seconds);
                 source=QImage(size,QImage::Format_ARGB32_Premultiplied);
-                auto* pixels=reinterpret_cast<QRgb*>(source.scanLine(0));
-                for (int address=0;address<size.width();++address) {
-                    const auto point=addresses->at(address);
-                    pixels[address]=point.x()>=0 ? raster.pixel(point) : 0;
-                }
+                for(int i=0;i<addresses->size();++i)source.setPixel(i,0,addresses->at(i).x()<0 ? 0 : raster.pixel(addresses->at(i)));
             }
         }
-        const auto maskImage = renderMask(layer,seconds);
+        // Disabled linked masks must not evaluate motion or allocate a canvas raster.
+        const auto maskImage = !layer.maskEnabled ? QImage{} : addresses && pointRendering
+            ? renderMaskPoints(layer,*addresses,seconds) : renderMask(layer,seconds);
         for (int y = 0; y < source.height(); ++y) {
             auto* pixels = reinterpret_cast<QRgb*>(source.scanLine(y));
-            const auto* mask = maskImage.constScanLine(y);
+            const auto* mask = layer.maskEnabled ? maskImage.constScanLine(y) : nullptr;
             for (int x = 0; x < source.width(); ++x) {
                 const auto point=addresses ? addresses->at(x) : QPoint(x,y);
                 const int coverage = !layer.maskEnabled ? 255 :
-                    point.x()<0 ? 0 : addresses ? maskImage.constScanLine(point.y())[point.x()] : mask[x];
+                    point.x()<0 ? 0 : addresses && !pointRendering ? maskImage.constScanLine(point.y())[point.x()] : mask[x];
                 const double alphaScale = (100 - layer.transparency) / 100.0 * coverage / 255.0;
                 const auto pixel = pixels[x];
                 pixels[x] = qRgba(qRound(qRed(pixel) * alphaScale), qRound(qGreen(pixel) * alphaScale),

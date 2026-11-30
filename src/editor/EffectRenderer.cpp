@@ -199,11 +199,200 @@ void validateEffect(const EffectLayer& layer)
         throw std::invalid_argument("Invalid effect parameters");
 }
 
-static QImage renderClippedBaseEffect(const EffectLayer& layer, double seconds)
+static auto preparedGradient(const EffectLayer& layer, double seconds)
 {
-    QImage image(LightingDocument::canvasSize(), QImage::Format_ARGB32_Premultiplied);
+    const double angle = layer.rotation * pi / 180;
+    const double cosine = std::cos(angle), sine = std::sin(angle);
+    const auto colors=layer.gradientColors.isEmpty() ? QVector<QColor>{layer.color,layer.secondaryColor} : layer.gradientColors;
+    QVector<QRgb> stops; for(const auto& color:colors) stops.append(qPremultiply(color.rgba()));
+    const bool travelling=layer.driftX!=0 || layer.driftY!=0;
+    // Issue #8: angle-based patterns need their center on the canvas; offset by speed x time alone it left the
+    // canvas and only an edge gradient remained. Wrap it to the opposite edge, as the Motion help promises.
+    // Linear and radial gradients keep the unwrapped offset: they tile while travelling (see below).
+    const bool wrapCenter=layer.effect==EffectKind::Pinwheel || layer.effect==EffectKind::Spiral ||
+        layer.effect==EffectKind::ConicalGradient;
+    const QPointF drifted=layer.center+QPointF(layer.driftX*seconds,layer.driftY*seconds);
+    // A wrapped copy of a clipped frame (renderBaseEffect) keeps its whole-canvas offset; wrapping that away too
+    // showed another texture where the frame re-enters at the opposite edge (CodeRabbit PR #10).
+    const QPointF tile(layer.center.x()-periodic(layer.center.x(),640),layer.center.y()-periodic(layer.center.y(),400));
+    const QPointF origin=wrapCenter ? QPointF(periodic(drifted.x(),640),periodic(drifted.y(),400))+tile : drifted;
+    const double phase=seconds*layer.patternSpeed;
+    QVector<QPointF> sites;
+    if(layer.effect==EffectKind::Voronoi || layer.effect==EffectKind::LavaLamp) {
+        QRandomGenerator random(quint32(layer.patternSeed));
+        // Move sites once per frame, rather than evaluating trigonometry for every site/pixel pair.
+        for(int i=0;i<int(layer.patternSites);++i) {
+            const double x=random.generateDouble(),y=random.generateDouble(),offset=random.generateDouble();
+            sites.append({.45*std::sin(2*pi*(phase+x)),.45*std::cos(2*pi*(phase+offset+y))});
+        }
+    }
+    auto positions=layer.gradientPositions;
+    // Repeating wave colors must close too; wrapping an open palette creates a hard seam every turn.
+    const bool closedPalette=layer.effect==EffectKind::Pinwheel || layer.effect==EffectKind::Spiral ||
+        layer.effect==EffectKind::SineWave || layer.effect==EffectKind::Dna || layer.effect==EffectKind::Ripples;
+    if(closedPalette || (travelling && (layer.effect==EffectKind::LinearGradient || layer.effect==EffectKind::RadialGradient))) {
+        // Like the original paletteAt: reserve a closing segment from the last color back to the first.
+        if(positions.isEmpty()) for(int i=0;i<stops.size();++i) positions.append(i/double(stops.size()-1));
+        const double span=(stops.size()-1)/double(stops.size());
+        for(auto& position:positions) position*=span;
+        positions.append(1); stops.append(stops.first());
+    }
+
+    return [=](int x,int y) {
+        QRgb pixel;
+        const auto* sitePoints=sites.constData();
+        // Clamp stationary gradients at their endpoints; wrapping local coordinates creates an internal seam.
+        const double dx = x+0.5-origin.x(), dy = y+0.5-origin.y();
+        const double u = (dx * cosine + dy * sine) / layer.extent.width();
+        const double v = (-dx * sine + dy * cosine) / layer.extent.height();
+        // Opt-in frame clip (owner report 2026-11-20: Sine filled the canvas); drift moves only the texture.
+        const double fx=x+0.5-layer.center.x(), fy=y+0.5-layer.center.y();
+        if(layer.clipToFrame && (std::abs(fx*cosine+fy*sine)>layer.extent.width()/2 || std::abs(-fx*sine+fy*cosine)>layer.extent.height()/2)) return QRgb(0);
+        double t = u + 0.5;
+        double coverage=1;
+        const auto wrap=[](double value) { return value-std::floor(value); };
+        switch (layer.effect) {
+        case EffectKind::Aurora: {
+            const double noise=noise2d((u+.5)*layer.patternDetail,phase*2,quint32(layer.patternSeed));
+            const double curtain=layer.patternAmplitude*std::sin(u*10+phase*2*pi)+.12*(noise-.5);
+            const double distance=std::abs(v-curtain);
+            coverage=std::exp(-distance/std::max(.01,layer.patternWidth))* (.55+.45*noise);
+            t=std::clamp(.5+v+noise*.25,0.0,1.0);break;
+        }
+        case EffectKind::LavaLamp: {
+            double field=0;
+            for(int i=0;i<sites.size();++i) {
+                const double sx=u-sitePoints[i].x(),sy=v-sitePoints[i].y();
+                field+=.012/(sx*sx+sy*sy+.008);
+            }
+            t=std::clamp((field-.35)*.7,0.0,1.0);break;
+        }
+        case EffectKind::Checkerboard: {
+            const double a=wrap(u+.5+phase),b=wrap(v+.5+phase);
+            t=(int(a*layer.patternCells)+int(b*layer.patternCells))%2;break;
+        }
+        case EffectKind::Kaleidoscope: {
+            const double radius=std::hypot(u,v)*layer.patternFrequency;
+            const double sector=std::cos((std::atan2(v,u)+layer.patternWarp*radius*4)*layer.repetitions);
+            t=.5+layer.patternContrast*.25*(std::sin(sector*radius*20+2*pi*phase)+std::sin(radius*16-2*pi*phase));break;
+        }
+        case EffectKind::Plasma: {
+            const double a=2*pi*phase;
+            const double x=u*layer.patternFrequency+layer.patternWarp*.3*std::sin(v*9+a);
+            const double y=v*layer.patternFrequency+layer.patternWarp*.3*std::sin(u*9-a);
+            t=.5+layer.patternContrast*(std::sin(x*12+a)+std::sin(y*12-a)+std::sin((x+y)*9+a)+std::sin(std::hypot(x,y)*18-a))/8;
+            break;
+        }
+        case EffectKind::Ripples:
+            t=wrap(std::hypot(u,v)*layer.repetitions-phase);break;
+        case EffectKind::Voronoi: {
+            double nearest=std::numeric_limits<double>::max();int site=0;
+            for(int i=0;i<sites.size();++i) {
+                const double sx=std::abs(u-sitePoints[i].x()),sy=std::abs(v-sitePoints[i].y());
+                const double distance=layer.patternDistance==1 ? sx+sy : layer.patternDistance==2 ? std::max(sx,sy) : sx*sx+sy*sy;
+                if(distance<nearest) {nearest=distance;site=i;}
+            }
+            t=site/double(sites.size()-1);break;
+        }
+        case EffectKind::Fireplace: {
+            if(std::abs(u)>.5 || std::abs(v)>.5) {coverage=0;t=0;break;}
+            const double x=(u+.5)*layer.patternDetail*3+.3*std::sin(v*8+phase*4),y=(v+.5)*layer.patternDetail+phase*8;
+            const auto seed=quint32(layer.patternSeed);
+            const double noise=.65*noise2d(x,y,seed)+.25*noise2d(x*2,y*2,seed+1)+.1*noise2d(x*4,y*4,seed+2);
+            // Fade the source footprint independently of palette endpoint colors.
+            coverage=std::clamp((.5-std::abs(u))*30,0.0,1.0)*std::clamp((.5-std::abs(v))*30,0.0,1.0);
+            const double rise=(.5-v)/layer.patternHeight;
+            const double base=std::clamp(1-rise,0.0,1.0);
+            t=std::clamp((base*1.15-(1-noise)*.85)*1.15,0.0,1.0)*std::clamp((.5-std::abs(u))*8,0.0,1.0);
+            break;
+        }
+        case EffectKind::Radar: {
+            const double radius=std::hypot(u,v);
+            if(radius>=.5) {coverage=0;t=1;break;}
+            const double angle=wrap(std::atan2(v,u)/(2*pi));
+            const double age=wrap(phase-angle),beam=std::clamp(1-age/layer.patternWidth,0.0,1.0);
+            const double ring=std::abs(std::remainder(radius*2*layer.repetitions,1.0));
+            const double grid=ring<.018 || std::min(std::abs(u),std::abs(v))<.002 ? .16 : 0;
+            coverage=std::max(beam,grid)*std::clamp((.5-radius)*200,0.0,1.0);
+            t=std::clamp(age/layer.patternWidth,0.0,1.0)*.7;break;
+        }
+        case EffectKind::Pinwheel:
+            t=wrap(std::atan2(v,u)/(2*pi)*layer.repetitions-phase); break;
+        case EffectKind::Spiral:
+            t=wrap(std::atan2(v,u)/(2*pi)+std::hypot(u,v)*layer.repetitions-phase); break;
+        case EffectKind::Visor: {
+            const double center=.5+.5*std::sin(2*pi*phase);
+            coverage=std::clamp(1-std::abs(u+.5-center)/layer.patternWidth,0.0,1.0);
+            t=std::clamp(.5+(u+.5-center)/(2*layer.patternWidth),0.0,1.0); break;
+        }
+        case EffectKind::SineWave:
+        case EffectKind::Dna: {
+            const double repeats=layer.repetitions/(layer.effect==EffectKind::Dna ? layer.patternWavelength : 1);
+            const double wave=(u+.5)*repeats-phase;
+            const double height=layer.patternAmplitude*std::sin(2*pi*wave);
+            double distance=std::abs(v-height);
+            if(layer.effect==EffectKind::Dna) {
+                distance=std::min(distance,std::abs(v+height));
+                // Two rungs per turn connect the strands; their phase follows the same clock.
+                if(std::abs(v)<=std::abs(height)) distance=std::min(distance,
+                    std::abs(std::remainder(wave-.25,.5))/repeats*2);
+            }
+            coverage=std::clamp(1-distance/layer.patternWidth,0.0,1.0);
+            t=wrap(wave); break;
+        }
+        case EffectKind::PixelFill: {
+            const int cells=int(layer.patternCells);
+            const int cx=std::clamp(int(std::floor((u+.5)*cells)),0,cells-1);
+            const int cy=std::clamp(int(std::floor((v+.5)*cells)),0,cells-1);
+            int order=cy*cells+cx;
+            if(layer.fillOrder==1) order=cy*cells+(cy%2 ? cells-1-cx : cx);
+            else if(layer.fillOrder==2) {
+                // Closed-form clockwise spiral rank avoids rebuilding a grid for each frame/pixel.
+                const int ring=std::min({cx,cy,cells-1-cx,cells-1-cy}),side=cells-2*ring;
+                order=cells*cells-side*side;
+                if(cy==ring) order+=cx-ring;
+                else if(cx==cells-1-ring) order+=side-1+cy-ring;
+                else if(cy==cells-1-ring) order+=2*(side-1)+cells-1-ring-cx;
+                else order+=3*(side-1)+cells-1-ring-cy;
+            }
+            coverage=u<-.5 || u>=.5 || v<-.5 || v>=.5 ? 0 : std::clamp(wrap(phase)*cells*cells-order,0.0,1.0);
+            t=order/double(cells*cells-1); break;
+        }
+        case EffectKind::RadialGradient: t = 2 * std::hypot(u, v); break;
+        case EffectKind::ConicalGradient:
+            t = std::atan2(v, u) / (2 * pi); if (t < 0) t += 1; break;
+        case EffectKind::Stripes: {
+            const double phase = t * layer.repetitions;
+            t = std::min(int((phase-std::floor(phase))*stops.size()),int(stops.size()-1))/double(stops.size()-1); break;
+        }
+        case EffectKind::Waves: t = (1 - std::cos(2 * pi * t * layer.repetitions)) / 2; break;
+        default: break;
+        }
+        if(travelling && (layer.effect==EffectKind::LinearGradient || layer.effect==EffectKind::RadialGradient)) t-=std::floor(t);
+        if(positions.isEmpty()) {
+            const double position=std::clamp(t,0.0,1.0)*(stops.size()-1);
+            const int stop=std::min(int(position),int(stops.size()-2));
+            pixel=interpolate(stops[stop],stops[stop+1],position-stop);
+        } else {
+            int right=int(std::upper_bound(positions.begin(),positions.end(),t)-positions.begin());
+            if(right==0) pixel=stops.first();
+            else if(right==stops.size()) pixel=stops.last();
+            else pixel=interpolate(stops[right-1],stops[right],(t-positions[right-1])/(positions[right]-positions[right-1]));
+        }
+        if(coverage<1) pixel=interpolate(layer.effect==EffectKind::Fireplace ? QRgb(0) : qPremultiply(colors.last().rgba()),pixel,coverage);
+        return pixel;
+    };
+}
+
+static QImage renderClippedBaseEffect(const EffectLayer& layer, double seconds, const QVector<QPoint>* points = nullptr)
+{
+    QImage image(points ? QSize(points->size(),1) : LightingDocument::canvasSize(), QImage::Format_ARGB32_Premultiplied);
     image.fill(Qt::transparent);
-    if (layer.effect == EffectKind::StaticColor) { image.fill(layer.color); return image; }
+    if (layer.effect == EffectKind::StaticColor) {
+        image.fill(layer.color);
+        if(points)for(int i=0;i<points->size();++i)if(points->at(i).x()<0)image.setPixel(i,0,0);
+        return image;
+    }
     if (layer.effect == EffectKind::Image || layer.effect == EffectKind::Paint) {
         if (layer.image.isNull()) return image;
         QPainter painter(&image);
@@ -221,186 +410,12 @@ static QImage renderClippedBaseEffect(const EffectLayer& layer, double seconds)
         return image;
     }
     if (isGradient(layer.effect)) {
-        const double angle = layer.rotation * pi / 180;
-        const double cosine = std::cos(angle), sine = std::sin(angle);
-        const auto colors=layer.gradientColors.isEmpty() ? QVector<QColor>{layer.color,layer.secondaryColor} : layer.gradientColors;
-        QVector<QRgb> stops; for(const auto& color:colors) stops.append(qPremultiply(color.rgba()));
-        const bool travelling=layer.driftX!=0 || layer.driftY!=0;
-        // Issue #8: angle-based patterns need their center on the canvas; offset by speed x time alone it left the
-        // canvas and only an edge gradient remained. Wrap it to the opposite edge, as the Motion help promises.
-        // Linear and radial gradients keep the unwrapped offset: they tile while travelling (see below).
-        const bool wrapCenter=layer.effect==EffectKind::Pinwheel || layer.effect==EffectKind::Spiral ||
-            layer.effect==EffectKind::ConicalGradient;
-        const QPointF drifted=layer.center+QPointF(layer.driftX*seconds,layer.driftY*seconds);
-        // A wrapped copy of a clipped frame (renderBaseEffect) keeps its whole-canvas offset; wrapping that away too
-        // showed another texture where the frame re-enters at the opposite edge (CodeRabbit PR #10).
-        const QPointF tile(layer.center.x()-periodic(layer.center.x(),image.width()),layer.center.y()-periodic(layer.center.y(),image.height()));
-        const QPointF origin=wrapCenter ? QPointF(periodic(drifted.x(),image.width()),periodic(drifted.y(),image.height()))+tile : drifted;
-        const double phase=seconds*layer.patternSpeed;
-        QVector<QPointF> sites;
-        if(layer.effect==EffectKind::Voronoi || layer.effect==EffectKind::LavaLamp) {
-            QRandomGenerator random(quint32(layer.patternSeed));
-            // Move sites once per frame, rather than evaluating trigonometry for every site/pixel pair.
-            for(int i=0;i<int(layer.patternSites);++i) {
-                const double x=random.generateDouble(),y=random.generateDouble(),offset=random.generateDouble();
-                sites.append({.45*std::sin(2*pi*(phase+x)),.45*std::cos(2*pi*(phase+offset+y))});
-            }
-        }
-        const auto* sitePoints=sites.constData();
-        auto positions=layer.gradientPositions;
-        // Repeating wave colors must close too; wrapping an open palette creates a hard seam every turn.
-        const bool closedPalette=layer.effect==EffectKind::Pinwheel || layer.effect==EffectKind::Spiral ||
-            layer.effect==EffectKind::SineWave || layer.effect==EffectKind::Dna || layer.effect==EffectKind::Ripples;
-        if(closedPalette || (travelling && (layer.effect==EffectKind::LinearGradient || layer.effect==EffectKind::RadialGradient))) {
-            // Like the original paletteAt: reserve a closing segment from the last color back to the first.
-            if(positions.isEmpty()) for(int i=0;i<stops.size();++i) positions.append(i/double(stops.size()-1));
-            const double span=(stops.size()-1)/double(stops.size());
-            for(auto& position:positions) position*=span;
-            positions.append(1); stops.append(stops.first());
-        }
-
-        for (int y = 0; y < image.height(); ++y) {
-            auto* row = reinterpret_cast<QRgb*>(image.scanLine(y));
-            for (int x = 0; x < image.width(); ++x) {
-                // Clamp stationary gradients at their endpoints; wrapping local coordinates creates an internal seam.
-                const double dx = x+0.5-origin.x(), dy = y+0.5-origin.y();
-                const double u = (dx * cosine + dy * sine) / layer.extent.width();
-                const double v = (-dx * sine + dy * cosine) / layer.extent.height();
-                // Opt-in frame clip (owner report 2026-11-20: Sine filled the canvas); drift moves only the texture.
-                const double fx=x+0.5-layer.center.x(), fy=y+0.5-layer.center.y();
-                if(layer.clipToFrame && (std::abs(fx*cosine+fy*sine)>layer.extent.width()/2 || std::abs(-fx*sine+fy*cosine)>layer.extent.height()/2)) continue;
-                double t = u + 0.5;
-                double coverage=1;
-                const auto wrap=[](double value) { return value-std::floor(value); };
-                switch (layer.effect) {
-                case EffectKind::Aurora: {
-                    const double noise=noise2d((u+.5)*layer.patternDetail,phase*2,quint32(layer.patternSeed));
-                    const double curtain=layer.patternAmplitude*std::sin(u*10+phase*2*pi)+.12*(noise-.5);
-                    const double distance=std::abs(v-curtain);
-                    coverage=std::exp(-distance/std::max(.01,layer.patternWidth))* (.55+.45*noise);
-                    t=std::clamp(.5+v+noise*.25,0.0,1.0);break;
-                }
-                case EffectKind::LavaLamp: {
-                    double field=0;
-                    for(int i=0;i<sites.size();++i) {
-                        const double sx=u-sitePoints[i].x(),sy=v-sitePoints[i].y();
-                        field+=.012/(sx*sx+sy*sy+.008);
-                    }
-                    t=std::clamp((field-.35)*.7,0.0,1.0);break;
-                }
-                case EffectKind::Checkerboard: {
-                    const double a=wrap(u+.5+phase),b=wrap(v+.5+phase);
-                    t=(int(a*layer.patternCells)+int(b*layer.patternCells))%2;break;
-                }
-                case EffectKind::Kaleidoscope: {
-                    const double radius=std::hypot(u,v)*layer.patternFrequency;
-                    const double sector=std::cos((std::atan2(v,u)+layer.patternWarp*radius*4)*layer.repetitions);
-                    t=.5+layer.patternContrast*.25*(std::sin(sector*radius*20+2*pi*phase)+std::sin(radius*16-2*pi*phase));break;
-                }
-                case EffectKind::Plasma: {
-                    const double a=2*pi*phase;
-                    const double x=u*layer.patternFrequency+layer.patternWarp*.3*std::sin(v*9+a);
-                    const double y=v*layer.patternFrequency+layer.patternWarp*.3*std::sin(u*9-a);
-                    t=.5+layer.patternContrast*(std::sin(x*12+a)+std::sin(y*12-a)+std::sin((x+y)*9+a)+std::sin(std::hypot(x,y)*18-a))/8;
-                    break;
-                }
-                case EffectKind::Ripples:
-                    t=wrap(std::hypot(u,v)*layer.repetitions-phase);break;
-                case EffectKind::Voronoi: {
-                    double nearest=std::numeric_limits<double>::max();int site=0;
-                    for(int i=0;i<sites.size();++i) {
-                        const double sx=std::abs(u-sitePoints[i].x()),sy=std::abs(v-sitePoints[i].y());
-                        const double distance=layer.patternDistance==1 ? sx+sy : layer.patternDistance==2 ? std::max(sx,sy) : sx*sx+sy*sy;
-                        if(distance<nearest) {nearest=distance;site=i;}
-                    }
-                    t=site/double(sites.size()-1);break;
-                }
-                case EffectKind::Fireplace: {
-                    if(std::abs(u)>.5 || std::abs(v)>.5) {coverage=0;t=0;break;}
-                    const double x=(u+.5)*layer.patternDetail*3+.3*std::sin(v*8+phase*4),y=(v+.5)*layer.patternDetail+phase*8;
-                    const auto seed=quint32(layer.patternSeed);
-                    const double noise=.65*noise2d(x,y,seed)+.25*noise2d(x*2,y*2,seed+1)+.1*noise2d(x*4,y*4,seed+2);
-                    // Fade the source footprint independently of palette endpoint colors.
-                    coverage=std::clamp((.5-std::abs(u))*30,0.0,1.0)*std::clamp((.5-std::abs(v))*30,0.0,1.0);
-                    const double rise=(.5-v)/layer.patternHeight;
-                    const double base=std::clamp(1-rise,0.0,1.0);
-                    t=std::clamp((base*1.15-(1-noise)*.85)*1.15,0.0,1.0)*std::clamp((.5-std::abs(u))*8,0.0,1.0);
-                    break;
-                }
-                case EffectKind::Radar: {
-                    const double radius=std::hypot(u,v);
-                    if(radius>=.5) {coverage=0;t=1;break;}
-                    const double angle=wrap(std::atan2(v,u)/(2*pi));
-                    const double age=wrap(phase-angle),beam=std::clamp(1-age/layer.patternWidth,0.0,1.0);
-                    const double ring=std::abs(std::remainder(radius*2*layer.repetitions,1.0));
-                    const double grid=ring<.018 || std::min(std::abs(u),std::abs(v))<.002 ? .16 : 0;
-                    coverage=std::max(beam,grid)*std::clamp((.5-radius)*200,0.0,1.0);
-                    t=std::clamp(age/layer.patternWidth,0.0,1.0)*.7;break;
-                }
-                case EffectKind::Pinwheel:
-                    t=wrap(std::atan2(v,u)/(2*pi)*layer.repetitions-phase); break;
-                case EffectKind::Spiral:
-                    t=wrap(std::atan2(v,u)/(2*pi)+std::hypot(u,v)*layer.repetitions-phase); break;
-                case EffectKind::Visor: {
-                    const double center=.5+.5*std::sin(2*pi*phase);
-                    coverage=std::clamp(1-std::abs(u+.5-center)/layer.patternWidth,0.0,1.0);
-                    t=std::clamp(.5+(u+.5-center)/(2*layer.patternWidth),0.0,1.0); break;
-                }
-                case EffectKind::SineWave:
-                case EffectKind::Dna: {
-                    const double repeats=layer.repetitions/(layer.effect==EffectKind::Dna ? layer.patternWavelength : 1);
-                    const double wave=(u+.5)*repeats-phase;
-                    const double height=layer.patternAmplitude*std::sin(2*pi*wave);
-                    double distance=std::abs(v-height);
-                    if(layer.effect==EffectKind::Dna) {
-                        distance=std::min(distance,std::abs(v+height));
-                        // Two rungs per turn connect the strands; their phase follows the same clock.
-                        if(std::abs(v)<=std::abs(height)) distance=std::min(distance,
-                            std::abs(std::remainder(wave-.25,.5))/repeats*2);
-                    }
-                    coverage=std::clamp(1-distance/layer.patternWidth,0.0,1.0);
-                    t=wrap(wave); break;
-                }
-                case EffectKind::PixelFill: {
-                    const int cells=int(layer.patternCells);
-                    const int cx=std::clamp(int(std::floor((u+.5)*cells)),0,cells-1);
-                    const int cy=std::clamp(int(std::floor((v+.5)*cells)),0,cells-1);
-                    int order=cy*cells+cx;
-                    if(layer.fillOrder==1) order=cy*cells+(cy%2 ? cells-1-cx : cx);
-                    else if(layer.fillOrder==2) {
-                        // Closed-form clockwise spiral rank avoids rebuilding a grid for each frame/pixel.
-                        const int ring=std::min({cx,cy,cells-1-cx,cells-1-cy}),side=cells-2*ring;
-                        order=cells*cells-side*side;
-                        if(cy==ring) order+=cx-ring;
-                        else if(cx==cells-1-ring) order+=side-1+cy-ring;
-                        else if(cy==cells-1-ring) order+=2*(side-1)+cells-1-ring-cx;
-                        else order+=3*(side-1)+cells-1-ring-cy;
-                    }
-                    coverage=u<-.5 || u>=.5 || v<-.5 || v>=.5 ? 0 : std::clamp(wrap(phase)*cells*cells-order,0.0,1.0);
-                    t=order/double(cells*cells-1); break;
-                }
-                case EffectKind::RadialGradient: t = 2 * std::hypot(u, v); break;
-                case EffectKind::ConicalGradient:
-                    t = std::atan2(v, u) / (2 * pi); if (t < 0) t += 1; break;
-                case EffectKind::Stripes: {
-                    const double phase = t * layer.repetitions;
-                    t = std::min(int((phase-std::floor(phase))*stops.size()),int(stops.size()-1))/double(stops.size()-1); break;
-                }
-                case EffectKind::Waves: t = (1 - std::cos(2 * pi * t * layer.repetitions)) / 2; break;
-                default: break;
-                }
-                if(travelling && (layer.effect==EffectKind::LinearGradient || layer.effect==EffectKind::RadialGradient)) t-=std::floor(t);
-                if(positions.isEmpty()) {
-                    const double position=std::clamp(t,0.0,1.0)*(stops.size()-1);
-                    const int stop=std::min(int(position),int(stops.size()-2));
-                    row[x]=interpolate(stops[stop],stops[stop+1],position-stop);
-                } else {
-                    int right=int(std::upper_bound(positions.begin(),positions.end(),t)-positions.begin());
-                    if(right==0) row[x]=stops.first();
-                    else if(right==stops.size()) row[x]=stops.last();
-                    else row[x]=interpolate(stops[right-1],stops[right],(t-positions[right-1])/(positions[right]-positions[right-1]));
-                }
-                if(coverage<1) row[x]=interpolate(layer.effect==EffectKind::Fireplace ? QRgb(0) : qPremultiply(colors.last().rgba()),row[x],coverage);
+        const auto pixel=preparedGradient(layer,seconds);
+        for(int y=0;y<image.height();++y) {
+            auto* row=reinterpret_cast<QRgb*>(image.scanLine(y));
+            for(int x=0;x<image.width();++x) {
+                const auto point=points ? points->at(x) : QPoint(x,y);
+                row[x]=point.x()<0 ? 0 : pixel(point.x(),point.y());
             }
         }
         return image;
@@ -578,24 +593,37 @@ static QImage renderClippedBaseEffect(const EffectLayer& layer, double seconds)
 }
 
 static double periodic(double value,double size) { return value-size*std::floor(value/size); }
-static QImage renderBaseEffect(const EffectLayer& source,double seconds)
+static QImage renderBaseEffect(const EffectLayer& source,double seconds,const QVector<QPoint>* points = nullptr)
 {
     auto layer=source; layer.center={periodic(layer.center.x(),640),periodic(layer.center.y(),400)};
     // Frame-clipped gradients need the same wrap-around tiling as other sources.
-    if(layer.effect==EffectKind::StaticColor || (isGradient(layer.effect) && !layer.clipToFrame)) return renderClippedBaseEffect(layer,seconds);
-    QImage result(LightingDocument::canvasSize(),QImage::Format_ARGB32_Premultiplied); result.fill(Qt::transparent);
+    if(layer.effect==EffectKind::StaticColor || (isGradient(layer.effect) && !layer.clipToFrame)) return renderClippedBaseEffect(layer,seconds,points);
+    QImage result(points ? QSize(points->size(),1) : LightingDocument::canvasSize(),QImage::Format_ARGB32_Premultiplied); result.fill(Qt::transparent);
     QTransform geometry; geometry.translate(layer.center.x(),layer.center.y()); geometry.rotate(layer.rotation); geometry.scale(layer.extent.width(),layer.extent.height());
     const auto bounds=geometry.mapRect(QRectF(-0.5,-0.5,1,1)).adjusted(-layer.particleSize,-layer.particleSize,layer.particleSize,layer.particleSize);
     QPainter painter(&result);
     // Original tile first; wrapped copies of a clipped gradient are kept out of the original frame, so a
     // frame larger than the canvas keeps its own (also translucent) colors where copies overlap (PR #9 review).
-    QPainterPath outsideFrame; outsideFrame.addRect(QRectF(result.rect()));
+    QPainterPath outsideFrame; outsideFrame.addRect(QRectF(QPointF(0,0),LightingDocument::canvasSize()));
     {QPainterPath frame; frame.addPolygon(geometry.map(QPolygonF(QRectF(-0.5,-0.5,1,1)))); frame.closeSubpath(); outsideFrame=outsideFrame.subtracted(frame);}
     for(const QPoint step:{QPoint(0,0),QPoint(-1,-1),QPoint(0,-1),QPoint(1,-1),QPoint(-1,0),QPoint(1,0),QPoint(-1,1),QPoint(0,1),QPoint(1,1)}) {
         const QPointF offset(step.x()*640,step.y()*400);
-        if(!bounds.translated(offset).intersects(QRectF(result.rect()))) continue;
-        if(!step.isNull() && isGradient(layer.effect)) painter.setClipPath(outsideFrame);
-        auto tile=layer; tile.center+=offset; painter.drawImage(0,0,renderClippedBaseEffect(tile,seconds));
+        if(!bounds.translated(offset).intersects(QRectF(QPointF(0,0),LightingDocument::canvasSize()))) continue;
+        auto tile=layer; tile.center+=offset;
+        const auto image=renderClippedBaseEffect(tile,seconds,points);
+        if(!step.isNull() && isGradient(layer.effect)) {
+            if(!points) painter.setClipPath(outsideFrame);
+            else {
+                // Integer translation preserves Qt's raster clip rule, including rotated frame edges.
+                for(int i=0;i<points->size();++i) {
+                    const auto point=points->at(i);if(point.x()<0)continue;
+                    painter.save();painter.translate(i-point.x(),-point.y());painter.setClipPath(outsideFrame);
+                    painter.drawImage(QPoint(point.x(),point.y()),image,QRect(i,0,1,1));painter.restore();
+                }
+                continue;
+            }
+        }
+        painter.drawImage(0,0,image);
     }
     return result;
 }
@@ -610,23 +638,51 @@ QTransform effectTransform(const EffectLayer& layer, double seconds)
     transform.scale(layer.extent.width()*scale, layer.extent.height()*scale);
     return transform;
 }
+static auto preparedMask(const EffectLayer& layer,const QTransform& transform)
+{
+    bool invertible=false;const auto inverse=transform.inverted(&invertible);
+    // Inverse sampling wraps before clipping, so black mask tiles cannot erase each other.
+    return [=](int x,int y) {
+        if(!invertible)return uchar(0);
+        const auto point=inverse.map(QPointF(x+0.5,y+0.5))-QPointF(0.5,0.5);
+        const double sx=periodic(point.x(),640),sy=periodic(point.y(),400);
+        const int left=int(sx),top=int(sy),right=(left+1)%640,bottom=(top+1)%400;
+        const double fx=sx-left,fy=sy-top;
+        const auto* first=layer.mask.constScanLine(top); const auto* second=layer.mask.constScanLine(bottom);
+        return uchar(qRound((first[left]*(1-fx)+first[right]*fx)*(1-fy)+(second[left]*(1-fx)+second[right]*fx)*fy));
+    };
+}
 QImage transformedMask(const EffectLayer& layer,const QTransform& transform)
 {
-    QImage image(LightingDocument::canvasSize(),QImage::Format_Grayscale8); image.fill(0);
-    bool invertible=false; const auto inverse=transform.inverted(&invertible); if(!invertible) return image;
-    // Inverse sampling wraps before clipping and avoids overlapping black mask tiles erasing one another.
+    QImage image(LightingDocument::canvasSize(),QImage::Format_Grayscale8);
+    const auto pixel=preparedMask(layer,transform);
     for(int y=0;y<image.height();++y) {
         auto* row=image.scanLine(y);
-        for(int x=0;x<image.width();++x) {
-            const auto point=inverse.map(QPointF(x+0.5,y+0.5))-QPointF(0.5,0.5);
-            const double sx=periodic(point.x(),640),sy=periodic(point.y(),400);
-            const int left=int(sx),top=int(sy),right=(left+1)%640,bottom=(top+1)%400;
-            const double fx=sx-left,fy=sy-top;
-            const auto* first=layer.mask.constScanLine(top); const auto* second=layer.mask.constScanLine(bottom);
-            row[x]=uchar(qRound((first[left]*(1-fx)+first[right]*fx)*(1-fy)+(second[left]*(1-fx)+second[right]*fx)*fy));
-        }
+        for(int x=0;x<image.width();++x)row[x]=pixel(x,y);
     }
     return image;
+}
+
+struct WarpSample {
+    int left,top,right,bottom;
+    double fx,fy;
+};
+static WarpSample warpSample(int x,int y,double amplitude,double vertical,double seconds)
+{
+    const double sx=std::clamp(x-amplitude*std::sin(2*pi*(y/100.0+seconds)),0.0,639.0);
+    const double sy=std::clamp(y-vertical*std::sin(2*pi*(x/100.0+seconds)),0.0,399.0);
+    const int left=int(sx),top=int(sy);
+    return {left,top,std::min(left+1,639),std::min(top+1,399),sx-left,sy-top};
+}
+template<class Pixel>
+static QRgb warpedPixel(int x,int y,double amplitude,double vertical,double seconds,const Pixel& pixel)
+{
+    const auto sample=warpSample(x,y,amplitude,vertical,seconds);
+    const double fx=sample.fx,fy=sample.fy;
+    const QRgb a=pixel(sample.left,sample.top),b=pixel(sample.right,sample.top);
+    const QRgb c=pixel(sample.left,sample.bottom),d=pixel(sample.right,sample.bottom);
+    const auto blend=[&](int va,int vb,int vc,int vd){return qRound((va*(1-fx)+vb*fx)*(1-fy)+(vc*(1-fx)+vd*fx)*fy);};
+    return qRgba(blend(qRed(a),qRed(b),qRed(c),qRed(d)),blend(qGreen(a),qGreen(b),qGreen(c),qGreen(d)),blend(qBlue(a),qBlue(b),qBlue(c),qBlue(d)),blend(qAlpha(a),qAlpha(b),qAlpha(c),qAlpha(d)));
 }
 
 static QImage warpRaster(const QImage& source, double amplitude, double vertical, double seconds, QColor background)
@@ -635,13 +691,7 @@ static QImage warpRaster(const QImage& source, double amplitude, double vertical
     // Extend edge pixels instead of wrapping unrelated opposite edges into the image.
     // Bilinear sampling preserves soft gradients at fractional wave offsets.
     for(int y=0;y<result.height();++y) for(int x=0;x<result.width();++x) {
-        const double sx=std::clamp(x-amplitude*std::sin(2*pi*(y/100.0+seconds)),0.0,double(source.width()-1));
-        const double sy=std::clamp(y-vertical*std::sin(2*pi*(x/100.0+seconds)),0.0,double(source.height()-1));
-        const int ix=int(sx),iy=int(sy);const double fx=sx-ix,fy=sy-iy;
-        const QRgb a=source.pixel(ix,iy),b=source.pixel(std::min(ix+1,source.width()-1),iy);
-        const QRgb c=source.pixel(ix,std::min(iy+1,source.height()-1)),d=source.pixel(std::min(ix+1,source.width()-1),std::min(iy+1,source.height()-1));
-        const auto blend=[&](int va,int vb,int vc,int vd){return qRound((va*(1-fx)+vb*fx)*(1-fy)+(vc*(1-fx)+vd*fx)*fy);};
-        result.setPixel(x,y,qRgba(blend(qRed(a),qRed(b),qRed(c),qRed(d)),blend(qGreen(a),qGreen(b),qGreen(c),qGreen(d)),blend(qBlue(a),qBlue(b),qBlue(c),qBlue(d)),blend(qAlpha(a),qAlpha(b),qAlpha(c),qAlpha(d))));
+        result.setPixel(x,y,warpedPixel(x,y,amplitude,vertical,seconds,[&](int px,int py){return source.pixel(px,py);}));
     }
     return result;
 }
@@ -651,6 +701,21 @@ QImage renderMask(const EffectLayer& layer, double seconds)
     auto mask=transformedMask(layer,effectTransform(layer).inverted()*effectTransform(layer,seconds));
     if ((layer.warp>0 || layer.warpY>0)) mask=warpRaster(mask,layer.warp,layer.warpY,seconds,Qt::black).convertToFormat(QImage::Format_Grayscale8);
     return mask;
+}
+
+QImage renderMaskPoints(const EffectLayer& layer,const QVector<QPoint>& points,double seconds)
+{
+    QImage image(QSize(points.size(),1),QImage::Format_Grayscale8);
+    const auto linked=preparedMask(layer,effectTransform(layer).inverted()*effectTransform(layer,seconds));
+    const auto pixel=[&](int x,int y){return layer.maskLinked ? linked(x,y) : layer.mask.constScanLine(y)[x];};
+    for(int i=0;i<points.size();++i) {
+        const auto point=points[i];
+        image.scanLine(0)[i]=point.x()<0 ? 0 : layer.maskLinked && (layer.warp>0 || layer.warpY>0)
+            ? uchar(qGray(warpedPixel(point.x(),point.y(),layer.warp,layer.warpY,seconds,
+                [&](int x,int y){const int gray=pixel(x,y);return qRgb(gray,gray,gray);})))
+            : pixel(point.x(),point.y());
+    }
+    return image;
 }
 
 // Palette loop colour at phase (loops per second x time), shared by rendered effects and Chase.
@@ -693,7 +758,7 @@ QRgb chaseColor(const EffectLayer& layer, double seconds)
     return qRgba(qRound(qRed(pixel)*coverage), qRound(qGreen(pixel)*coverage), qRound(qBlue(pixel)*coverage), qRound(qAlpha(pixel)*coverage));
 }
 
-static QImage renderAtTime(const EffectLayer& layer, double seconds)
+static QImage renderAtTime(const EffectLayer& layer, double seconds, const QVector<QPoint>* points = nullptr)
 {
     if (!std::isfinite(seconds) || seconds < 0 || seconds > 86400)
         throw std::invalid_argument("Preview time must be between 0 and 86400 seconds");
@@ -724,11 +789,32 @@ static QImage renderAtTime(const EffectLayer& layer, double seconds)
         for(auto& color:evaluated.gradientColors) color=shift(color);
 
     }
-    auto image = renderBaseEffect(evaluated, seconds);
+    QVector<QPoint> neighbours;
+    if(points && (layer.warp>0 || layer.warpY>0)) {
+        neighbours.reserve(points->size()*4);
+        for(const auto point:*points) {
+            if(point.x()<0){for(int i=0;i<4;++i)neighbours.append({-1,-1});continue;}
+            const auto sample=warpSample(point.x(),point.y(),layer.warp,layer.warpY,seconds);
+            neighbours.append({sample.left,sample.top});neighbours.append({sample.right,sample.top});
+            neighbours.append({sample.left,sample.bottom});neighbours.append({sample.right,sample.bottom});
+        }
+    }
+    auto image = renderBaseEffect(evaluated, seconds, neighbours.isEmpty() ? points : &neighbours);
     if(layer.effect==EffectKind::Paint && layer.cycleRate>0) {
         QPainter painter(&image); painter.setCompositionMode(QPainter::CompositionMode_SourceIn); painter.fillRect(image.rect(),evaluated.color);
     }
-    if ((layer.warp>0 || layer.warpY>0)) image=warpRaster(image,layer.warp,layer.warpY,seconds,Qt::transparent);
+    if ((layer.warp>0 || layer.warpY>0)) {
+        if(!points) image=warpRaster(image,layer.warp,layer.warpY,seconds,Qt::transparent);
+        else {
+            QImage warped(QSize(points->size(),1),QImage::Format_ARGB32_Premultiplied);
+            for(int i=0;i<points->size();++i) {
+                const auto point=points->at(i);int neighbour=0;
+                warped.setPixel(i,0,point.x()<0 ? 0 : warpedPixel(point.x(),point.y(),layer.warp,layer.warpY,seconds,
+                    [&](int,int){return image.pixel(i*4+neighbour++,0);}));
+            }
+            image=warped;
+        }
+    }
     if (layer.effect == EffectKind::Image && layer.hueShift != 0) {
         for (int y=0; y<image.height(); ++y) {
             auto* row = reinterpret_cast<QRgb*>(image.scanLine(y));
@@ -757,7 +843,7 @@ static QImage renderAtTime(const EffectLayer& layer, double seconds)
     return image;
 }
 
-QImage renderEffect(const EffectLayer& layer, double seconds)
+static QImage renderedEffect(const EffectLayer& layer, double seconds, const QVector<QPoint>* points)
 {
     validateEffect(layer);
     if (!std::isfinite(seconds) || seconds < 0 || seconds > 86400) throw std::invalid_argument("Invalid effect time");
@@ -766,15 +852,32 @@ QImage renderEffect(const EffectLayer& layer, double seconds)
         transparent.fill(Qt::transparent);
         return transparent; // Chase is composed over logical output addresses in LightingDocument.
     }
-    if (layer.trails == 0) return renderAtTime(layer, seconds);
-    QImage result(LightingDocument::canvasSize(), QImage::Format_ARGB32_Premultiplied); result.fill(Qt::transparent);
+    if (layer.trails == 0) return renderAtTime(layer, seconds, points);
+    QImage result(points ? QSize(points->size(),1) : LightingDocument::canvasSize(), QImage::Format_ARGB32_Premultiplied); result.fill(Qt::transparent);
     QPainter painter(&result);
     // Fixed temporal taps keep seeking reproducible and bound work independently of elapsed playback.
     for (int i=6; i>=0; --i) {
         const double time = seconds - layer.trails*i/6;
         if (time < 0) continue;
         painter.setOpacity(i == 0 ? 1 : (1-i/7.0)*0.35);
-        painter.drawImage(0,0,renderAtTime(layer,time));
+        painter.drawImage(0,0,renderAtTime(layer,time,points));
     }
     return result;
+}
+
+QImage renderEffect(const EffectLayer& layer, double seconds)
+{
+    return renderedEffect(layer,seconds,nullptr);
+}
+
+QImage renderEffectPoints(const EffectLayer& layer, const QVector<QPoint>& points, double seconds)
+{
+    for(const auto point:points) if(point.x()>=0 && !QRect(QPoint(0,0),LightingDocument::canvasSize()).contains(point))
+        throw std::invalid_argument("Point outside the effect canvas");
+    if(isGradient(layer.effect) || layer.effect==EffectKind::StaticColor)
+        return renderedEffect(layer,seconds,&points);
+    const auto raster=renderEffect(layer,seconds);
+    QImage atlas(QSize(points.size(),1),QImage::Format_ARGB32_Premultiplied);
+    for(int i=0;i<points.size();++i)atlas.setPixel(i,0,points[i].x()<0 ? 0 : raster.pixel(points[i]));
+    return atlas;
 }

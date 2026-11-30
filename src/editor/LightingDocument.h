@@ -156,6 +156,8 @@ public:
     // Per-instance wire order, opaque RGB over black; optional placement previews never mutate undo history.
     QMap<QUuid, QVector<QColor>> sampleComponents(const QImage& frame, const QVector<ComponentPlacement>* placements = nullptr) const;
     void assignChannel(const ChannelAssignment& assignment);
+    // Output without a canvas raster; shares address mapping and channel rules with frame sampling.
+    QMap<QUuid, QVector<QColor>> sampleChannels(double seconds, const QVector<ComponentPlacement>* placements = nullptr) const;
     QMap<QUuid, QVector<QColor>> sampleChannels(const QImage& frame, double seconds = 0, const QVector<ComponentPlacement>* placements = nullptr) const;
     // Colors each component shows in Layout, derived from the channel output: components sharing
     // output positions show the shared colors, native channels their first firmware color.
@@ -191,6 +193,7 @@ public:
 signals:
     void changed();
 private:
+    QMap<QUuid, QVector<QColor>> sampleChannelsImpl(const QImage& frame, double seconds, const QVector<ComponentPlacement>* placements, bool pointPath) const;
     QImage cachedRender(double seconds, const QUuid& channel) const;
     mutable QMap<QString,QImage> frameCache_;
     mutable quint64 frameRevision_ = std::numeric_limits<quint64>::max();

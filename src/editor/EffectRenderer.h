@@ -38,9 +38,12 @@ const QVector<EffectParameter>& advancedParameters();
 bool isParticle(EffectKind kind);
 QTransform effectTransform(const EffectLayer& layer, double seconds = 0);
 QImage renderMask(const EffectLayer& layer, double seconds);
+QImage renderMaskPoints(const EffectLayer& layer, const QVector<QPoint>& points, double seconds);
 QImage transformedMask(const EffectLayer& layer, const QTransform& transform);
 // One source raster, before layer masks/transparency/blending. No hardware I/O.
 QImage renderEffect(const EffectLayer& layer, double seconds = 0);
+// Premultiplied Nx1 atlas of containing raster pixels, before layer composition.
+QImage renderEffectPoints(const EffectLayer& layer, const QVector<QPoint>& points, double seconds = 0);
 // Chase lights output addresses directly; its colour still follows the palette loop, hue rotation and
 // pulse/breathe like every rendered effect (owner decision 2026-11-29, CodeRabbit PR #10). Premultiplied.
 QRgb chaseColor(const EffectLayer& layer, double seconds);

@@ -56,7 +56,7 @@ QStringList ServiceRuntime::loadBundle(const QJsonObject& bundle,bool save) {
     auto candidate=std::make_unique<LightingDocument>(catalog_,nullptr,profiles_);
     candidate->load(file.fileName(),definitions);
     // Validate the complete project before replacing either the running or persisted session.
-    const auto frames=prepareOutput(*candidate,candidate->render(time),time);
+    const auto frames=prepareOutput(*candidate,time);
     QSet<QString> valid;for(const auto& frame:frames)for(const auto& channel:frame.channels)valid.insert(key(frame,channel));
     auto paused=paused_;paused.intersect(valid);
     if(bundle.contains("paused")) {
@@ -262,7 +262,7 @@ ServiceRuntime::ScanResult ServiceRuntime::runScan(const Scan& scan,const Guard&
 QVector<OutputFrame> ServiceRuntime::framesFor(const QStringList& targets) const {
     if(simulation_ || !enabled_)return {};
     try {
-        auto frames=prepareOutput(*document_,document_->render(seconds()),seconds());
+        auto frames=prepareOutput(*document_,seconds());
         frames.removeIf([&](const OutputFrame& frame){return !targets.contains(frame.endpoint) || missing(frame.endpoint);});
         return frames;
     } catch(const std::exception&) {return {};} // applyScan prepares the same frames and reports the error.
@@ -363,7 +363,7 @@ void ServiceRuntime::applyScan(const ScanResult& result) {
         if(result.full)inUse_=result.blocked;
         else for(const auto& endpoint:result.targets)if(result.blocked.contains(endpoint))inUse_.insert(endpoint,result.blocked[endpoint]);else inUse_.remove(endpoint);
         for(const auto& endpoint:result.blocked.keys())retries_[endpoint]={0,uptime_.elapsed()+60000};
-        auto frames=prepareOutput(*document_,document_->render(seconds()),seconds());
+        auto frames=prepareOutput(*document_,seconds());
         frames.removeIf([&](const OutputFrame& frame){return inUse_.contains(frame.endpoint) || missing(frame.endpoint);});
         // Offline saved endpoints are omitted by connect_; retry them without resetting healthy hardware.
         retireAndWait([&](int i) {
@@ -403,7 +403,7 @@ void ServiceRuntime::tick() {
     // Rendering 30 frames per second for no connected device only costs CPU (audit 2026-11-14).
     if(!enabled_ || suspended_ || connections_.empty())return;
     try {
-        const auto time=seconds();auto frames=prepareOutput(*document_,document_->render(time),time);
+        const auto time=seconds();auto frames=prepareOutput(*document_,time);
         for(int i=0;i<int(connections_.size());++i)for(auto frame:frames)if(sameOutputScope(scopes_[i],frame)) {
             for(auto it=frame.channels.begin();it!=frame.channels.end();)if(paused_.contains(key(frame,*it)))it=frame.channels.erase(it);else ++it;
             const auto state=connections_[i]->status().state;

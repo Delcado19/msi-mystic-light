@@ -16,6 +16,34 @@ chains in their already-mapped wire order, converts opaque RGB to driver colors
 and includes native effect commands without sampling native channels. It does
 not open devices or call a driver. Scoped/custom-clock channels render locally.
 
+The service calls `prepareOutput(document, seconds)` instead. This uses the same
+channel sampling, clocks, targets, wire mapping, shared addresses, Identify overlay
+and transient-placement rules without requesting a composed canvas frame. Analytic
+sources (Static Color and every gradient/pattern) evaluate only containing raster
+pixels: a LED at `(x,y)` samples `(int(x),int(y))`, whose formula uses the pixel
+center `(int(x)+0.5,int(y)+0.5)`. Raster and point rendering share that formula and
+its per-frame palette/geometry preparation.
+
+Distinct sampled pixels compose as an Nx1 premultiplied address atlas with the
+same Qt blend modes, transparency, masks and group/container rules. Chase retains
+independent logical addresses even where sample positions coincide. Warp samples
+four clamped raster neighbours before bilinear interpolation; trails retain the
+same seven temporal taps and Qt opacity composition. Linked masks are transformed
+and, when requested, warped only at sampled points. Disabled masks do no linked
+mask work. QPainter sources (shapes, particles, Image, Paint and shape gradient
+fills) still render a canvas raster once per layer/local time per preparation call,
+then supply atlas pixels. Editor canvas rendering and the frame-taking overload
+remain raster paths; the portable OutputPanel continues to reuse its preview frame.
+
+`pointsMatchRaster` checks exact QRgb equality at 441 positions, one time per variant and
+motion/mask variant for every non-Chase effect, including the QPainter fallbacks.
+`pointOutputMatchesFrameSampling` compares whole documents: blend modes, groups, containers, channel targets,
+clocks, shared addresses, Chase, Identify and transient placements. The service
+contract test `patternTickSkipsRaster` checks the existing document frame cache
+through project preparation and actual timer ticks with a recording fake transport.
+These tests establish software equivalence for their fixtures, not physical LED
+colors or hardware timing.
+
 `OutputSession` is single-thread owned and synchronous. Its host must resolve
 process conflicts, present/obtain the required real-device output confirmation,
 revalidate discovery identity and explicitly open the selected exact path before
@@ -188,7 +216,7 @@ generation remains memory-only; transfer failures fault the endpoint. No RGB hel
 See HARDWARE_MODULES.md for qualification and remaining physical validation.
 
 Layout sampling uses LightingDocument::layoutBounds, derived from all physical
-LED positions (including transient placements). The 640x400 composite is mapped
+LED positions (including transient placements). The virtual 640x400 canvas is mapped
 onto this growing world rectangle for both preview and output, so moved components
 remain lit beyond the old edges. Global bounds are shared across endpoint and
 channel-scoped renders. Changing the bounds also changes peers' sample positions.

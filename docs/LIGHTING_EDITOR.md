@@ -713,7 +713,11 @@ paths identify intended targets, not verified connections or permission to write
 
 `sampleChannels(frame, seconds)` returns software channel samples in physical wire
 order. Default channels share the supplied composition; scoped layers or custom
-clocks render a channel-specific composition before sampling.
+clocks render a channel-specific composition before sampling. The overload
+`sampleChannels(seconds)` uses the same channel/address rules with point atlases
+for service output; analytic effects and linked masks evaluate only sampled pixels,
+while QPainter sources retain their raster fallback. Both paths sample the same
+containing raster pixel and preserve premultiplied RGB over black.
 
 ## Channel targets and clocks (schema 9)
 

@@ -151,6 +151,8 @@ class EditorTest : public QObject {
     Q_OBJECT
     QTemporaryDir settingsDirectory_;
 private slots:
+    void pointsMatchRaster();
+    void pointOutputMatchesFrameSampling();
     void initTestCase() {
         QVERIFY(settingsDirectory_.isValid());
         QCoreApplication::setOrganizationName("LightingStudioTests");
@@ -396,6 +398,91 @@ private slots:
     void scrollbarExactFit();
     void advancedControls();
 };
+
+void EditorTest::pointsMatchRaster()
+{
+    // The service evaluates only the sampled pixels (2026-11-30); they must equal the editor raster bit for bit.
+    QVector<QPoint> points;
+    for(int y=0;y<21;++y) for(int x=0;x<21;++x) points.append({x*639/20,y*399/20});
+    const QStringList variants{"plain","rotated+spin","drift","zoom","warp+warpY","trails","pulse+breathe",
+        "hueShift","cycleRate","clipToFrame","transparency","mask","linked spin","linked warp","gradient fill","combined","disabled linked mask"};
+    for(const auto& definition:effectDefinitions()) {
+        if(definition.kind==EffectKind::Chase) continue;
+        for(int variant=0;variant<variants.size();++variant) {
+            const double seconds=QVector<double>{0.0,.4,7.3,1234.5}[variant%4];
+            auto effect=LightingDocument::effectDefaults(definition.kind);
+            effect.color=QColor(219,37,93,179);effect.secondaryColor=QColor(19,181,231,113);
+            effect.gradientColors={effect.color,QColor(71,219,43,207),effect.secondaryColor};
+            effect.gradientPositions={0,.31,1};
+            effect.image=QImage(640,400,QImage::Format_ARGB32_Premultiplied);effect.image.fill(effect.color);
+            switch(variant) {
+            case 1:effect.rotation=37;effect.spin=19;break;
+            case 2:effect.driftX=73;effect.driftY=-41;break;
+            case 3:effect.zoom=63;break;
+            case 4:effect.warp=23;effect.warpY=17;break;
+            case 5:effect.trails=.8;break;
+            case 6:effect.pulse=.7;effect.breathe=.3;break;
+            case 7:effect.hueShift=83;break;
+            case 8:effect.cycleRate=.37;effect.colorCyclePositions={0,.23,1};break;
+            case 9:effect.clipToFrame=true;effect.center={19,27};effect.rotation=31;break;
+            case 10:effect.transparency=30;break;
+            case 16:effect.maskEnabled=false;effect.maskLinked=true;effect.mask.fill(0);effect.spin=19;effect.warp=17;break;
+            case 14:effect.gradientFill=isShape(effect.effect);break;
+            case 15:effect.rotation=37;effect.spin=19;effect.zoom=63;effect.warp=23;effect.warpY=17;
+                effect.driftX=73;effect.driftY=-41;effect.trails=.8;effect.clipToFrame=true;break;
+            case 11:case 12:case 13:
+                LightingDocument::gradientMask(effect.mask,{17,23},{597,359});
+                effect.maskLinked=variant!=11;effect.spin=variant==12 ? 31 : 0;
+                if(variant==13){effect.warp=23;effect.warpY=17;}break;
+            }
+            const auto raster=renderEffect(effect,seconds);
+            const auto atlas=renderEffectPoints(effect,points,seconds);
+            QCOMPARE(atlas.size(),QSize(points.size(),1));
+            const auto maskRaster=renderMask(effect,seconds);
+            const auto maskAtlas=renderMaskPoints(effect,points,seconds);
+            for(int i=0;i<points.size();++i) {
+                const auto message=QString("%1 %2 t=%3 pixel=(%4,%5)").arg(definition.id,variants[variant]).arg(seconds).arg(points[i].x()).arg(points[i].y());
+                QVERIFY2(atlas.pixel(i,0)==raster.pixel(points[i]),qPrintable(message));
+                QVERIFY2(maskAtlas.pixel(i,0)==maskRaster.pixel(points[i]),qPrintable("mask "+message));
+            }
+        }
+    }
+}
+
+void EditorTest::pointOutputMatchesFrameSampling() try
+{
+    for(int count:{2,5}) for(auto blend:{LayerBlend::Normal,LayerBlend::Multiply,LayerBlend::Screen,LayerBlend::Overlay})
+    for(int scenario=0;scenario<3;++scenario) {
+        auto parts=catalog();parts["test.strip"].positions[1]={0,0};
+        parts["test.strip"].positions.append({2,0});parts["test.strip"].mapping.append(1);parts["test.strip"].addressCount=3;
+        LightingDocument doc(parts,nullptr,{channelProfile()});
+        const auto first=doc.addComponent("test.strip"),second=doc.addComponent("test.strip");
+        ChannelAssignment a;a.profileId="test.device";a.endpoint="fixture:first";a.channelId="Direct";
+        a.software=true;a.placements={first,second};a.starts.insert(first,3);a.starts.insert(second,4);doc.assignChannel(a);
+        auto b=a;b.id=QUuid::createUuid();b.endpoint="fixture:second";b.placements={doc.addComponent("test.strip")};b.starts.clear();
+        if(scenario>0){b.timeScale=.37;b.timeOffset=7.3;}doc.assignChannel(b);
+        for(int i=0;i<count;++i)doc.addLayer(i%2 ? EffectKind::Plasma : EffectKind::Pinwheel);
+        doc.edit("Point parity fixture",[&](auto& state){
+            state.placements[1].origin={479,301};state.placements[1].rotation=37;
+            for(auto& effect:state.layers){effect.blend=blend;effect.transparency=30;effect.maskLinked=true;effect.spin=17;
+                LightingDocument::gradientMask(effect.mask,{17,23},{597,359});}
+            if(scenario==1 || scenario==2){state.layers[1].parentId=state.layers[0].id;
+                if(scenario==2){state.layers[0].container=true;state.layers[0].effect=EffectKind::Paint;}}
+            state.layers[0].allChannels=false;state.layers[0].channelTargets={a.id};
+            if(scenario==0){state.layers.last().effect=EffectKind::Circle;state.layers.last().gradientFill=true;}
+            if(scenario==2){state.layers.last().effect=EffectKind::Chase;state.layers.last().chaseLength=1;state.layers.last().chaseSpeed=3;}
+        });
+        for(double seconds:{7.3}) {
+            QCOMPARE(doc.sampleChannels(seconds),doc.sampleChannels(doc.render(seconds),seconds));
+            doc.setIdentifyPlacement(first);
+            auto preview=doc.state().placements;preview[0].origin={-73,431};preview[0].rotation=61;
+            QCOMPARE(doc.sampleChannels(seconds,&preview),doc.sampleChannels(doc.render(seconds),seconds,&preview));
+            preview.removeAt(1);
+            QCOMPARE(doc.sampleChannels(seconds,&preview),doc.sampleChannels(doc.render(seconds),seconds,&preview));
+            doc.setIdentifyPlacement({});
+        }
+    }
+} catch(const std::exception& error) { QFAIL(error.what()); }
 
 void EditorTest::periodicEffectsAndGradientStops()
 {
