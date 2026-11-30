@@ -198,6 +198,11 @@ any scan result (offline planning, discovery off) every component shows. Merely
 selecting or attaching components never starts output. A running output session
 monitors endpoint presence independently of these rescans.
 
+Selection on the Layout canvas (2026-11-30): a white-on-dark frame 6 screen pixels around the housing that turns
+with the part, white corner grips (resize about the opposite corner) and a round grip (rotate), each with its own
+cursor. The housing itself always moves the part, also where a small part's grips overlap it. Header tabs and chips
+keep their screen size at every zoom; a header group shows corner marks and its full frame on hover or selection.
+
 ## Layers and masks
 
 New layer is an ordinary transparent paint source; New group is a container without
@@ -462,8 +467,8 @@ words, for example "LED 1-6: decides the shared colors" or
 Devices whose LEDs overlap share those outputs: the device higher in the list
 supplies the colors, because the hardware can show only one color per LED.
 Layout shows the same: devices on a shared header display their LED numbers
-(same number = same color), the supplying device is labelled **Color source**
-and the others **Same as #2** or, for a partial overlap, **LEDs 1-6 same as ...**.
+(same number = same color); on the canvas the supplying device carries its number (**#1**) and the others a
+chip **= #1** or, for a partial overlap, **1-6 = #1**. Pointing at a chip shows the full sentence.
 Moving a device that only repeats colors therefore does not change its colors.
 LEDs that no device covers are sent as black. The used range, not the sum of the
 devices, must fit the connector capacity.
@@ -1148,8 +1153,8 @@ fan photo) and light panels (`wall_panel_fv`) and SSD heatsinks (`ssd_cooler_fv`
 (fans, case lighting, PSU shrouds, GPU holders, light towers, other)
 draw a straight row of LEDs as a strip; a water block or case never does (owner report
 2026-11-28: the Corsair GPU water block was drawn as a strip).
-The Layout canvas shows the same photos at full strength (owner 2026-11-29; before, it drew only
-the SVG drawings and the newer categories fell back to the generic symbol). A part without its own
+The Layout canvas shows the same photos at 60 % brightness and one fifth of their saturation, opaque (owner
+2026-11-30: their own rainbow outshone the sampled LEDs); Devices and Attach keep the original. A part without its own
 housing frame grows to the photo's aspect around its LEDs, as in Devices, so a case that lights only
 a narrow front strip shows the whole case. LED strips keep their tiled drawing. A light panel with a single
 address (the Nanoleaf Panel profile drives a whole set as one color) keeps a minimum of 6x6 grid units,

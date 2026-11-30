@@ -179,13 +179,12 @@ NVAPI targets even when unavailable, with no duplicated header rows.
 
 The worker/session path owns the qualified NVAPI transport adapter. Module creation
 and proof generation remain memory-only. The GPU lighting handshake occurs when
-the worker opens that actual endpoint. Presence checks enumerate PCI without
-changing lighting. IOShield uses volatile shared-color `0x50` updates, preserving
+the worker opens that actual endpoint. HID presence checks read Windows' list of HID interface paths and open no
+device (2026-11-30); RAM and GPU endpoints have no presence check, a failed write faults them. IOShield uses volatile shared-color `0x50` updates, preserving
 other successfully applied MSI zone settings. RAM now uses a worker-owned direct
 PawnIO transport, approved by the user on 2026-10-24. GUI discovery verifies ENE
 identity first; worker opening re-verifies it before volatile color output. Proof
-generation remains memory-only; passive presence checks use the verified inventory
-and transfer failures fault the endpoint. No RGB helper or socket is started.
+generation remains memory-only; transfer failures fault the endpoint. No RGB helper or socket is started.
 See HARDWARE_MODULES.md for qualification and remaining physical validation.
 
 Layout sampling uses LightingDocument::layoutBounds, derived from all physical

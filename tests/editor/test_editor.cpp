@@ -38,6 +38,7 @@
 #include <QVariantAnimation>
 #include <QLabel>
 #include <QStatusBar>
+#include <QLayout>
 #include <QFileSystemWatcher>
 #include <QApplication>
 #include <QDir>
@@ -260,6 +261,10 @@ private slots:
     void recreatedComponentFolderIsWatched();
     void clippedGradientWrapsWithoutSeam();
     void aioCatalog();
+    void layoutSelectionChrome();
+    void layoutLabelsKeepScreenSize();
+    void layoutInspectorWithoutSelection();
+    void layoutPhotosAreMuted();
     void componentEditor();
     void componentDraftOperations();
     void componentDraftLayers();
@@ -1319,6 +1324,111 @@ void EditorTest::recreatedComponentFolderIsWatched()
     QFile bad(folder+"/broken.json"); QVERIFY(bad.open(QIODevice::WriteOnly)); bad.write("{"); bad.close();
     QTRY_VERIFY2(window.statusBar()->currentMessage().contains("broken.json"),qPrintable(window.statusBar()->currentMessage()));
     window.document().history()->setClean();
+}
+
+namespace {
+// The selection frame the canvas draws: 6 screen pixels around the housing and its LEDs, turned with the part.
+QPolygonF frameOf(const LightingCanvas& canvas,const ComponentPlacement& placement,const ComponentDefinition& definition)
+{
+    auto body=hardwareBodyBounds(definition);
+    for(int i=0;i<definition.positions.size();++i) if(!definition.nonPhysicalSlots.contains(definition.mapping.value(i)))
+        body=body.united(QRectF(definition.positions[i],QSizeF(.0005,.0005)));
+    QTransform size; size.scale(20*placement.scale.width(),20*placement.scale.height());
+    QTransform place; place.translate(placement.origin.x(),placement.origin.y()); place.rotate(placement.rotation);
+    const double zoom=canvas.viewportPoint({1,0}).x()-canvas.viewportPoint({0,0}).x(), pad=6/zoom;
+    return place.map(QPolygonF(size.mapRect(body).adjusted(-pad,-pad,pad,pad)));
+}
+}
+void EditorTest::layoutSelectionChrome()
+{
+    // Owner review 2026-11-30: the light blue frame vanished on colourful effects (median contrast 1.3:1), stayed axis
+    // aligned on a rotated part and sat far off the housing. It is two-tone, 6 px around the housing and turns with it.
+    for(const auto& color:{QColor(Qt::white),QColor(Qt::black),QColor("#a9c2ff")}) {
+        LightingDocument document(shippedCatalog()); const auto id=document.addComponent("corsair.nautilus-240-rs-argb");
+        document.addLayer(EffectKind::StaticColor);
+        document.edit("Fixture",[&](auto& state){state.placements[0].origin={260,160};state.layers[0].color=color;});
+        LightingCanvas canvas(document,LightingCanvas::Context::Layout); canvas.resize(1000,700); canvas.show(); QVERIFY(QTest::qWaitForWindowExposed(&canvas));
+        canvas.setPreviewFrame(document.render(),0); canvas.fitToView(); canvas.select(id); canvas.repaint();
+        const auto frame=frameOf(canvas,document.state().placements[0],document.catalog()["corsair.nautilus-240-rs-argb"]);
+        const auto image=canvas.grab().toImage(); const double dpr=image.devicePixelRatio();
+        const auto a=canvas.viewportPoint(frame[0]),b=canvas.viewportPoint(frame[3]); const QPointF middle=(a+b)/2+QPointF(0,30);
+        double dark=1,light=0; for(int dx=-4;dx<=4;++dx) { const auto c=image.pixelColor(((middle+QPointF(dx,0))*dpr).toPoint()); dark=std::min(dark,double(c.lightnessF())); light=std::max(light,double(c.lightnessF())); }
+        QVERIFY2(dark<.25 && light>.8,qPrintable(QString("%1: %2..%3").arg(color.name()).arg(dark).arg(light)));
+        // Grips are white with a dark edge, on every background.
+        QVERIFY(image.pixelColor((a*dpr).toPoint()).lightnessF()>.8);
+        // Resize at a corner, rotate at the round grip; the Layout canvas showed an arrow for both.
+        QTest::mouseMove(&canvas,a.toPoint()); QCoreApplication::processEvents(); QCOMPARE(canvas.cursor().shape(),Qt::SizeFDiagCursor);
+        const auto top=(canvas.viewportPoint(frame[0])+canvas.viewportPoint(frame[1]))/2-QPointF(0,24);
+        QTest::mouseMove(&canvas,top.toPoint()); QCoreApplication::processEvents(); QCOMPARE(canvas.cursor().shape(),Qt::BitmapCursor);
+        document.edit("Rotate",[](auto& state){state.placements[0].rotation=30;}); canvas.fitToView(); canvas.repaint();
+        const auto turned=frameOf(canvas,document.state().placements[0],document.catalog()["corsair.nautilus-240-rs-argb"]);
+        const auto after=canvas.grab().toImage();
+        for(int i=0;i<4;++i) QVERIFY(after.pixelColor((canvas.viewportPoint(turned[i])*dpr).toPoint()).lightnessF()>.8);
+        // Dragging a turned corner scales about the opposite one.
+        const auto from=canvas.viewportPoint(turned[2]),to=canvas.viewportPoint(turned[0]+(turned[2]-turned[0])*1.5);
+        QMouseEvent press(QEvent::MouseButtonPress,from,canvas.mapToGlobal(from.toPoint()),Qt::LeftButton,Qt::LeftButton,Qt::AltModifier);QApplication::sendEvent(&canvas,&press);
+        QMouseEvent release(QEvent::MouseButtonRelease,to,canvas.mapToGlobal(to.toPoint()),Qt::LeftButton,Qt::NoButton,Qt::AltModifier);QApplication::sendEvent(&canvas,&release);
+        QVERIFY2(qAbs(document.state().placements[0].scale.width()-1.5)<.01,qPrintable(QString::number(document.state().placements[0].scale.width())));
+        document.history()->setClean();
+    }
+}
+
+void EditorTest::layoutLabelsKeepScreenSize()
+{
+    // Owner review 2026-11-30: header tabs and shared-colour tags grew with the zoom, and "Same as #1" named a number
+    // shown nowhere. They keep their size; the source carries its number, the sentence appears on hover.
+    QCOMPARE(sharedColorChip(chainSharing({6,6},{1,1})[1],1,{"Fan #1","Fan #2"}),QString("= #1"));
+    QCOMPARE(sharedColorChip(chainSharing({6,15},{1,1})[1],1,{"Fan #1","Strip"}),QString("1-6 = #1"));
+    QCOMPARE(sharedColorChip(chainSharing({6,15},{1,1})[1],1,{"Fan","Strip"}),QString("1-6"));
+    LightingDocument document(catalog(),nullptr,{channelProfile()});
+    const auto first=document.addComponent("test.strip"),second=document.addComponent("test.strip");
+    document.edit("Spread",[](auto& state){state.placements[0].origin={60,120};state.placements[1].origin={300,120};});
+    ChannelAssignment assignment;assignment.profileId="test.device";assignment.endpoint="test";assignment.channelId="Direct";assignment.software=true;assignment.placements={first,second};assignment.starts={{first,1},{second,1}};document.assignChannel(assignment);
+    const auto chips=document.sharedColorNotes(true);
+    QCOMPARE(chips.value(first),QString("#1")); QCOMPARE(chips.value(second),QString("= #1"));
+    LightingCanvas canvas(document,LightingCanvas::Context::Layout); canvas.resize(1200,800); canvas.show(); QVERIFY(QTest::qWaitForWindowExposed(&canvas));
+    QList<int> widths;
+    for(const double factor:{1.0,1.6}) {
+        canvas.fitToView(); canvas.zoomBy(.5*factor); canvas.repaint(); const auto image=canvas.grab().toImage(); int count=0;
+        for(int y=0;y<image.height();++y) for(int x=0;x<image.width();++x) if(image.pixelColor(x,y)==QColor("#1a2130")) ++count;
+        widths.append(count);
+    }
+    QVERIFY2(widths[0]>500 && qAbs(widths[0]-widths[1])<widths[0]*.06,qPrintable(QString("%1 vs %2").arg(widths[0]).arg(widths[1])));
+    document.history()->setClean();
+}
+
+void EditorTest::layoutInspectorWithoutSelection()
+{
+    // Owner screenshot 2026-11-30: a second help text was cut off and two disabled buttons stood there without a selection.
+    LightingWindow window(catalog(),[]{return QVector<ProfileCandidate>{};},nullptr,{});
+    const auto id=window.document().addComponent("test.strip"); window.show(); QVERIFY(QTest::qWaitForWindowExposed(&window));
+    window.findChild<QAction*>("workspaceLayout")->trigger(); auto* canvas=window.findChild<LightingCanvas*>("layoutCanvas"); canvas->select({}); QTest::qWait(100);
+    auto* edit=window.findChild<QPushButton*>("editLayoutLeds"); auto* remove=window.findChild<QPushButton*>("removeComponent");
+    QVERIFY(!edit->isVisible()); QVERIFY(!remove->isVisible());
+    QVERIFY(window.grab().save(artifactDirectory()+"/layout-inspector-empty.png"));
+    int hints=0; for(auto* label:edit->parentWidget()->findChildren<QLabel*>()) if(label->isVisible() && label->wordWrap()) {
+        ++hints; QVERIFY2(label->height()>=label->heightForWidth(label->width()),qPrintable(QString("%1x%2 needs %3, panel %4 min %5 viewport %6").arg(label->width()).arg(label->height()).arg(label->heightForWidth(label->width())).arg(label->parentWidget()->height()).arg(label->parentWidget()->minimumHeight()).arg(label->parentWidget()->parentWidget()->height()))); }
+    QCOMPARE(hints,1);
+    canvas->select(id); QCoreApplication::processEvents(); QVERIFY(edit->isVisible()); QVERIFY(remove->isVisible());
+    // Stale layout geometry squeezed every text in this panel; nothing may be cut at the smallest window either.
+    for(const QSize size:{QSize(1060,680),QSize(1440,900)}) for(const bool selected:{true,false}) {
+        window.resize(size); canvas->select(selected ? id : QUuid{}); QTest::qWait(60);
+        for(auto* label:edit->parentWidget()->findChildren<QLabel*>()) if(label->isVisible()) QVERIFY2(label->height()>=(label->wordWrap() ? label->heightForWidth(label->width()) : label->sizeHint().height()),qPrintable(label->text()));
+    }
+    window.document().history()->setClean();
+}
+
+void EditorTest::layoutPhotosAreMuted()
+{
+    // Owner decision 2026-11-30: the photos' own rainbow outshone the sampled LEDs; Layout shows them at 60 % brightness
+    // and desaturated, opaque as before. Devices and the Attach dialog keep the original.
+    const auto part=shippedCatalog().value("corsair.nautilus-240-rs-argb"); const auto photo=hardwarePreviewPhoto(part);
+    QImage image(photo.size(),QImage::Format_ARGB32_Premultiplied); image.fill(Qt::transparent);
+    { QPainter painter(&image); painter.scale(photo.width()/part.housing.width(),photo.height()/part.housing.height()); painter.translate(-part.housing.topLeft()); drawHardwareLayoutArtwork(painter,part); }
+    const auto original=photo.toImage(); double before=0,after=0,vivid=0,muted=0; int opaque=0;
+    for(int y=0;y<original.height();y+=3) for(int x=0;x<original.width();x+=3) { const auto a=original.pixelColor(x,y),b=image.pixelColor(x,y); if(a.alpha()<250) continue;
+        ++opaque; QVERIFY(b.alpha()>200); before+=qGray(a.rgb()); after+=qGray(b.rgb()); vivid+=std::max({a.red(),a.green(),a.blue()})-std::min({a.red(),a.green(),a.blue()}); muted+=std::max({b.red(),b.green(),b.blue()})-std::min({b.red(),b.green(),b.blue()}); }
+    QVERIFY(opaque>1000); QVERIFY2(qAbs(after/before-.6)<.05,qPrintable(QString::number(after/before))); QVERIFY2(muted/vivid<.4,qPrintable(QString::number(muted/vivid)));
 }
 
 void EditorTest::aioCatalog()
@@ -5410,11 +5520,12 @@ void EditorTest::workspaceNavigation()
     QTest::mouseClick(&canvas,Qt::LeftButton,Qt::NoModifier,{canvas.width()-176,canvas.height()-110});
     QCOMPARE(canvas.canvasPoint({450,300}),fitted);canvas.select(id);
     // Bottom-right resize keeps the opposite corner fixed rather than expanding symmetrically.
-    const auto anchor=canvas.viewportPoint({185,165});
-    const auto from=canvas.viewportPoint({255.01,195.01}).toPoint();
+    const auto frame=frameOf(canvas,document.state().placements[0],document.catalog()["test.strip"]);
+    const auto anchor=canvas.viewportPoint(frame[0]);
+    const auto from=canvas.viewportPoint(frame[2]).toPoint();
     QTest::mousePress(&canvas,Qt::LeftButton,Qt::NoModifier,from);QTest::mouseMove(&canvas,from+QPoint(70,30));QTest::mouseRelease(&canvas,Qt::LeftButton,Qt::NoModifier,from+QPoint(70,30));
     const auto placed=document.state().placements[0];QVERIFY(placed.scale.width()>1);
-    const auto fixed=placed.origin+(QPointF(185,165)-QPointF(200,180))*placed.scale.width();
+    const auto fixed=placed.origin+(frame[0]-QPointF(200,180))*placed.scale.width();
     QVERIFY(QLineF(canvas.viewportPoint(fixed),anchor).length()<2);
     document.history()->undo();QCOMPARE(document.state().placements[0].origin,QPointF(200,180));
     canvas.zoomBy(3);canvas.repaint();QVERIFY(horizontal->isVisible());QVERIFY(vertical->isVisible());
@@ -5470,7 +5581,7 @@ void EditorTest::anchoredResize()
     LightingDocument document(catalog());const auto id=document.addComponent("test.strip");
     document.edit("Resize fixture",[](auto& state){state.placements[0].origin={200,180};});
     LightingCanvas canvas(document,LightingCanvas::Context::Layout);canvas.resize(900,640);canvas.show();QVERIFY(QTest::qWaitForWindowExposed(&canvas));canvas.fitToView();canvas.select(id);canvas.repaint();
-    const QVector<QPointF> corners{{185,165},{255.01,165},{255.01,195.01},{185,195.01}};
+    const auto corners=frameOf(canvas,document.state().placements[0],document.catalog()["test.strip"]);
     const auto fixed=corners[(corner+2)%4],from=corners[corner],to=fixed+(from-fixed)*factor;
     const auto a=canvas.viewportPoint(from),b=canvas.viewportPoint(to);
     QMouseEvent press(QEvent::MouseButtonPress,a,canvas.mapToGlobal(a.toPoint()),Qt::LeftButton,Qt::LeftButton,Qt::NoModifier);QApplication::sendEvent(&canvas,&press);
@@ -5498,12 +5609,12 @@ void EditorTest::protectedGroupLabels()
     document.edit("At origin",[](auto& state){state.placements[0].origin={0,0};});
     ChannelAssignment assignment;assignment.profileId="test.device";assignment.endpoint="test";assignment.channelId="Direct";assignment.software=true;assignment.placements={id};document.assignChannel(assignment);
     LightingCanvas canvas(document,LightingCanvas::Context::Layout);canvas.resize(900,640);canvas.show();QVERIFY(QTest::qWaitForWindowExposed(&canvas));canvas.fitToView();canvas.repaint();
-    const QPointF labelInterior(-16,-25-canvas.fontMetrics().height()-4);
-    const auto screen=canvas.viewportPoint(labelInterior).toPoint();
     const auto image=canvas.grab().toImage();
     // QPixmap::grab uses physical pixels on high-DPI Windows monitors; widget coordinates stay logical.
     const auto pixel=[&](QPoint point){return image.pixelColor((QPointF(point)*image.devicePixelRatio()).toPoint());};
-    QVERIFY(screen.y()>=48);QCOMPARE(pixel(screen),QColor("#202735"));
+    int tab=0,covered=0;
+    for(int y=0;y<canvas.height();++y)for(int x=0;x<canvas.width();++x)if(pixel({x,y})==QColor("#1a2130"))++(y<48 ? covered : tab);
+    QVERIFY2(tab>200 && !covered,qPrintable(QString("%1 / %2").arg(tab).arg(covered)));
     QCOMPARE(pixel({150,45}),QColor("#06101E"));
 }
 
@@ -5801,9 +5912,10 @@ void EditorTest::layoutPresentationFixes()
     QVERIFY(QTest::qWaitForWindowExposed(&canvas));canvas.select(id);canvas.grab();
     const auto image=canvas.grab().toImage();
     // At 90 degrees the grip is right of the body; the same location must also accept rotation input.
-    const auto grip=canvas.viewportPoint({289,200});
-    const auto pixel=image.pixelColor((canvas.viewportPoint({283,200})*image.devicePixelRatio()).toPoint());
-    QVERIFY(pixel.blue()>pixel.red());
+    const auto frame=frameOf(canvas,document.state().placements[0],strip);
+    const auto side=(canvas.viewportPoint(frame[0])+canvas.viewportPoint(frame[1]))/2;
+    const auto grip=side+QPointF(24,0);
+    QVERIFY(image.pixelColor((grip*image.devicePixelRatio()).toPoint()).lightnessF()>.8);
     QTest::mousePress(&canvas,Qt::LeftButton,Qt::AltModifier,grip.toPoint());
     QTest::mouseMove(&canvas,canvas.viewportPoint({250,239}).toPoint());
     QTest::mouseRelease(&canvas,Qt::LeftButton,Qt::AltModifier,canvas.viewportPoint({250,239}).toPoint());
@@ -6183,8 +6295,9 @@ void EditorTest::singleZoneGpuArtwork()
     const auto center=canvas.viewportPoint({80,80});
     for(int y=qRound(center.y()-30);y<qRound(center.y()+30);++y)for(int x=qRound(center.x()-65);x<qRound(center.x()+65);++x) {
         const auto color=image.pixelColor((QPointF(x,y)*image.devicePixelRatio()).toPoint());
-        // Owner 2026-11-29: Layout shows the GPU photo (colored fans) instead of the grey SVG outline.
-        if(color.hsvSaturation()>100 && color.value()>100)++outlines;
+        // Owner 2026-11-29: Layout shows the GPU photo (colored fans) instead of the grey SVG outline; muted since
+        // 2026-11-30 (60 % brightness, 1/5 of the saturation).
+        if(color.hsvSaturation()>20 && color.value()>60)++outlines;
     }
     QVERIFY2(outlines>100,qPrintable(QString::number(outlines)));QCOMPARE(document.componentPoints(document.state().placements[0]),before);
     QVERIFY(canvas.grab().save(artifactDirectory()+"/single-zone-aero.png"));document.history()->setClean();

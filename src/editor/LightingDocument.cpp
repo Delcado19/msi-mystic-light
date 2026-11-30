@@ -862,7 +862,7 @@ bool LightingDocument::hasSoftwareChannel(const QUuid& placement) const
     return false;
 }
 
-QMap<QUuid, QString> LightingDocument::sharedColorNotes() const
+QMap<QUuid, QString> LightingDocument::sharedColorNotes(bool chips) const
 {
     QMap<QUuid, QString> result;
     for (const auto& assignment : state_.assignments) {
@@ -877,12 +877,12 @@ QMap<QUuid, QString> LightingDocument::sharedColorNotes() const
         const auto sharing = chainSharing(counts, starts);
         for (int item = 0; item < sharing.size(); ++item) {
             const auto note = sharedColorNote(sharing[item], item, names, true);
-            if (!note.isEmpty()) result.insert(assignment.placements[item], note);
+            if (!note.isEmpty()) result.insert(assignment.placements[item], chips ? sharedColorChip(sharing[item], item, names) : note);
         }
         for (int item = 0; item < sharing.size(); ++item)
             for (const auto& run : sharing[item])
                 if (run.source != item && !result.contains(assignment.placements[run.source]))
-                    result.insert(assignment.placements[run.source], "Color source");
+                    result.insert(assignment.placements[run.source], chips ? componentNumber(names[run.source]) : QString("Color source"));
     }
     return result;
 }

@@ -9,6 +9,8 @@
 #include <QMouseEvent>
 #include <QWheelEvent>
 #include <QKeyEvent>
+#include <QCursor>
+#include <QPixmap>
 #include <QPainter>
 #include <QPushButton>
 #include <QToolButton>
@@ -125,8 +127,15 @@ void LightingCanvas::fitToView()
         previewBounds_=document_.layoutBounds();
         zoom_=std::clamp(std::min((width()-60)/previewBounds_.width(),(height()-64)/previewBounds_.height()),.001,2.0);
     } else {
-        const auto bounds=context_==Context::Layout ? navigationBounds() : QRectF(QPointF(),document_.layoutBounds().size());
-        zoom_=std::clamp(std::min((width()-80)/bounds.width(),(height()-100)/bounds.height()),0.001,4.0);
+        auto bounds=QRectF(QPointF(),document_.layoutBounds().size());
+        // Labels keep their screen size, so their canvas extent depends on the zoom being searched; starting at 1 keeps
+        // the result independent of the current view.
+        zoom_=1;
+        for(int pass=0;pass<(context_==Context::Layout ? 8 : 1);++pass) {
+            if(context_==Context::Layout)bounds=navigationBounds();
+            zoom_=std::clamp(std::min((width()-80)/bounds.width(),(height()-100)/bounds.height()),0.001,4.0);
+        }
+        if(context_==Context::Layout)bounds=navigationBounds();
         pan_=context_==Context::Layout ? (QPointF(320,200)-bounds.center())*zoom_ : QPointF();
     }
     update();
@@ -192,6 +201,59 @@ QVector<QPointF> LightingCanvas::componentPoints(const ComponentPlacement& place
     return document_.componentPoints(placement);
 }
 
+namespace {
+// Canvas chrome (owner review 2026-11-30): a colourful effect lies under every line, so each one is light on dark.
+const QColor selectionLine("#f4f8ff");
+template<class Draw> void twoTone(QPainter& painter,double zoom,const QColor& light,double width,Draw draw)
+{
+    painter.setPen(QPen(QColor(8,14,26,255),(width+3)/zoom));draw();
+    painter.setPen(QPen(light,width/zoom));draw();
+}
+// One grip everywhere: 8 px white with a dark edge, accent under the pointer. The hit area stays 24 px.
+void drawGrip(QPainter& painter,QPointF at,bool round,bool hot,double zoom)
+{
+    painter.setPen(QPen(QColor(8,14,26),1.5/zoom));painter.setBrush(hot ? studioThemeColor("@accent") : QColor(Qt::white));
+    const double half=(round ? 5 : 4)/zoom;
+    if(round)painter.drawEllipse(at,half,half);else painter.drawRect(QRectF(at-QPointF(half,half),QSizeF(2*half,2*half)));
+    painter.setBrush(Qt::NoBrush);
+}
+enum class TagMark { None, Grip, Link };
+// Header tab, shared-colour chip and component name: one shape, drawn in screen pixels.
+void paintTag(QPainter& painter,const QRectF& area,const QString& text,const QFont& font,TagMark mark,bool active)
+{
+    painter.save();
+    const auto box=painter.transform().mapRect(area);painter.resetTransform();painter.setRenderHint(QPainter::Antialiasing);
+    painter.setPen(QPen(active ? studioThemeColor("@accent") : QColor(255,255,255,46),1));painter.setBrush(QColor("#1a2130"));
+    painter.drawRoundedRect(box.adjusted(.5,.5,-.5,-.5),5,5);
+    const QColor ink("#dce7ff");double left=box.left()+6;
+    if(mark==TagMark::Grip) {
+        painter.setPen(Qt::NoPen);painter.setBrush(QColor(220,231,255,150));
+        for(int row=-1;row<=1;++row)for(int column=0;column<2;++column)painter.drawEllipse(QPointF(left+2+column*4,box.center().y()+row*4),1.2,1.2);
+        left+=14;
+    } else if(mark==TagMark::Link) {
+        painter.setBrush(Qt::NoBrush);painter.setPen(QPen(ink,1.4));const double y=box.center().y();
+        painter.drawRoundedRect(QRectF(left,y-2.5,7,5),2.5,2.5);painter.drawRoundedRect(QRectF(left+5,y-2.5,7,5),2.5,2.5);
+        left+=16;
+    }
+    painter.setPen(ink);painter.setFont(font);
+    painter.drawText(QRectF(left,box.top(),box.right()-left-2,box.height()),Qt::AlignLeft|Qt::AlignVCenter,text);
+    painter.restore();
+}
+const QCursor& rotateCursor()
+{
+    // Never freed: a static QCursor would outlive QGuiApplication.
+    static const auto* cursor=[] {
+        QPixmap pixmap(24,24);pixmap.fill(Qt::transparent);QPainter painter(&pixmap);painter.setRenderHint(QPainter::Antialiasing);
+        for(const auto& pen:{QPen(QColor(8,14,26),4,Qt::SolidLine,Qt::RoundCap,Qt::RoundJoin),QPen(Qt::white,2,Qt::SolidLine,Qt::RoundCap,Qt::RoundJoin)}) {
+            painter.setPen(pen);painter.drawArc(QRectF(5,5,14,14),-30*16,270*16);
+            painter.drawPolyline(QPolygonF{QPointF(8.5,19.5),QPointF(12,19),QPointF(11.5,15.5)});
+        }
+        painter.end();return new QCursor(pixmap,12,12);
+    }();
+    return *cursor;
+}
+}
+
 void LightingCanvas::paintEvent(QPaintEvent*)
 {
     syncScrollbars();
@@ -251,7 +313,7 @@ void LightingCanvas::paintEvent(QPaintEvent*)
             painter.scale(640/bounds.width(),400/bounds.height());painter.translate(-bounds.topLeft());
             paintComponents(painter,frame,bounds,working ? &*working : nullptr);painter.restore();
         }
-        SnapGrid::load().paint(painter,QRectF(0,0,640,400).intersected(QRectF(canvasPoint({0,0}),canvasPoint({double(width()),double(height())}))),zoom_);
+        SnapGrid::load().paint(painter,QRectF(0,0,640,400).intersected(QRectF(canvasPoint({0,0}),canvasPoint({double(width()),double(height())}))),zoom_,dragging_ || drawing_);
         if(underMouse() && !panning_ && !spaceHeld_ && !cropTool_ && (drawingTool_==Tool::Pencil || drawingTool_==Tool::Eraser)) {
             const auto cursor=canvasPoint(mapFromGlobal(QCursor::pos()));
             painter.setPen(QPen(QColor("#172337"),3/zoom_)); painter.setBrush(Qt::NoBrush); painter.drawEllipse(cursor,maskTarget_ ? radius_ : drawWidth_/2,maskTarget_ ? radius_ : drawWidth_/2);
@@ -274,51 +336,54 @@ void LightingCanvas::paintEvent(QPaintEvent*)
         if(!maskTarget_ && drawingTool_==Tool::Move && selections().size()>1) {
             QRectF bounds;for(const auto& layer:document_.state().layers)if(selections().contains(layer.id))bounds=bounds.united(effectBounds(transformedSelection(layer)));
             if(!bounds.isEmpty()) {
-                painter.setPen(QPen(studioThemeColor("@accent"),1/zoom_));painter.setBrush(Qt::NoBrush);painter.drawRect(bounds);
-                for(const auto point:{bounds.topLeft(),bounds.topRight(),bounds.bottomLeft(),bounds.bottomRight()})painter.drawRect(QRectF(point-QPointF(3/zoom_,3/zoom_),QSizeF(6/zoom_,6/zoom_)));
-                const auto top=QPointF(bounds.center().x(),bounds.top());painter.drawLine(top,top-QPointF(0,24/zoom_));painter.drawEllipse(top-QPointF(0,24/zoom_),5/zoom_,5/zoom_);
+                painter.setBrush(Qt::NoBrush);twoTone(painter,zoom_,selectionLine,1.5,[&]{painter.drawRect(bounds);});
+                const auto top=QPointF(bounds.center().x(),bounds.top()),rotation=top-QPointF(0,24/zoom_);
+                twoTone(painter,zoom_,selectionLine,1.5,[&]{painter.drawLine(top,rotation);});
+                int grip=0;for(const auto point:{bounds.topLeft(),bounds.topRight(),bounds.bottomRight(),bounds.bottomLeft(),rotation}){drawGrip(painter,point,grip==4,!dragging_ && underMouse() && gripAt(canvasPoint(pointer_))==grip,zoom_);++grip;}
             }
         }
         if (!maskTarget_ && selections().size()<=1) for (const auto& stored : document_.state().layers) if (stored.id==selected_ && !stored.container) {
             const auto& layer=workingEffect_ ? *workingEffect_ : stored;
             const auto transform=effectTransform(layer,seconds_);
             const QRectF bounds(-0.5,-0.5,1,1);
-            painter.setPen(QPen(cropTool_ ? Qt::cyan : QColor("#a9c2ff"),1/zoom_)); painter.setBrush(Qt::NoBrush);
-            if(layer.effect==EffectKind::StaticColor)painter.drawRect(QRectF(0,0,640,400));
-            else if(hasGeometry(layer)) painter.drawPolygon(transform.map(QPolygonF(bounds)));
+            painter.setBrush(Qt::NoBrush);
+            twoTone(painter,zoom_,cropTool_ ? QColor(Qt::cyan) : selectionLine,1.5,[&]{
+                if(layer.effect==EffectKind::StaticColor)painter.drawRect(QRectF(0,0,640,400));
+                else if(hasGeometry(layer)) painter.drawPolygon(transform.map(QPolygonF(bounds)));
+            });
             if(cropTool_ && cropBase_) {
                 const auto cropTransform=effectTransform(*cropBase_,cropSeconds_);
                 painter.drawPolygon(cropTransform.map(QPolygonF(cropRect_)));
                 for(const auto corner:{cropRect_.topLeft(),cropRect_.topRight(),cropRect_.bottomRight(),cropRect_.bottomLeft()}) {
-                    const auto point=cropTransform.map(corner);painter.fillRect(QRectF(point-QPointF(4/zoom_,4/zoom_),QSizeF(8/zoom_,8/zoom_)),Qt::cyan);
+                    drawGrip(painter,cropTransform.map(corner),false,false,zoom_);
                 }
             } else if (cropTool_ && dragging_) {
                 const auto local=transform.inverted();
                 painter.drawPolygon(transform.map(QPolygonF(QRectF(local.map(start_),local.map(last_)).normalized())));
             }
             else if (!cropTool_ && drawingTool_==Tool::Move && hasGeometry(layer) && editable(layer.id)) {
-                for (auto point : {bounds.topLeft(),bounds.topRight(),bounds.bottomRight(),bounds.bottomLeft()}) {
-                    const auto handle=transform.map(point); painter.drawRect(QRectF(handle-QPointF(3/zoom_,3/zoom_),QSizeF(6/zoom_,6/zoom_)));
-                }
                 const auto top=transform.map(QPointF(0,-0.5));
                 const auto rotation=transform.map(QPointF(0,-0.5-24/(zoom_*layer.extent.height())));
-                painter.drawLine(top,rotation); painter.drawEllipse(rotation,5/zoom_,5/zoom_);
+                twoTone(painter,zoom_,selectionLine,1.5,[&]{painter.drawLine(top,rotation);});
+                int grip=0; for (auto point : {transform.map(bounds.topLeft()),transform.map(bounds.topRight()),transform.map(bounds.bottomRight()),transform.map(bounds.bottomLeft()),rotation}) {
+                    drawGrip(painter,point,grip==4,!dragging_ && underMouse() && gripAt(canvasPoint(pointer_))==grip,zoom_); ++grip;
+                }
             }
         }
         for(const auto& layer:document_.state().layers)if(layer.id!=selected_ && selections().contains(layer.id) && layer.effect!=EffectKind::Chase) {
-            painter.setPen(QPen(studioThemeColor("@accent"),1/zoom_));painter.setBrush(Qt::NoBrush);painter.drawRect(effectBounds(transformedSelection(layer)));
+            painter.setBrush(Qt::NoBrush);twoTone(painter,zoom_,studioThemeColor("@accent"),1,[&]{painter.drawRect(effectBounds(transformedSelection(layer)));});
         }
         if(marquee_){painter.setPen(QPen(studioThemeColor("@accent"),1/zoom_,Qt::DashLine));painter.setBrush(studioThemeColor("@accent",30));painter.drawRect(QRectF(start_,last_).normalized());}
-        for(const auto& line:guides_){painter.setPen(QPen(studioThemeColor("@accent"),1/zoom_,Qt::DashLine));painter.drawLine(line);}
+        for(const auto& line:guides_)twoTone(painter,zoom_,studioThemeColor("@accent"),1,[&]{painter.drawLine(line);});
         paintMinimap(painter);return;
     }
     // The same live raster explains sampling positions; Layout edits placements only.
     if(showEffects_) painter.drawImage(world,frame);
-    if(!previewOnly_) SnapGrid::load().paint(painter,world.intersected(QRectF(canvasPoint({0,0}),canvasPoint({double(width()),double(height())}))),zoom_);
+    if(!previewOnly_) SnapGrid::load().paint(painter,world.intersected(QRectF(canvasPoint({0,0}),canvasPoint({double(width()),double(height())}))),zoom_,dragging_);
     if(!previewOnly_) painter.setClipRect(QRectF(canvasPoint(contentRect().topLeft()),canvasPoint(contentRect().bottomRight())));
     if(showComponents_) paintComponents(painter,frame,world);
     if(marquee_){painter.setPen(QPen(studioThemeColor("@accent"),1/zoom_,Qt::DashLine));painter.setBrush(studioThemeColor("@accent",30));painter.drawRect(QRectF(start_,last_).normalized());}
-    for(const auto& line:guides_){painter.setPen(QPen(studioThemeColor("@accent"),1/zoom_,Qt::DashLine));painter.drawLine(line);}
+    for(const auto& line:guides_)twoTone(painter,zoom_,studioThemeColor("@accent"),1,[&]{painter.drawLine(line);});
     paintMinimap(painter);
 }
 
@@ -336,7 +401,10 @@ void LightingCanvas::paintComponents(QPainter& painter,const QImage& frame,const
     auto sampled=document_.previewComponentColors(frame,globalSeconds,&placements,global.isNull()?nullptr:&global);
     // Numbers show the physical output position, so serial and shared chain items number correctly.
     const auto ledOffsets=document_.componentLedOffsets();
-    const auto shared=(!previewOnly_ && context_==Context::Layout) ? document_.sharedColorNotes() : QMap<QUuid,QString>{};
+    const bool layoutChrome=!previewOnly_ && context_==Context::Layout;
+    const auto shared=layoutChrome ? document_.sharedColorNotes() : QMap<QUuid,QString>{};
+    const auto chips=layoutChrome ? document_.sharedColorNotes(true) : QMap<QUuid,QString>{};
+    const auto pointer=canvasPoint(pointer_);const bool hovering=layoutChrome && underMouse() && !dragging_ && !panning_;
     for (auto placement : document_.state().placements) {
         if(hiddenPlacement(placement.id))continue;
         painter.save();
@@ -406,19 +474,23 @@ void LightingCanvas::paintComponents(QPainter& painter,const QImage& frame,const
         if(!visibleChain(assignment))continue;
         const auto bounds=groupBounds(assignment);
         if(bounds.isEmpty()) continue;
-        painter.setBrush(Qt::NoBrush); painter.setPen(QPen(QColor("#8196b8"),1/zoom_,Qt::DashLine));
-        painter.drawRoundedRect(bounds,8,8);
         const auto title=groupLabel(assignment);
-        painter.fillRect(title,QColor("#202735")); painter.setPen(QColor("#dce7ff")); painter.drawText(title,Qt::AlignCenter,assignment.channelId);
+        const bool active=assignment.id==selected_ || selectedIds_.contains(assignment.id) || (hovering && title.contains(pointer));
+        // Corner marks at rest, the whole frame while its header is hovered or selected (owner review 2026-11-30: the
+        // dashed frame was barely visible and still restless).
+        painter.setBrush(Qt::NoBrush);
+        twoTone(painter,zoom_,QColor(220,231,255,active ? 255 : 170),1,[&]{
+            if(active){painter.drawRect(bounds);return;}
+            const QPointF dx(std::min(14/zoom_,bounds.width()/3),0),dy(0,std::min(14/zoom_,bounds.height()/3));
+            painter.drawPolyline(QPolygonF{bounds.topLeft()+dy,bounds.topLeft(),bounds.topLeft()+dx});
+            painter.drawPolyline(QPolygonF{bounds.topRight()-dx,bounds.topRight(),bounds.topRight()+dy});
+            painter.drawPolyline(QPolygonF{bounds.bottomRight()-dy,bounds.bottomRight(),bounds.bottomRight()-dx});
+            painter.drawPolyline(QPolygonF{bounds.bottomLeft()+dx,bounds.bottomLeft(),bounds.bottomLeft()-dy});
+        });
+        paintTag(painter,title,assignment.channelId,font(),TagMark::Grip,active);
     }
     if(!previewOnly_ && (context_==Context::Layout || showLabels_)) for(const auto& placement:placements) {
         if(hiddenPlacement(placement.id))continue;
-        bool chained=false;for(const auto& assignment:document_.state().assignments)
-            if(visibleChain(assignment) && assignment.placements.contains(placement.id))chained=true;
-        if(context_==Context::Layout && !chained) {
-            painter.setBrush(Qt::NoBrush);painter.setPen(QPen(QColor("#8196b8"),1/zoom_,Qt::DashLine));
-            painter.drawRoundedRect(componentBounds(placement).adjusted(-8,-8,8,8),8,8);
-        }
         if(placement.locked) {
             // Padlock: explains why a component cannot be dragged.
             painter.save();const auto corner=viewportPoint(componentBounds(placement).topRight());painter.resetTransform();
@@ -427,35 +499,31 @@ void LightingCanvas::paintComponents(QPainter& painter,const QImage& frame,const
             painter.setPen(Qt::NoPen);painter.setBrush(QColor("#dce7ff"));painter.drawRoundedRect(body,1.5,1.5);painter.restore();
         }
         if(shared.contains(placement.id)) {
-            // Plain-language badge: this component cannot have its own colors, it repeats another one.
-            painter.save();painter.setFont(componentLabelFont());const QFontMetrics metrics(componentLabelFont());
-            const auto body=componentBounds(placement);
-            const auto text=metrics.elidedText(shared.value(placement.id),Qt::ElideRight,int(std::max(60.,body.width()+6)));
-            const double below=showLabels_ ? componentLabel(placement).height()+4 : 0, width=metrics.horizontalAdvance(text)+10.;
-            const QRectF badge(body.center().x()-width/2,body.bottom()+8+below,width,metrics.height()+2.);
-            painter.setPen(Qt::NoPen);painter.setBrush(QColor(32,39,53,235));painter.drawRoundedRect(badge,4,4);
-            painter.setPen(QColor("#7fe3ff"));painter.drawText(badge,Qt::AlignCenter,text);painter.restore();
+            // This component cannot have its own colors: a link mark with the source's number, the sentence on hover
+            // or selection (owner review 2026-11-30: "Same as #1" named a number shown nowhere).
+            const auto chip=sharedChip(placement,chips.value(placement.id));
+            const bool open=selectedPlacement(placement.id) || (hovering && (componentBounds(placement).contains(pointer) || chip.contains(pointer)));
+            const auto text=open ? shared.value(placement.id) : chips.value(placement.id);
+            paintTag(painter,open ? sharedChip(placement,text) : chip,text,componentLabelFont(),TagMark::Link,open);
         }
         if(showLabels_) {
             const auto label=componentLabel(placement);
             painter.save();
             // Composite uses world coordinates too; captions may extend beyond the effect raster, but not the viewport.
-            painter.setClipRect(painter.transform().inverted().mapRect(contentRect()));painter.setFont(componentLabelFont());
-            painter.fillRect(label,QColor("#202735"));painter.setPen(QColor("#dce7ff"));
-            painter.drawText(label,Qt::AlignLeft|Qt::AlignVCenter,componentLabelText(placement));painter.restore();
+            painter.setClipRect(painter.transform().inverted().mapRect(contentRect()));
+            paintTag(painter,label,componentLabelText(placement),componentLabelFont(),TagMark::None,false);painter.restore();
         }
     }
     // A disconnected device chosen in the Devices list stays selected for Remove, but gets no canvas handles.
     if(!previewOnly_ && context_==Context::Layout && !selected_.isNull() && !disconnectedObject(selected_)) {
-        auto bounds=selectionBounds();
-
-        painter.setPen(QPen(QColor("#a9c2ff"),1.5/zoom_)); painter.setBrush(Qt::NoBrush);
-        painter.drawRect(bounds);
-        for(const auto point:{bounds.topLeft(),bounds.topRight(),bounds.bottomLeft(),bounds.bottomRight()}) {
-            painter.setBrush(QColor("#202838")); painter.drawRect(QRectF(point-QPointF(5/zoom_,5/zoom_),QSizeF(10/zoom_,10/zoom_)));
+        const auto grips=gripPoints();
+        if(!grips.isEmpty()) {
+            const auto [top,rotation]=rotationHandle();
+            painter.setBrush(Qt::NoBrush);
+            twoTone(painter,zoom_,selectionLine,1.5,[&]{painter.drawPolygon(selectionFrame());painter.drawLine(top,rotation);});
+            const int hot=hovering ? gripAt(pointer) : -1;
+            for(int i=0;i<grips.size();++i)drawGrip(painter,grips[i],i==4,i==hot,zoom_);
         }
-        const auto [top,rotation]=rotationHandle();
-        painter.drawLine(top,rotation); painter.drawEllipse(rotation,6/zoom_,6/zoom_);
     }
 }
 
@@ -561,48 +629,113 @@ QRectF LightingCanvas::componentBounds(const ComponentPlacement& placement) cons
 }
 QFont LightingCanvas::componentLabelFont() const
 {
-    auto labelFont=font();labelFont.setPointSizeF(std::max(7.,labelFont.pointSizeF()*.75));return labelFont;
+    auto labelFont=font();labelFont.setPointSizeF(std::max(8.,labelFont.pointSizeF()*.85));return labelFont;
 }
 
 QRectF LightingCanvas::componentLabel(const ComponentPlacement& placement) const
 {
     const auto body=componentBounds(placement);const QFontMetrics metrics(componentLabelFont());
     // A fixed lower-left anchor never moves to avoid other components; tooltips carry the full name.
-    return {body.left(),body.bottom()+10.,metrics.horizontalAdvance(componentLabelText(placement))+8.,metrics.height()+2.};
+    // Screen-sized like the LED numbers: canvas units per pixel are 1/zoom.
+    return {body.left(),body.bottom()+4/zoom_,(metrics.horizontalAdvance(componentLabelText(placement))+12.)/zoom_,(metrics.height()+4.)/zoom_};
+}
+
+QRectF LightingCanvas::sharedChip(const ComponentPlacement& placement,const QString& text) const
+{
+    const auto body=housingFrame(placement,0).boundingRect();const QFontMetrics metrics(componentLabelFont());
+    const double width=(metrics.horizontalAdvance(text)+(text.isEmpty() ? 24. : 30.))/zoom_;
+    const double below=4/zoom_+(showLabels_ ? std::max(0.,componentLabel(placement).bottom()-body.bottom()) : 0);
+    return {body.center().x()-width/2,body.bottom()+below,width,(metrics.height()+4.)/zoom_};
 }
 
 QString LightingCanvas::componentLabelText(const ComponentPlacement& placement) const
 {
     return QFontMetrics(componentLabelFont()).elidedText(document_.componentName(placement),Qt::ElideRight,
-        int(std::max(100.,componentBounds(placement).width())));
+        int(std::max(100.,componentBounds(placement).width()*zoom_)));
 }
 
 QPair<QPointF,QPointF> LightingCanvas::rotationHandle() const
 {
-    const auto bounds=selectionBounds();
-    double angle=0;
-    for(const auto& placement:document_.state().placements)if(selectedPlacement(placement.id)) {
-        angle=previewPlacement(placement).rotation;break;
+    const auto frame=selectionFrame();if(frame.size()<4)return {};
+    const bool below=dragging_ ? rotationBelow_ : rotationBelow();
+    const auto edge=below ? (frame[2]+frame[3])/2 : (frame[0]+frame[1])/2;
+    const auto up=frame[0]-frame[3];const double length=std::max(1e-9,std::hypot(up.x(),up.y()));
+    return {edge,edge+up/length*((below ? -24 : 24)/zoom_)};
+}
+
+// The grip moves to the bottom when another part's tag or a header tab lies on it (owner review 2026-11-30).
+bool LightingCanvas::rotationBelow() const
+{
+    const auto frame=selectionFrame();if(frame.size()<4)return false;
+    const auto up=frame[0]-frame[3];const double length=std::max(1e-9,std::hypot(up.x(),up.y()));
+    const auto grip=(frame[0]+frame[1])/2+up/length*(24/zoom_);
+    const QRectF area(grip-QPointF(9/zoom_,9/zoom_),QSizeF(18/zoom_,18/zoom_));
+    const auto chips=document_.sharedColorNotes(true);
+    for(const auto& placement:document_.state().placements)if(!selectedPlacement(placement.id) && !hiddenPlacement(placement.id)) {
+        if(chips.contains(placement.id) && sharedChip(placement,chips.value(placement.id)).intersects(area))return true;
+        if(showLabels_ && componentLabel(placement).intersects(area))return true;
     }
-    QTransform rotation;rotation.rotate(angle);
-    const auto direction=rotation.map(QPointF(0,-1));
-    // Intersect the rotated direction with the selection so the grip follows rotation outside its body.
-    const double distance=std::min(bounds.width()/(2*std::max(1e-12,std::abs(direction.x()))),
-                                   bounds.height()/(2*std::max(1e-12,std::abs(direction.y()))));
-    const auto top=bounds.center()+direction*distance;
-    return {top,top+direction*(24/zoom_)};
+    for(const auto& assignment:document_.state().assignments)if(visibleChain(assignment) && groupLabel(assignment).intersects(area))return true;
+    return false;
+}
+
+QPolygonF LightingCanvas::housingFrame(const ComponentPlacement& placement,double pad) const
+{
+    const auto& definition=document_.catalog()[placement.componentId];
+    auto body=hardwareBodyBounds(definition);
+    for(int i=0;i<definition.positions.size();++i)if(!definition.nonPhysicalSlots.contains(definition.mapping.value(i)))body=body.united(QRectF(definition.positions[i],QSizeF(.0005,.0005)));
+    QTransform size;size.scale(20*placement.scale.width(),20*placement.scale.height());
+    const auto rect=size.mapRect(body).adjusted(-pad,-pad,pad,pad);
+    QTransform place;place.translate(placement.origin.x(),placement.origin.y());place.rotate(placement.rotation);
+    return place.map(QPolygonF{rect.topLeft(),rect.topRight(),rect.bottomRight(),rect.bottomLeft()});
+}
+
+QPolygonF LightingCanvas::selectionFrame() const
+{
+    // One part: 6 px around its housing, turned with it. Several: their common upright box.
+    QVector<ComponentPlacement> selected;
+    for(const auto& placement:document_.state().placements)if(selectedPlacement(placement.id))selected.append(previewPlacement(placement));
+    if(selected.isEmpty())return {};
+    if(selected.size()==1)return housingFrame(selected.first(),6/zoom_);
+    QRectF bounds;for(const auto& placement:selected)bounds=bounds.united(housingFrame(placement,6/zoom_).boundingRect());
+    return {bounds.topLeft(),bounds.topRight(),bounds.bottomRight(),bounds.bottomLeft()};
+}
+
+QVector<QPointF> LightingCanvas::gripPoints() const
+{
+    if(context_==Context::Layout) {
+        const auto frame=selectionFrame();if(frame.size()<4)return {};
+        return {frame[0],frame[1],frame[2],frame[3],rotationHandle().second};
+    }
+    if(maskTarget_ || cropTool_ || drawingTool_!=Tool::Move)return {};
+    const auto ids=selections();
+    if(ids.size()>1 || (!ids.isEmpty() && !ids.contains(selected_))){
+        QRectF bounds;for(const auto& layer:document_.state().layers)if(ids.contains(layer.id))bounds=bounds.united(effectBounds(layer));
+        if(!bounds.isEmpty())return {bounds.topLeft(),bounds.topRight(),bounds.bottomRight(),bounds.bottomLeft(),QPointF(bounds.center().x(),bounds.top()-24/zoom_)};
+    }
+    for(const auto& layer:document_.state().layers)if(layer.id==selected_ && editable(layer.id) && !layer.container && hasGeometry(layer)){
+        const auto transform=effectTransform(layer,seconds_);QVector<QPointF> points;
+        for(const auto point:{QPointF(-.5,-.5),QPointF(.5,-.5),QPointF(.5,.5),QPointF(-.5,.5),QPointF(0,-.5-24/(zoom_*layer.extent.height()))})points.append(transform.map(point));
+        return points;
+    }
+    return {};
+}
+
+int LightingCanvas::gripAt(QPointF point) const
+{
+    // The housing itself always moves the part: on a small part the corner grips would cover it.
+    if(context_==Context::Layout)for(const auto& placement:document_.state().placements)
+        if(selectedPlacement(placement.id) && housingFrame(previewPlacement(placement),0).containsPoint(point,Qt::OddEvenFill))return -1;
+    const auto points=gripPoints();
+    for(int i=0;i<points.size();++i)if(QLineF(point,points[i]).length()<12/zoom_)return i;
+    return -1;
 }
 
 QRectF LightingCanvas::selectionBounds() const
 {
-    QRectF bounds,housings;
-    if(context_==Context::Effects){for(const auto& layer:document_.state().layers)if(selections().contains(layer.id))bounds=bounds.united(effectBounds(layer));return bounds;}
-    for(const auto& placement:document_.state().placements)if(selectedPlacement(placement.id)) {
-        const auto preview=previewPlacement(placement);
-        for(const auto& point:componentPoints(preview))bounds=bounds.united(QRectF(point,QSizeF(.01,.01)));
-        housings=housings.united(componentBounds(preview));
-    }
-    return bounds.isEmpty() ? QRectF() : bounds.adjusted(-15,-15,15,15).united(housings.adjusted(-5,-5,5,5));
+    if(context_==Context::Layout)return selectionFrame().boundingRect();
+    QRectF bounds;for(const auto& layer:document_.state().layers)if(selections().contains(layer.id))bounds=bounds.united(effectBounds(layer));
+    return bounds;
 }
 std::optional<LightingState> LightingCanvas::workingState() const
 {
@@ -792,7 +925,9 @@ QRectF LightingCanvas::groupLabel(const ChannelAssignment& assignment) const
 {
     const auto bounds=groupBounds(assignment); if(bounds.isEmpty()) return {};
     const QFontMetrics metrics(font());
-    return {bounds.left(),bounds.top()-metrics.height()-6,metrics.horizontalAdvance(assignment.channelId)+12.,metrics.height()+4.};
+    // A tab on the frame, screen-sized; the dots say that it can be dragged.
+    const double height=(metrics.height()+8.)/zoom_;
+    return {bounds.left(),bounds.top()-height,(metrics.horizontalAdvance(assignment.channelId)+30.)/zoom_,height};
 }
 
 bool LightingCanvas::selectedPlacement(const QUuid& id) const
@@ -806,17 +941,7 @@ bool LightingCanvas::selectedPlacement(const QUuid& id) const
 
 bool LightingCanvas::selectedHandleAt(QPointF point) const
 {
-    if(context_!=Context::Effects || maskTarget_ || cropTool_ || drawingTool_!=Tool::Move)return false;
-    const auto ids=selections();
-    if(ids.size()>1 || (!ids.isEmpty() && !ids.contains(selected_))){
-        QRectF bounds;for(const auto& layer:document_.state().layers)if(ids.contains(layer.id))bounds=bounds.united(effectBounds(layer));
-        if(!bounds.isEmpty())for(const auto corner:{bounds.topLeft(),bounds.topRight(),bounds.bottomLeft(),bounds.bottomRight(),QPointF(bounds.center().x(),bounds.top()-24/zoom_)})if(QLineF(point,corner).length()<12/zoom_)return true;
-    }
-    for(const auto& layer:document_.state().layers)if(layer.id==selected_ && editable(layer.id) && !layer.container && hasGeometry(layer)){
-        const auto transform=effectTransform(layer,seconds_);
-        for(const auto corner:{QPointF(-.5,-.5),QPointF(.5,-.5),QPointF(.5,.5),QPointF(-.5,.5),QPointF(0,-.5-24/(zoom_*layer.extent.height()))})if(QLineF(point,transform.map(corner)).length()<12/zoom_)return true;
-    }
-    return false;
+    return context_==Context::Effects && gripAt(point)>=0;
 }
 
 void LightingCanvas::updateCursor(bool hover)
@@ -829,9 +954,12 @@ void LightingCanvas::updateCursor(bool hover)
     // Only a live mouse-move needs document-backed handle geometry.
     if(!hover){setCursor(Qt::ArrowCursor);return;}
     const auto point=canvasPoint(pointer_);
-    if(selectedHandleAt(point)){
-        const auto bounds=selectionBounds();const auto delta=point-bounds.center();
-        setCursor(delta.x()*delta.y()>=0 ? Qt::SizeFDiagCursor : Qt::SizeBDiagCursor);return;
+    if(const int grip=gripAt(point);grip==4){setCursor(rotateCursor());return;}
+    else if(grip>=0) {
+        // The arrow follows the turned corner, not the upright box.
+        const auto points=gripPoints();const auto delta=points[grip]-(points[0]+points[2])/2;
+        const double angle=std::fmod(std::atan2(delta.y(),delta.x())*180/3.141592653589793+360,180);
+        setCursor(angle<22.5 || angle>=157.5 ? Qt::SizeHorCursor : angle<67.5 ? Qt::SizeFDiagCursor : angle<112.5 ? Qt::SizeVerCursor : Qt::SizeBDiagCursor);return;
     }
     setCursor(Qt::ArrowCursor);
 }
@@ -873,14 +1001,13 @@ void LightingCanvas::mousePressEvent(QMouseEvent* event)
         // An existing selection's grips remain reachable outside painted pixels.
         bool onGrip=false;
         if(context_==Context::Effects && selections().size()>1){QRectF bounds;for(const auto& layer:document_.state().layers)if(selections().contains(layer.id))bounds=bounds.united(effectBounds(layer));if(!bounds.isEmpty())for(const auto point:{bounds.topLeft(),bounds.topRight(),bounds.bottomLeft(),bounds.bottomRight(),QPointF(bounds.center().x(),bounds.top()-24/zoom_)})onGrip|=QLineF(start_,point).length()<12/zoom_;}
-        if(context_==Context::Layout && !selectionBounds().isEmpty()) {
-            const auto bounds=selectionBounds();for(const auto point:{bounds.topLeft(),bounds.topRight(),bounds.bottomLeft(),bounds.bottomRight(),rotationHandle().second})onGrip|=QLineF(start_,point).length()<12/zoom_;
-        } else for(const auto& layer:document_.state().layers)if(layer.id==selected_ && editable(layer.id) && layer.effect!=EffectKind::Chase) {
+        if(context_==Context::Layout) onGrip|=gripAt(start_)>=0;
+        else for(const auto& layer:document_.state().layers)if(layer.id==selected_ && editable(layer.id) && layer.effect!=EffectKind::Chase) {
             const auto transform=effectTransform(layer,seconds_);for(const auto point:{QPointF(-.5,-.5),QPointF(.5,-.5),QPointF(-.5,.5),QPointF(.5,.5),QPointF(0,-.5-24/(zoom_*layer.extent.height()))})onGrip|=QLineF(start_,transform.map(point)).length()<12/zoom_;
             if(isGradient(layer.effect) || layer.gradientFill){const auto ends=gradientEndpoints(layer,seconds_);onGrip|=QLineF(start_,ends.first).length()<12/zoom_ || QLineF(start_,ends.second).length()<12/zoom_;}
         }
         bool groupLabelHit=false;for(const auto& assignment:document_.state().assignments)if(context_==Context::Layout && visibleChain(assignment) && groupLabel(assignment).contains(start_))groupLabelHit=true;
-        if(context_==Context::Layout && !selected_.isNull() && selectionBounds().contains(start_))onGrip=true;
+        if(context_==Context::Layout && !selected_.isNull() && selectionFrame().containsPoint(start_,Qt::OddEvenFill))onGrip=true;
         if(!onGrip && !groupLabelHit){marquee_=true;marqueeBefore_=selectedIds_;additiveMarquee_=event->modifiers() & Qt::ShiftModifier;return;}
     }
     if(context_==Context::Effects && !maskTarget_ && drawingTool_!=Tool::Pencil && drawingTool_!=Tool::Fill && drawingTool_!=Tool::Eraser) {
@@ -929,20 +1056,20 @@ void LightingCanvas::mousePressEvent(QMouseEvent* event)
     if (context_ == Context::Layout) {
         // Hit the exact painted label before member bodies or handles; it always moves the complete chain.
         for(auto it=document_.state().assignments.crbegin();it!=document_.state().assignments.crend();++it)
-            if(editable(it->id) && visibleChain(*it) && groupLabel(*it).contains(start_)) { select(it->id); layoutBounds_=selectionBounds(); handle_=0; dragging_=true; return; }
+            if(editable(it->id) && visibleChain(*it) && groupLabel(*it).contains(start_)) { select(it->id); handle_=0; rotationBelow_=rotationBelow(); dragging_=true; return; }
         bool groupSelected=false;
         for(const auto& assignment:document_.state().assignments) if(assignment.id==selected_) groupSelected=true;
         if(groupSelected) for(auto it=document_.state().placements.crbegin();it!=document_.state().placements.crend();++it) {
             if(editable(it->id) && (componentBounds(*it).contains(start_) || (showLabels_ && componentLabel(*it).contains(start_)))) {
-                select(it->id); layoutBounds_=selectionBounds(); handle_=0; dragging_=true; return;
+                select(it->id); handle_=0; rotationBelow_=rotationBelow(); dragging_=true; return;
             }
         }
-        layoutBounds_=selectionBounds();
-        if(!layoutBounds_.isEmpty()) {
-            const QVector<QPointF> corners{layoutBounds_.topLeft(),layoutBounds_.topRight(),layoutBounds_.bottomRight(),layoutBounds_.bottomLeft()};
-            for(int i=0;i<4;++i) if(QLineF(start_,corners[i]).length()<12/zoom_) {handle_=1;layoutAnchor_=corners[(i+2)%4];}
-            if(QLineF(start_,rotationHandle().second).length()<12/zoom_) handle_=5;
-            if(handle_) { if(handle_==5) layoutAnchor_=layoutBounds_.center(); dragging_=true; return; }
+        layoutFrame_=selectionFrame(); rotationBelow_=rotationBelow();
+        if(layoutFrame_.size()>=4) {
+            const int grip=gripAt(start_);
+            if(grip==4) { handle_=5; layoutAnchor_=(layoutFrame_[0]+layoutFrame_[2])/2; }
+            else if(grip>=0) { handle_=1; layoutAnchor_=layoutFrame_[(grip+2)%4]; }
+            if(handle_) { dragging_=true; return; }
         }
         QUuid hit;
         for (auto it = document_.state().placements.crbegin(); it != document_.state().placements.crend(); ++it) {
@@ -952,10 +1079,10 @@ void LightingCanvas::mousePressEvent(QMouseEvent* event)
                 if (QLineF(point, start_).length() < 12 / zoom_) { hit = it->id; origin_ = it->origin; break; }
             if (!hit.isNull()) break;
         }
-        if(hit.isNull() && !selected_.isNull() && layoutBounds_.contains(start_)) { dragging_=true; return; }
+        if(hit.isNull() && !selected_.isNull() && layoutFrame_.containsPoint(start_,Qt::OddEvenFill)) { dragging_=true; return; }
         // The group label moves the chain; a member body always selects that component.
         if(!selectedIds_.contains(hit))select(hit);
-        dragging_ = !hit.isNull();
+        rotationBelow_=rotationBelow(); dragging_ = !hit.isNull();
     } else if (!maskTarget_) {
         for (const auto& layer : document_.state().layers) if (layer.id==selected_ && editable(layer.id) && hasGeometry(layer)) {
             const auto transform=effectTransform(layer,seconds_);
@@ -1013,7 +1140,10 @@ void LightingCanvas::mouseMoveEvent(QMouseEvent* event)
             QString name;const auto point=canvasPoint(event->position());
             // A hidden (disconnected) component draws nothing, so it names nothing either (owner report 2026-11-29).
             for(const auto& placement:document_.state().placements) if(!hiddenPlacement(placement.id))
-                if((showLabels_ && componentLabel(placement).contains(point)) || componentBounds(placement).contains(point))name=document_.componentName(placement);
+                if((showLabels_ && componentLabel(placement).contains(point)) || componentBounds(placement).contains(point)) {
+                    name=document_.componentName(placement);
+                    if(const auto note=document_.sharedColorNotes().value(placement.id);!note.isEmpty())name+="\n"+note;
+                }
             setToolTip(name);
         }
         if(maskTarget_) update(); return;

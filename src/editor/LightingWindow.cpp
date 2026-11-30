@@ -367,9 +367,9 @@ LightingWindow::LightingWindow(ComponentCatalog catalog,
     connect(shortcuts,&QAction::triggered,this,[this]{
         const QList<QPair<QString,QList<QPair<QString,QString>>>> groups{
             {"Project",{{"Ctrl+O","Open layout"},{"Ctrl+S","Save layout"},{"Ctrl+Shift+S","Save layout as"},{"Ctrl+Z","Undo"},{"Ctrl+Y / Ctrl+Shift+Z","Redo"}}},
-            {"View",{{"Space + drag","Move the canvas view"},{"Mouse wheel","Zoom at the cursor"},{"Ctrl+0","Fit canvas"},{"Hold L","Show component names"}}},
+            {"View",{{"Space + drag","Move the canvas view"},{"Middle mouse drag","Move the canvas view"},{"Mouse wheel","Zoom at the cursor"},{"Ctrl+0","Fit canvas"},{"Hold L","Show component names"}}},
             {"Tools",{{"V","Move"},{"H","Pan"},{"B","Pencil"},{"I","Line"},{"U","Rectangle"},{"O","Ellipse"},{"G","Gradient"},{"F","Fill"},{"E","Eraser"},{"C","Crop image"}}},
-            {"Selection",{{"Ctrl+D","Duplicate selection"},{"Del","Delete selection"},{"Ctrl+PgUp / Ctrl+PgDn","Move layer up / down"},{"Ctrl+Shift+G","Snap to grid on / off"},{"Hold Alt","Place freely, ignoring the grid"}}},
+            {"Selection",{{"Arrow keys / Shift+arrow keys","Move by 1 / 10 units"},{"Ctrl+D","Duplicate selection"},{"Del","Delete selection"},{"Ctrl+PgUp / Ctrl+PgDn","Move layer up / down"},{"Ctrl+Shift+G","Snap to grid on / off"},{"Hold Alt","Place freely, ignoring the grid"}}},
             {"Panels and fields",{{"Ctrl+Shift+L","Navigator on / off"},{"Ctrl+Shift+P","Inspector on / off"},{"F6 / Shift+F6","Next / previous panel"},{"Alt+R","Reset the focused number field"}}}};
         QString html="<table cellspacing=\"0\" cellpadding=\"5\">";
         for(const auto& group:groups) {
@@ -518,7 +518,7 @@ LightingWindow::LightingWindow(ComponentCatalog catalog,
         auto* scroll = new QScrollArea;
         scroll->setWidgetResizable(true);
         // Dynamic inspector sections must grow the scroll content, never compress fields at high DPI.
-        panel->layout()->setSizeConstraint(QLayout::SetMinAndMaxSize);
+        panel->layout()->setSizeConstraint(QLayout::SetMinimumSize);
         scroll->setWidget(panel);
         contexts->addWidget(scroll);
     };
@@ -588,7 +588,9 @@ LightingWindow::LightingWindow(ComponentCatalog catalog,
     const auto updateLedActions=[this,editLayoutLeds] {
         bool placed=false;
         for (const auto& placement:document_.state().placements) if(placement.id==layoutCanvas_->selection()) placed=!placement.locked;
-        editLayoutLeds->setEnabled(placed);
+        // Only with a component selected: disabled buttons explained nothing (owner screenshot 2026-11-30).
+        bool selected=false;for(const auto& placement:document_.state().placements)if(placement.id==layoutCanvas_->selection())selected=true;
+        editLayoutLeds->setVisible(selected);editLayoutLeds->setEnabled(placed);
         editLayoutLeds->setToolTip("Place LEDs and edit their address order. Devices with fixed wiring support positioning.");
     };
     connect(layoutCanvas_,&LightingCanvas::selectionChanged,this,updateLedActions);
@@ -675,7 +677,7 @@ LightingWindow::LightingWindow(ComponentCatalog catalog,
         QMetaObject::invokeMethod(this,[this,ids,primary]{if(!ids.isEmpty() && layoutCanvas_->selection()==primary)layoutCanvas_->selectMany(ids,primary);},Qt::QueuedConnection);
     });
     auto* layoutTitle=new QLabel("Arrange your lighting"); layoutTitle->setProperty("heading",true); layoutControls->addWidget(layoutTitle);
-    auto* layoutHint=new QLabel("Select a group or component. Drag its corners to resize, the round handle to rotate, or its LEDs to move.");
+    auto* layoutHint=new QLabel("Click a component to select it, or drag a header tab to move its whole group. Corners resize, the round handle rotates.");
     layoutHint->setWordWrap(true); layoutHint->setProperty("muted",true); layoutControls->addWidget(layoutHint);
     auto* placementPrecision=new QWidget; auto* placementForm = new QFormLayout(placementPrecision);
     auto* placementSection=disclosure(layoutControls,"Position, size and rotation",placementPrecision); placementSection->setObjectName("placementSection");
@@ -719,10 +721,6 @@ LightingWindow::LightingWindow(ComponentCatalog catalog,
         updatePreview();
     });
     layoutControls->addWidget(removeComponent);
-    auto* instructions = new QLabel("Drag a component to move it; drag a group label to move the group.\nDrag corners to resize; the circle rotates.\nArrow keys move; Shift moves by 10.\nWheel zooms; middle drag pans.\n\nLayout changes sampling positions only.");
-    instructions->setWordWrap(true);
-    instructions->setProperty("muted",true);
-    layoutControls->addWidget(instructions);
     layoutControls->addStretch();
 
     // Match the original studio: headers beside the layout, settings beside the selection.
@@ -2357,6 +2355,7 @@ void LightingWindow::refreshPlacement()
     for (const auto& placement : document_.state().placements)
         if (placement.id == layoutCanvas_->selection()) selected = &placement;
     findChild<QPushButton*>("removeComponent")->setEnabled(selected!=nullptr);
+    findChild<QPushButton*>("removeComponent")->setVisible(selected!=nullptr);
     findChild<QWidget*>("placementSection")->setVisible(selected!=nullptr);
     for (int i = 0; i < placementControls_.size(); ++i) {
         const QSignalBlocker block(placementControls_[i]);

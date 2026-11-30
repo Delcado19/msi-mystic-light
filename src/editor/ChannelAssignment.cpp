@@ -26,6 +26,22 @@ QVector<int> chainStarts(const ChannelAssignment& assignment)
     for (const auto& id : assignment.placements) { starts.append(assignment.starts.value(id, 0)); any = any || starts.last(); }
     return any ? starts : QVector<int>{};
 }
+QString componentNumber(const QString& name)
+{
+    const int hash = name.lastIndexOf(" #");
+    return hash > 0 ? name.mid(hash + 1) : QString();
+}
+QString sharedColorChip(const QVector<SharedRun>& runs, int item, const QStringList& names)
+{
+    QStringList parts;
+    for (const auto& run : runs) if (run.source != item) {
+        QStringList part;
+        if (runs.size() > 1) part.append(run.firstLed == run.lastLed ? QString::number(run.firstLed) : QString("%1-%2").arg(run.firstLed).arg(run.lastLed));
+        if (const auto number = componentNumber(names.value(run.source)); !number.isEmpty()) part.append("= " + number);
+        parts.append(part.join(' '));
+    }
+    return parts.join(", ");
+}
 QString sharedColorNote(const QVector<SharedRun>& runs, int item, const QStringList& names, bool compact)
 {
     const auto family = [](const QString& name) { const int hash = name.lastIndexOf(" #"); return hash > 0 ? name.left(hash) : QString(); };

@@ -29,6 +29,10 @@ QVector<int> chainStarts(const ChannelAssignment& assignment);
 // never configured LED addresses: empty when it shows only its own colors, otherwise e.g.
 // "Same colors as Fan #2" or "LEDs 1-6 same as Fan #2". names are in chain order.
 // compact is for the Layout badge: "Same as #2". Within one product family the source is named by its "#n" suffix.
+// "#2" of "Fan #2", empty without an ordinal.
+QString componentNumber(const QString& name);
+// Short form for the Layout canvas: "= #1", "1-6 = #1"; the number only when the source has one.
+QString sharedColorChip(const QVector<SharedRun>& runs, int item, const QStringList& names);
 QString sharedColorNote(const QVector<SharedRun>& runs, int item, const QStringList& names, bool compact = false);
 QJsonObject channelAssignmentJson(const ChannelAssignment& assignment);
 ChannelAssignment parseChannelAssignment(const QJsonObject& json, int schema = 9);

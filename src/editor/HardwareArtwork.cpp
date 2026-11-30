@@ -237,6 +237,21 @@ QPixmap desaturated(const QPixmap& photo)
     cache.insert(photo.cacheKey(),result);
     return result;
 }
+// Layout canvas: 60 % brightness and only a fifth of the color, still opaque over the effect raster.
+QPixmap muted(const QPixmap& photo)
+{
+    static QHash<qint64,QPixmap> cache;
+    if(auto it=cache.constFind(photo.cacheKey()); it!=cache.cend()) return *it;
+    auto image=photo.toImage().convertToFormat(QImage::Format_ARGB32);
+    for(int y=0;y<image.height();++y) { auto* line=reinterpret_cast<QRgb*>(image.scanLine(y));
+        for(int x=0;x<image.width();++x) { const auto c=line[x]; const int g=qGray(c);
+            const auto mix=[g](int channel){return int(.6*(g+.2*(channel-g)));};
+            line[x]=qRgba(mix(qRed(c)),mix(qGreen(c)),mix(qBlue(c)),qAlpha(c)); } }
+    const auto result=QPixmap::fromImage(image);
+    if(cache.size()>64) cache.clear(); // one per photo in use; never grows with use
+    cache.insert(photo.cacheKey(),result);
+    return result;
+}
 // The strip tiles are drawn edge to edge, so they are loaded as they are (no alpha crop).
 QPixmap stripPart(const QString& name)
 {
@@ -292,19 +307,20 @@ void drawHardwareEditorArtwork(QPainter& painter,const ComponentDefinition& comp
 
 void drawHardwareLayoutArtwork(QPainter& painter,const ComponentDefinition& component)
 {
+    // Owner decision 2026-11-30: muted, so the photo's own rainbow does not outshine the sampled LEDs.
     if(hardwareArtworkCategory(component)=="Strips" || !drawHousingPhoto(painter,component,false))
         drawHardwareComponentArtwork(painter,component);
 }
 
 namespace {
 // The owner photo in the component's housing; returns false when the part has none. The Component Editor
-// dims it (desaturated, 40 %) so its LED markers stay the focus; the Layout canvas shows it as is.
+// dims it (desaturated, 40 %) so its LED markers stay the focus; the Layout canvas shows it desaturated at 60 % brightness.
 bool drawHousingPhoto(QPainter& painter,const ComponentDefinition& component,bool dim)
 {
     const auto category=hardwareArtworkCategory(component);
     const auto photo=hardwareHousingFixed(component) || category=="Cables" ? hardwarePreviewPhoto(component) : QPixmap();
     if(photo.isNull()) return false;
-    const auto dimmed=dim ? desaturated(photo) : photo;
+    const auto dimmed=dim ? desaturated(photo) : muted(photo);
     painter.save(); if(dim) painter.setOpacity(.4); painter.setRenderHint(QPainter::SmoothPixmapTransform);
     if(category=="Cables") {
         // Owner photo 2026-11-27: connectors keep their proportions, only the uniform sleeve between them

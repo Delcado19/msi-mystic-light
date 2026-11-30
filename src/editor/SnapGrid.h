@@ -26,11 +26,12 @@ struct SnapGrid {
         return std::isfinite(result) ? result : value;
     }
     QPointF snap(QPointF value) const { return {snap(value.x()),snap(value.y())}; }
-    void paint(QPainter& painter,QRectF visible,double zoom) const {
+    // Full strength only while something is placed; at rest it must not compete with the LEDs (owner review 2026-11-30).
+    void paint(QPainter& painter,QRectF visible,double zoom,bool placing=true) const {
         if(!enabled || !visible.isValid() || !std::isfinite(zoom) || zoom<=0 || !std::isfinite(spacing) || spacing<=0) return;
         // Hide intermediate lines at small zoom; snapping always uses the original world spacing.
         const double step=spacing*std::max(1.0,std::ceil(12/(spacing*zoom)));
-        painter.save();painter.setPen(QPen(QColor(147,191,255,65),1/zoom));
+        painter.save();painter.setPen(QPen(QColor(147,191,255,placing ? 65 : 24),1/zoom));
         int lines=0; // Bound work even when huge imported coordinates cannot represent the next grid line.
         for(double x=std::ceil(visible.left()/step)*step;x<=visible.right() && lines++<2048;x+=step)
             painter.drawLine(QPointF(x,visible.top()),QPointF(x,visible.bottom()));

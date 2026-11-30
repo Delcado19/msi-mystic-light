@@ -98,6 +98,14 @@ private:
     QRectF groupBounds(const ChannelAssignment& assignment) const;
     QRectF groupLabel(const ChannelAssignment& assignment) const;
     QRectF selectionBounds() const;
+    // Housing plus pad canvas units, turned with the placement: top-left, top-right, bottom-right, bottom-left.
+    QPolygonF housingFrame(const ComponentPlacement& placement, double pad) const;
+    QPolygonF selectionFrame() const;
+    // Corner grips in selectionFrame() order, then the rotation grip; empty without an editable selection.
+    QVector<QPointF> gripPoints() const;
+    int gripAt(QPointF point) const;
+    QRectF sharedChip(const ComponentPlacement& placement, const QString& text) const;
+    bool rotationBelow() const;
     QPair<QPointF,QPointF> rotationHandle() const;
     QRectF componentBounds(const ComponentPlacement& placement) const;
     QRectF componentLabel(const ComponentPlacement& placement) const;
@@ -176,7 +184,8 @@ private:
     int cropGrip_=0;
     double cropSeconds_=0;
     int handle_ = 0;
-    QRectF layoutBounds_;
+    QPolygonF layoutFrame_;
+    bool rotationBelow_=false;
     double layoutScale_=1, layoutRotation_=0;
     std::optional<EffectLayer> originalEffect_, workingEffect_;
     int gray_ = 0;

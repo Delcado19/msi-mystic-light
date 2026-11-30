@@ -166,7 +166,7 @@ public:
     int outputLedsUsed(const ChannelAssignment& assignment) const;
     // Placement -> short Layout badge: "Same as #2" / "LEDs 1-6 same as ..." for components repeating
     // another component's colors, "Color source" for the component they repeat.
-    QMap<QUuid, QString> sharedColorNotes() const;
+    QMap<QUuid, QString> sharedColorNotes(bool chips = false) const;
     double channelTime(const QUuid& assignment, double seconds) const;
     QImage renderForChannel(const QUuid& assignment, double seconds) const;
     QImage render(double seconds = 0) const;
