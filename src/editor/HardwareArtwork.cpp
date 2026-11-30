@@ -169,7 +169,9 @@ double hardwarePreviewLedRadius(const ComponentDefinition& component,QSizeF scal
     return std::min({6.,distance*.36,body.width()*20*scale.width()*.15,body.height()*20*scale.height()*.15});
 }
 
-void drawHardwareArtwork(QPainter& painter,const QString& category,const QRectF& bounds)
+namespace { QPixmap muted(const QPixmap& photo); }
+
+void drawHardwareArtwork(QPainter& painter,const QString& category,const QRectF& bounds,bool mute)
 {
     if(!bounds.isValid() || !std::isfinite(bounds.width()) || !std::isfinite(bounds.height()))return;
     initializeHardwareArtwork();
@@ -184,13 +186,13 @@ void drawHardwareArtwork(QPainter& painter,const QString& category,const QRectF&
         const auto transform=painter.deviceTransform();
         const int width=int(std::clamp(std::ceil(QLineF(transform.map(target.topLeft()),transform.map(target.topRight())).length()),1.,2048.));
         const int height=int(std::clamp(std::ceil(QLineF(transform.map(target.topLeft()),transform.map(target.bottomLeft())).length()),1.,2048.));
-        const auto key=QString("hardware:%1:%2:%3").arg(file).arg(width).arg(height);
+        const auto key=QString(mute ? "hardware-muted:%1:%2:%3" : "hardware:%1:%2:%3").arg(file).arg(width).arg(height);
         QPixmap image;
         // Static SVG housings do not change with playback; retain bounded, resolution-specific raster artwork.
         if(!QPixmapCache::find(key,&image)) {
             image=QPixmap(width,height);image.fill(Qt::transparent);
             QPainter raster(&image);raster.setRenderHint(QPainter::Antialiasing);
-            renderer->render(&raster,QRectF(0,0,width,height));raster.end();QPixmapCache::insert(key,image);
+            renderer->render(&raster,QRectF(0,0,width,height));raster.end();if(mute)image=muted(image);QPixmapCache::insert(key,image);
         }
         painter.drawPixmap(target,image,QRectF(0,0,width,height));
     };
@@ -202,24 +204,24 @@ void drawHardwareArtwork(QPainter& painter,const QString& category,const QRectF&
     painter.restore();
 }
 
-void drawHardwareComponentArtwork(QPainter& painter,const ComponentDefinition& component)
+void drawHardwareComponentArtwork(QPainter& painter,const ComponentDefinition& component,bool mute)
 {
     const auto category=hardwareArtworkCategory(component);const auto bounds=hardwareBodyBounds(component);
     painter.save();
     if(category=="Strips") {
         // SVG housing plus one SVG package per real LED; dense preview markers must not hide this artwork.
-        drawHardwareArtwork(painter,category,bounds);
+        drawHardwareArtwork(painter,category,bounds,mute);
         const double half=component.positions.size()>1
             ? std::min(.10,.35*std::max(bounds.width()-.3,bounds.height()-.3)/(component.positions.size()-1)) : .10;
         for(int i=0;i<component.positions.size();++i)if(!component.nonPhysicalSlots.contains(component.mapping.value(i))) {
             const auto point=component.positions[i];
-            drawHardwareArtwork(painter,"Strip LED",QRectF(point-QPointF(half,half),QSizeF(2*half,2*half)));
+            drawHardwareArtwork(painter,"Strip LED",QRectF(point-QPointF(half,half),QSizeF(2*half,2*half)),mute);
         }
     } else if(category=="Mice" && bounds.width()>bounds.height()) {
         // Legacy imports can bake the mouse's quarter-turn into its LED coordinates before placement rotation.
         painter.translate(bounds.center());painter.rotate(90);
-        drawHardwareArtwork(painter,category,QRectF(-bounds.height()/2,-bounds.width()/2,bounds.height(),bounds.width()));
-    } else drawHardwareArtwork(painter,category,bounds);
+        drawHardwareArtwork(painter,category,QRectF(-bounds.height()/2,-bounds.width()/2,bounds.height(),bounds.width()),mute);
+    } else drawHardwareArtwork(painter,category,bounds,mute);
     painter.restore();
 }
 
@@ -238,7 +240,7 @@ QPixmap desaturated(const QPixmap& photo)
     cache.insert(photo.cacheKey(),result);
     return result;
 }
-// Layout canvas: 60 % brightness and only a fifth of the color, still opaque over the effect raster.
+// Layout canvas: 40 % brightness (60 % until R58, owner 2026-11-30) and only a fifth of the color, still opaque over the effect raster.
 QPixmap muted(const QPixmap& photo)
 {
     static QHash<qint64,QPixmap> cache;
@@ -246,7 +248,7 @@ QPixmap muted(const QPixmap& photo)
     auto image=photo.toImage().convertToFormat(QImage::Format_ARGB32);
     for(int y=0;y<image.height();++y) { auto* line=reinterpret_cast<QRgb*>(image.scanLine(y));
         for(int x=0;x<image.width();++x) { const auto c=line[x]; const int g=qGray(c);
-            const auto mix=[g](int channel){return int(.6*(g+.2*(channel-g)));};
+            const auto mix=[g](int channel){return int(.4*(g+.2*(channel-g)));};
             line[x]=qRgba(mix(qRed(c)),mix(qGreen(c)),mix(qBlue(c)),qAlpha(c)); } }
     const auto result=QPixmap::fromImage(image);
     if(cache.size()>64) cache.clear(); // one per photo in use; never grows with use
@@ -310,12 +312,12 @@ void drawHardwareLayoutArtwork(QPainter& painter,const ComponentDefinition& comp
 {
     // Owner decision 2026-11-30: muted, so the photo's own rainbow does not outshine the sampled LEDs.
     if(hardwareArtworkCategory(component)=="Strips" || !drawHousingPhoto(painter,component,false))
-        drawHardwareComponentArtwork(painter,component);
+        drawHardwareComponentArtwork(painter,component,true); // Drawings as well, e.g. the LED strip.
 }
 
 namespace {
 // The owner photo in the component's housing; returns false when the part has none. The Component Editor
-// dims it (desaturated, 40 %) so its LED markers stay the focus; the Layout canvas shows it desaturated at 60 % brightness.
+// dims it (desaturated, 40 %) so its LED markers stay the focus; the Layout canvas shows it desaturated at 40 % brightness.
 bool drawHousingPhoto(QPainter& painter,const ComponentDefinition& component,bool dim)
 {
     const auto category=hardwareArtworkCategory(component);

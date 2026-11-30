@@ -7,8 +7,8 @@ sections below it are history.
 ## Start here - state 2026-11-30
 
 Branch `feat/lighting-studio-ux-redesign`, PR #10 (draft). GitHub
-holds everything up to `2f7995e`; the R57 and R58 commits (`73149b7`, `0b0dd19`, `4269353`) and later docs are local. PR title and text still describe R55; 8 CodeRabbit threads of the
-review of 372efed are still open on GitHub. Working tree clean except the owner's untracked
+holds the branch as of 2026-11-30 19:05. PR title and text describe R58;
+all CodeRabbit threads are closed. Working tree clean except the owner's untracked
 `scripts/boot_cpu_trace.ps1` (never commit it). Build: `build\r36-build.cmd`; tests: `build\r36-ctest.cmd` (23 tests,
 all green for R58). Last ZIP: `Downloads\LightingStudio-local-r58.zip` (GS-06-R58, 307 files, SHA-256 42ff58ff...6ad090).
 The installer deletes the modules folder before copying, so module interface 1.1 cannot meet an old DLL.
@@ -50,7 +50,7 @@ Open, in the owner's priority order:
    All 31 open threads checked against the code 2026-11-30: 28 done (by reading code and commits, not each with
    its own test; the lost saved tab on restore and the Attach dialog's held definition were fixed then, not packaged), closed without a code change: synchronous playback.json write (measured, not worth it)
    and the StudioWidgets icon on Qt 6.2 (minimum raised to Qt 6.8, owner decision). The CodeRabbit review
-   of 372efed (26 findings) was worked through in R57; its 8 threads are still open on GitHub. Commits after 372efed: no review.
+   of 372efed (26 findings) was worked through in R57; its 8 threads are closed. Commits after 372efed: no review.
    DESIGN.md restored from the dangling commit 2cc8393 (its branch is gone) and updated for colors, tab order and
    canvas; the other sections and the sidecar .impeccable/design.json were not.
 2. Keyboard dongle/Bluetooth topics are DEFERRED by the owner (2026-11-29): "save a still frame to the keyboard"
@@ -76,10 +76,9 @@ characters may turn into emojis). Owner's table: play Running #22C55E, square St
 pause Paused #60A5FA. Red means Stopped (owner: traffic signs). Proposed by Claude, not confirmed: Conflict replaces
 "In use"; Not responding warning #EAB308; Connecting and Not connected #8B949E; the red error dot of the status pill
 turns yellow, so that red has one meaning.
-Also waiting: rotate cursor, its arrow head at the bottom is not clear enough (owner, low priority); Layout photos not dim
-enough to the owner. Measured in the owner's R58 screenshot: keyboard, fan and mouse photos have 0.54-0.64 of the photo's
-brightness, so the 60 % are applied; the LED strip drawing is not a photo and is not dimmed at all
-(`drawHardwareLayoutArtwork`). A darker value needs an owner decision.
+Also waiting: rotate cursor, its arrow head at the bottom is not clear enough (owner, low priority); Layout artwork at 40 %
+brightness instead of 60 %, now with the LED strip (built, editor and output_ui suites green, not packaged; owner 18:55). Measured in the owner's R58 screenshot: keyboard, fan and mouse photos have 0.54-0.64 of the photo's
+brightness, so the 60 % are applied; the strip was not dimmed.
 Undecided: Devices page rebuild (one list, one action bar), one name per device, recognizable disabled menu entries,
 stopping a single device, output states in the portable editor's Devices list.
 

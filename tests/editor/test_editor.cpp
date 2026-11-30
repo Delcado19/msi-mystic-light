@@ -1444,7 +1444,7 @@ void EditorTest::layoutInspectorWithoutSelection()
 
 void EditorTest::layoutPhotosAreMuted()
 {
-    // Owner decision 2026-11-30: the photos' own rainbow outshone the sampled LEDs; Layout shows them at 60 % brightness
+    // Owner decision 2026-11-30: the photos' own rainbow outshone the sampled LEDs; Layout shows them at 40 % brightness
     // and desaturated, opaque as before. Devices and the Attach dialog keep the original.
     const auto part=shippedCatalog().value("corsair.nautilus-240-rs-argb"); const auto photo=hardwarePreviewPhoto(part);
     QImage image(photo.size(),QImage::Format_ARGB32_Premultiplied); image.fill(Qt::transparent);
@@ -1452,7 +1452,15 @@ void EditorTest::layoutPhotosAreMuted()
     const auto original=photo.toImage(); double before=0,after=0,vivid=0,muted=0; int opaque=0;
     for(int y=0;y<original.height();y+=3) for(int x=0;x<original.width();x+=3) { const auto a=original.pixelColor(x,y),b=image.pixelColor(x,y); if(a.alpha()<250) continue;
         ++opaque; QVERIFY(b.alpha()>200); before+=qGray(a.rgb()); after+=qGray(b.rgb()); vivid+=std::max({a.red(),a.green(),a.blue()})-std::min({a.red(),a.green(),a.blue()}); muted+=std::max({b.red(),b.green(),b.blue()})-std::min({b.red(),b.green(),b.blue()}); }
-    QVERIFY(opaque>1000); QVERIFY2(qAbs(after/before-.6)<.05,qPrintable(QString::number(after/before))); QVERIFY2(muted/vivid<.4,qPrintable(QString::number(muted/vivid)));
+    QVERIFY(opaque>1000); QVERIFY2(qAbs(after/before-.4)<.05,qPrintable(QString::number(after/before)));
+    {   // The LED strip is a drawing, not a photo; R58 left it at full brightness (owner 2026-11-30).
+        const auto strip=shippedCatalog().value("generic.strip.8"); QVERIFY(!strip.id.isEmpty()); const auto body=hardwareBodyBounds(strip); double full=0,dim=0; int pixels=0;
+        const auto draw=[&](bool layout) { QImage out(400,400,QImage::Format_ARGB32_Premultiplied); out.fill(Qt::transparent); QPainter p(&out); p.translate(20,200); p.scale(360/body.width(),360/body.width()); p.translate(-body.left(),-body.center().y());
+            if(layout) drawHardwareLayoutArtwork(p,strip); else drawHardwareComponentArtwork(p,strip); return out; };
+        const auto a=draw(false),b=draw(true);
+        for(int y=0;y<400;++y) for(int x=0;x<400;++x) if(qAlpha(a.pixel(x,y))>250) { ++pixels; QVERIFY(qAlpha(b.pixel(x,y))>250); full+=qGray(a.pixel(x,y)); dim+=qGray(b.pixel(x,y)); }
+        QVERIFY(pixels>500); QVERIFY2(qAbs(dim/full-.4)<.05,qPrintable(QString::number(dim/full)));
+    } QVERIFY2(muted/vivid<.4,qPrintable(QString::number(muted/vivid)));
 }
 
 void EditorTest::aioCatalog()
@@ -2863,7 +2871,7 @@ void EditorTest::layoutShowsPhotos()
         return image; };
     for(const auto& part:parts) {
         const bool strip=hardwareArtworkCategory(part)=="Strips";
-        if(strip) QCOMPARE(render(part,true),render(part,false)); // strips unchanged
+        if(strip) QCOMPARE(render(part,true).convertToFormat(QImage::Format_Alpha8),render(part,false).convertToFormat(QImage::Format_Alpha8)); // same drawing, only darker
         else if(!hardwarePreviewPhoto(part).isNull()) QVERIFY2(render(part,true)!=render(part,false),qPrintable(part.name));
     }
     // Owner 2026-11-29: the one-LED Nanoleaf Panel profile drew its photo 1x1 grid unit small; a light
@@ -6515,7 +6523,7 @@ void EditorTest::singleZoneGpuArtwork()
     for(int y=qRound(center.y()-30);y<qRound(center.y()+30);++y)for(int x=qRound(center.x()-65);x<qRound(center.x()+65);++x) {
         const auto color=image.pixelColor((QPointF(x,y)*image.devicePixelRatio()).toPoint());
         // Owner 2026-11-29: Layout shows the GPU photo (colored fans) instead of the grey SVG outline; muted since
-        // 2026-11-30 (60 % brightness, 1/5 of the saturation).
+        // 2026-11-30 (40 % brightness, 1/5 of the saturation).
         if(color.hsvSaturation()>20 && color.value()>60)++outlines;
     }
     QVERIFY2(outlines>100,qPrintable(QString::number(outlines)));QCOMPARE(document.componentPoints(document.state().placements[0]),before);

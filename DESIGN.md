@@ -210,7 +210,7 @@ Small, near-square radii: 2px on list rows, 3px on checkboxes, 4px on buttons, i
 Output state in the status bar: 4px 10px, 1px border, 4px radius on Desk Chrome. Running uses Running Mint for text and border, error/faulted uses Fault Rose; all other states stay Frost Edge.
 
 ### Layout canvas selection (2026-11-30)
-A white line on a dark outline, 6 screen pixels around the housing, turning with the part; white square corner grips, a round rotation grip. Tags and chips keep their screen size. Photos are shown at 60 % brightness and one fifth of their saturation, so the sampled LEDs stay the brightest thing on the canvas.
+A white line on a dark outline, 6 screen pixels around the housing, turning with the part; white square corner grips, a round rotation grip. Tags and chips keep their screen size. Photos and drawings are shown at 40 % brightness and one fifth of their saturation, so the sampled LEDs stay the brightest thing on the canvas.
 
 ## Do's and Don'ts
 
