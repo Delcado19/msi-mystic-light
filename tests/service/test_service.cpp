@@ -901,6 +901,10 @@ void ServiceTest::pauseFollowsDeviceSelection() {
     outputs->clearSelection();outputs->topLevelItem(0)->setSelected(true);
     window.document().addLayer(EffectKind::StaticColor);QTest::qWait(300);
     QCOMPARE(outputs->selectedItems().size(),1);QCOMPARE(outputs->selectedItems().first()->text(0),QString("JARGB1"));
+    // So does it when the program, not the user, moves the Devices selection.
+    outputs->setFocus();row=nullptr;for(QTreeWidgetItemIterator it(devices);*it;++it)if((*it)->data(0,Qt::UserRole+1).toMap().value("channelId")=="JARGB2")row=*it;
+    QVERIFY(row);devices->setCurrentItem(nullptr);devices->setCurrentItem(row);
+    QCOMPARE(outputs->selectedItems().size(),1);QCOMPARE(outputs->selectedItems().first()->text(0),QString("JARGB1"));
 }
 // A device blocked by the service guard used to stay dark with no visible reason (owner report 2026-11-26).
 void ServiceTest::serviceErrorAnnouncedInStatusBar() {
