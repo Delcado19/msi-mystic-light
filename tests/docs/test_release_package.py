@@ -72,6 +72,22 @@ class ReleasePackageTest(unittest.TestCase):
                 release.package(root, runtime, archive)
             self.assertEqual(archive.read_bytes(), b"previous package")
 
+    def test_every_msi_profile_is_packaged_without_substitution(self):
+        # Multiple MPG models used to be excluded by CMake; packaging must retain exact selectors too.
+        profiles = sorted((ROOT / "profiles").glob("msi-*.json"))
+        self.assertGreater(len(profiles), 1)
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            runtime = self.fixture(root)
+            for profile in profiles:
+                (root / "profiles" / profile.name).write_bytes(profile.read_bytes())
+            archive = root / "release.zip"
+            release.package(root, runtime, archive)
+            with zipfile.ZipFile(archive) as output:
+                for profile in profiles:
+                    self.assertEqual(output.read("LightingStudio/profiles/" + profile.name),
+                                     profile.read_bytes())
+
     def test_empty_catalog_is_rejected_before_writing(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)

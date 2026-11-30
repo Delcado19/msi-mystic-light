@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "msi.pro-z890-a-wifi",
+  "driverId": "msi.gen1",
+  "name": "MSI PRO Z890-A WIFI (MS-7E32)",
+  "match": {
+    "vendorId": 3504,
+    "productId": 118,
+    "boardManufacturer": "Micro-Star International Co., Ltd.",
+    "boardModel": "PRO Z890-A WIFI (MS-7E32)"
+  },
+  "channels": [
+    {"id": "JARGB1", "label": "ARGB Header 1", "kind": "argb-5v", "maxLeds": 120, "direct": true, "nativeModes": ["off", "wave", "steady", "flame", "breathing", "color-ring", "lightning", "recreation", "meteor", "godlike"], "address": {"zone": 0, "area": 1024}},
+    {"id": "JARGB2", "label": "ARGB Header 2", "kind": "argb-5v", "maxLeds": 120, "direct": true, "nativeModes": ["off", "wave", "steady", "flame", "breathing", "color-ring", "lightning", "recreation", "meteor", "godlike"], "address": {"zone": 1, "area": 1025}},
+    {"id": "JARGB3", "label": "ARGB Header 3", "kind": "argb-5v", "maxLeds": 120, "direct": true, "nativeModes": ["off", "wave", "steady", "flame", "breathing", "color-ring", "lightning", "recreation", "meteor", "godlike"], "address": {"zone": 2, "area": 1026}},
+    {"id": "EZConnector", "maxLeds": 120, "direct": true, "nativeModes": ["off", "wave", "steady", "flame", "breathing", "color-ring", "lightning", "recreation", "meteor", "godlike"], "address": {"zone": 3, "area": 2048}},
+    {"id": "JRGB1", "kind": "rgb-12v", "maxLeds": 1, "fixedLeds": 1, "direct": false, "nativeModes": ["off", "wave", "steady", "flame", "breathing", "color-ring", "lightning", "recreation", "meteor", "godlike"], "address": {"zone": 9}}
+  ]
+}

@@ -87,7 +87,8 @@ endforeach()
 
 file(GLOB peripheral_profiles CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/profiles/*-*.json")
 foreach(profile IN LISTS peripheral_profiles)
-    if(profile MATCHES "msi-mpg")
+    # Only the owner profile is generated separately below; other MPG profiles belong in this loop.
+    if(profile STREQUAL "${CMAKE_CURRENT_SOURCE_DIR}/profiles/msi-mpg-b850-edge-ti-wifi.json")
         continue()
     endif()
     get_filename_component(profile_name "${profile}" NAME)

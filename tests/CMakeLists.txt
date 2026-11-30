@@ -26,6 +26,8 @@ add_executable(test_modules modules/test_modules.cpp)
 target_include_directories(test_modules PRIVATE .)
 target_link_libraries(test_modules PRIVATE lighting_modules Qt6::Test)
 target_compile_definitions(test_modules PRIVATE
+    SOURCE_PROFILE_DIR="${PROJECT_SOURCE_DIR}/profiles"
+    DEPLOYED_PROFILE_DIR="${CMAKE_BINARY_DIR}/$<CONFIG>/profiles"
     TEST_MODULE_PATH="$<TARGET_FILE:msi_gen1_module>"
     TEST_PROFILE_PATH="${PROJECT_SOURCE_DIR}/profiles/msi-mpg-b850-edge-ti-wifi.json"
     INCOMPATIBLE_MODULE_PATH="$<TARGET_FILE:incompatible_module>"
