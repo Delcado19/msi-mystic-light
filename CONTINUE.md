@@ -6,12 +6,11 @@ sections below it are history.
 
 ## Start here - state 2026-11-30
 
-Branch `feat/lighting-studio-ux-redesign`, PR #10 (draft, title still says GS-06-R34; description outdated).
-Pushed 2026-11-30 with everything in "After R53" below (head: see `git log`). Working tree clean except the owner's
-untracked `scripts/boot_cpu_trace.ps1` (never commit it). Build: `build\r36-build.cmd`; tests:
-`build\r36-ctest.cmd` (23 tests, all green at 217fef0). Last ZIP: `Downloads\LightingStudio-local-r53.zip`
-(GS-06-R53, 261 files, SHA-256 13b1090c...65e5aa), see "Build GS-06-R53" below. "After R53" is in no ZIP yet; R54 only
-when the owner asks. Before R54: check that installing replaces the whole modules folder (module interface 1.1).
+Branch `feat/lighting-studio-ux-redesign`, PR #10 (draft, title and description updated for R54 on 2026-11-30). GitHub
+holds `e0405e2`; later commits see `git status`. Working tree clean except the owner's untracked
+`scripts/boot_cpu_trace.ps1` (never commit it). Build: `build\r36-build.cmd`; tests: `build\r36-ctest.cmd` (23 tests,
+all green for R54). Last ZIP: `Downloads\LightingStudio-local-r54.zip` (GS-06-R54, 307 files, SHA-256 6a6c4626...351e).
+The installer deletes the modules folder before copying, so module interface 1.1 cannot meet an old DLL.
 
 Done 2026-11-28 (details in the sections below and in `git log`):
 - Vendor catalog: 193 SignalRGB-derived profiles shipped as `components/*.json`, owner-verified categories,
@@ -49,8 +48,7 @@ Open, in the owner's priority order:
 2. Keyboard dongle/Bluetooth topics are DEFERRED by the owner (2026-11-29): "save a still frame to the keyboard"
    (opcode 14), charge measurement, VBUS-blocking adapter test, letter to AJAZZ. No new capture needed: the
    vendor software's "loading" after a colour change matches the documented 22-packet table write (~0.5 s).
-3. PR #10: description updated 2026-11-29 (does not mention the R52 artwork cleanup yet). Issue #8: fixed in
-   5b12231, owner-confirmed 2026-11-30; closing the issue and updating the PR text need the owner's approval.
+3. PR #10 description updated and issue #8 closed on 2026-11-30 (owner request).
 4. Done 2026-11-29 (local commits after d2dc46f): Layout canvas shows photos; one-LED light panels keep a
    minimum size; CodeRabbit #1/#2 (suite proposal never stops a suite); 256 cap on new variants; the two
    CodeRabbit Majors behind "#24" checked with tests: both already fixed by the folder library and the
@@ -62,7 +60,22 @@ Open, in the owner's priority order:
 6. OpenRGB + Effects/VisualMap plugins (sibling folder `../OpenRGB`): updated to upstream on 2026-11-28,
    pushed to the owner's GitLab forks; backup branches `backup/master-before-update-2026-11-28`; not compiled.
 
-## After R53 - 2026-11-30 - owner findings on R53, review minors, AiO catalog (pushed, not packaged)
+## Owner report on R53 - 2026-11-30 (open)
+
+"Stop all output": all lights went out, the mouse scroll wheel stopped working; "Resume all output" and "Resume
+selected" brought no light back. Read-only check of the running R53 service at 10:40: output enabled, playing, all nine
+connected channels Running, no error (AK35I and Vulcan offline). Both layers (Lava Lamp, Gradient Pinwheel) are hidden
+in the running project, so black frames are sent; the saved Untitled.lighting.json has both visible. The code changes
+visibility only through the eye / Show-hide; when and how it happened is unknown. The service reports no hint that
+nothing is visible (possible improvement, not built). Scroll wheel: no device removal logged since 06:27 and the mouse
+is present; our driver sends only colour, custom-mode and brightness reports and nothing on stop. Cause unknown.
+
+## Build GS-06-R54 - 2026-11-30 - R53 findings, review minors, AiO catalog
+
+Everything in "After R53" below. 23/23 CTest. ZIP checked: 307 files, CRC, build id, 258 components (72 AiO), both
+executables and all six modules use interface 1.1. Not checked in the real app yet.
+
+## After R53 - 2026-11-30 - owner findings on R53, review minors, AiO catalog (packaged in R54)
 
 Correction: R53 claimed Chase follows hue rotation and pulse/breathe. Only the renderer did; the Inspector kept the
 controls disabled (guards from a46159c, and a test that still required them). Fixed, with these owner decisions:
@@ -88,8 +101,8 @@ Open review minors fixed the same day (owner GO; each test failed before its fix
 - `libraryCacheSeesExternalChanges` no longer depends on timing.
 Not fixed: library cache on same size and mtime (rare; needs reading every file), StudioWidgets icon (Qt 6.2 only).
 Deferred: AK35I ACK read without timeout (shutdown can wait), synchronous playback.json write in the service.
-Module interface 1.1: a module DLL of an older build in the modules folder is refused and then blocks all output;
-check that the next ZIP/installer replaces the whole modules folder.
+Module interface 1.1: a module DLL of an older build in the modules folder is refused and then blocks all output; the
+installer replaces the whole folder. Unpacking a portable ZIP over an old folder is safe too (same six file names).
 Glacier One: LED points and a housing frame match the 360 photo (owner report; same addresses, placed parts follow).
 AiO catalog check 2026-11-30 (before the change below): SignalRGB's 26 "AIO" component entries have 6-20 LEDs (pump lighting, inferred)
 and no fans; we show 14 of them (plus EK-Nucleus) as AiO with the 240 photo unless the name has 120/360. Missing from its
