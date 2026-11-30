@@ -44,6 +44,9 @@ public:
     QVector<ComponentPlacement> previewPlacements() const { return layoutCanvas_->previewPlacements(); }
     const QVector<ProfileCandidate>& discoveredHardware() const { return discovered_; }
     void setOutputState(const QString& state);
+    // Output state per connector (Running, Paused, Stopped, ...), shown in the Devices list where the user chooses the
+    // device (owner report 2026-11-30). Key: endpoint, profile and channel, separated by line breaks.
+    void setOutputStates(const QMap<QString,QString>& states);
     void installOutputPanel(QWidget* panel);
     void restoreLegacyHardware(const QString& path);
     QString projectFile() const { return fileName_; }
@@ -113,6 +116,8 @@ private:
     void flashComponent(const QUuid& placement);
     quint64 identifyGeneration_ = 0; // Newest identify flash; older expiry timers do nothing.
     void refreshPlacement();
+    void showConnectorState(QTreeWidgetItem* connector);
+    QMap<QString,QString> outputStates_;
     void syncSelectionTrees();
     void updateWorkspacePanels();
     // Current tab, or 2 (no canvas, like Devices) while a full-window page such as the Component Editor is open.

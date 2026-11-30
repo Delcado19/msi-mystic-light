@@ -69,7 +69,8 @@ still need configured type/count/order; those are generally not electrically
 identifiable. Privileges cannot add unsupported device protocols.
 
 Pause selected / Resume selected affect the channel rows selected in the output list; choosing a connector in the
-Devices list selects its row there too. A paused device keeps its last colors. Stop all output closes
+Devices list selects its row there too. The Devices list shows the same state: Running, Paused (Pause selected) or
+Stopped (Stop all output). Stop all output closes
 connections and suspends retries; Resume all output reconnects. Pause/stop persist
 with the project and survive edits/restarts. Stops retain last applied device colors.
 Identity checks and latest-frame scheduling remain in force. Suspend releases sessions;

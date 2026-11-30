@@ -7,10 +7,10 @@ sections below it are history.
 ## Start here - state 2026-11-30
 
 Branch `feat/lighting-studio-ux-redesign`, PR #10 (draft, title and description updated for R54 on 2026-11-30). GitHub
-holds everything up to `2f7995e`; the R57 commit is local. PR title and text still describe R55; 8 CodeRabbit threads of the
+holds everything up to `2f7995e`; the R57 and R58 commits are local. PR title and text still describe R55; 8 CodeRabbit threads of the
 review of 372efed are still open on GitHub. Working tree clean except the owner's untracked
 `scripts/boot_cpu_trace.ps1` (never commit it). Build: `build\r36-build.cmd`; tests: `build\r36-ctest.cmd` (23 tests,
-all green for R57). Last ZIP: `Downloads\LightingStudio-local-r57.zip` (GS-06-R57, 307 files, SHA-256 1e98d8b0...bdab3b2f).
+all green for R58). Last ZIP: `Downloads\LightingStudio-local-r58.zip` (GS-06-R58, 307 files, SHA-256 42ff58ff...6ad090).
 The installer deletes the modules folder before copying, so module interface 1.1 cannot meet an old DLL.
 
 Done 2026-11-28 (details in the sections below and in `git log`):
@@ -67,6 +67,16 @@ Open, in the owner's priority order:
 6. OpenRGB + Effects/VisualMap plugins (sibling folder `../OpenRGB`): updated to upstream on 2026-11-28,
    pushed to the owner's GitLab forks; backup branches `backup/master-before-update-2026-11-28`; not compiled.
 
+## Build GS-06-R58 - 2026-11-30 - Pause from the Devices list
+
+R57 installed by the owner 17:14, all outputs Running; Pause still did nothing there. R57 followed `layoutComponents`, the
+hidden Layout list; the Devices page shows `hardwareComponents`, and the R57 test clicked the hidden one. Now the visible
+list drives the selection (a connector without an output clears it) and shows Running / Paused / Stopped itself (owner
+decision 2026-11-30: halted = Paused, stopped = Stopped). Replayed with the owner's project, all profiles, the editor
+window and a simulated host: one click left, Pause selected, both lists say Paused. Not checked on hardware. Not explained:
+the owner's screenshot shows the output row selected and Running; the service saw no pause 17:22-17:39.
+Design critique of the Devices page (14/40) in `.impeccable/critique`; the rebuild (one list, one action bar) is undecided.
+
 ## Build GS-06-R57 - 2026-11-30 - CodeRabbit review of 372efed, Pause selected
 
 23/23 CTest. ZIP: CRC, every program file identical to the build, build ID. Not checked in the real app or on hardware.
@@ -76,7 +86,7 @@ grip radius, Strimers category, chips of unnumbered parts (full name), locked ob
 reads the files, save refuses more than 256 own definitions, folder move refuses IDs already defined there and keeps
 sources in use, sustained writer must be active in the last second, connection preparation on the scan worker.
 Pause selected (owner: the mouse lighting kept running): the service panel ignored a choice made in the Devices list and
-its hint vanished within a second; both fixed. That this was the owner's case is inferred, not proven.
+its hint vanished within a second; the hint was fixed, the selection only in R58. That this was the owner's case is inferred, not proven.
 Without a test of their own: the worker's identity check reads Windows' list instead of enumerating HID devices; copies
 checked before the folder switch; rename before deleting a source; grips computed once per paint; capture-end time.
 Test robustness: eight CodeRabbit points. Not changed: presence list on the service thread (0.22 ms median, 1.3 ms max).

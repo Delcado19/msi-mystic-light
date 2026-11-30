@@ -869,12 +869,14 @@ void ServiceTest::deviceNumbersMatchMenu() {
 void ServiceTest::pauseFollowsDeviceSelection() {
     const auto profile=DeviceProfile::load(TEST_PROFILE_PATH);
     LightingWindow window({},[profile]{return QVector<ProfileCandidate>{{identity(),profile.id}};},nullptr,{profile});
-    struct State{std::mutex mutex;QList<QJsonObject> sent;bool reject=false;};auto state=std::make_shared<State>();
+    struct State{std::mutex mutex;QList<QJsonObject> sent;QSet<QString> paused;bool reject=false,enabled=true;};auto state=std::make_shared<State>();
     ServicePanel panel(window,[state,profile](const QJsonObject& request){
         const std::lock_guard<std::mutex> lock(state->mutex);
-        if(request.value("op")=="channels"){state->sent.append(request);if(state->reject)throw std::runtime_error("Fixture rejection");}
-        QJsonArray outputs;for(const QString channel:{"JARGB1","JARGB2"})outputs.append(QJsonObject{{"endpoint",identity().path},{"profileId",profile.id},{"channel",channel},{"key","key-"+channel},{"state","Running"},{"error",""}});
-        return QJsonObject{{"ok",true},{"enabled",true},{"playing",false},{"seconds",0.},{"devices",QJsonArray{}},{"error",""},{"outputs",outputs}};
+        if(request.value("op")=="channels"){state->sent.append(request);if(state->reject)throw std::runtime_error("Fixture rejection");
+            for(const auto& k:request.value("keys").toArray())if(request.value("paused").toBool())state->paused.insert(k.toString());else state->paused.remove(k.toString());}
+        if(request.value("op")=="output")state->enabled=request.value("enabled").toBool();
+        QJsonArray outputs;for(const QString channel:{"JARGB1","JARGB2"})outputs.append(QJsonObject{{"endpoint",identity().path},{"profileId",profile.id},{"channel",channel},{"key","key-"+channel},{"state",!state->enabled?"Stopped":state->paused.contains("key-"+channel)?"Paused":"Running"},{"error",""}});
+        return QJsonObject{{"ok",true},{"enabled",state->enabled},{"playing",false},{"seconds",0.},{"devices",QJsonArray{}},{"error",""},{"outputs",outputs}};
     });window.installOutputPanel(&panel);window.show();QVERIFY(QTest::qWaitForWindowExposed(&window));
     const auto drain=qScopeGuard([&]{window.closing();});
     window.findChild<QAction*>("workspaceHardware")->trigger();panel.activate();
@@ -883,16 +885,32 @@ void ServiceTest::pauseFollowsDeviceSelection() {
     const auto sent=[state]{const std::lock_guard<std::mutex> lock(state->mutex);return state->sent;};
     // Nothing chosen: the hint outlasts the one-second refresh.
     outputs->clearSelection();pause->click();QTest::qWait(1500);
-    QVERIFY2(window.statusBar()->currentMessage().contains("Select one or more"),qPrintable(window.statusBar()->currentMessage()));QVERIFY(sent().isEmpty());
+    QVERIFY2(window.statusBar()->currentMessage().contains("Select a device first"),qPrintable(window.statusBar()->currentMessage()));QVERIFY(sent().isEmpty());
     // Chosen in the Devices list: the output below follows.
     auto* devices=window.findChild<QTreeWidget*>("layoutComponents");QTreeWidgetItem* row=nullptr;
     for(QTreeWidgetItemIterator it(devices);*it;++it)if((*it)->data(0,Qt::UserRole+1).toMap().value("channelId")=="JARGB2")row=*it;
-    QVERIFY(row);devices->scrollToItem(row);
-    QTest::mouseClick(devices->viewport(),Qt::LeftButton,Qt::NoModifier,devices->visualItemRect(row).center());
+    QVERIFY(row);
+    // The list the user sees on this page is a second view on the Layout list; R57 listened to the hidden one.
+    auto* shown=window.findChild<QTreeView*>("hardwareComponents");QVERIFY(shown->isVisible());QVERIFY(!devices->isVisible());
+    const auto click=[&](QTreeWidgetItem* item){const auto index=devices->indexFromItem(item);shown->scrollTo(index);QTest::mouseClick(shown->viewport(),Qt::LeftButton,Qt::NoModifier,shown->visualRect(index).center());};
+    const auto find=[&](const QString& channel){for(QTreeWidgetItemIterator it(devices);*it;++it)if((*it)->data(0,Qt::UserRole+1).toMap().value("channelId")==channel)return *it;return static_cast<QTreeWidgetItem*>(nullptr);};
+    QTRY_VERIFY2(find("JARGB2")->text(1).endsWith("Running"),qPrintable(find("JARGB2")->text(1)));
+    click(row);
     QCOMPARE(outputs->selectedItems().size(),1);QCOMPARE(outputs->selectedItems().first()->text(0),QString("JARGB2"));
-    QTest::qWait(1300);pause->click();QTRY_COMPARE(sent().size(),1);
+    QTest::qWait(1300);QTest::mouseClick(pause,Qt::LeftButton);QTRY_COMPARE(sent().size(),1);
     QCOMPARE(sent().first().value("keys").toArray(),QJsonArray{"key-JARGB2"});QVERIFY(sent().first().value("paused").toBool());
-    QTRY_VERIFY(window.statusBar()->currentMessage().contains("keep their last colors"));
+    // Running -> Paused where it was chosen and in the output list; only that one, and it survives edits.
+    QTRY_VERIFY2(find("JARGB2")->text(1).endsWith("Paused"),qPrintable(find("JARGB2")->text(1)));
+    QCOMPARE(outputs->topLevelItem(1)->text(2),QString("Paused"));QVERIFY(find("JARGB1")->text(1).endsWith("Running"));
+    window.document().addLayer(EffectKind::StaticColor);QTest::qWait(50);QVERIFY(find("JARGB2")->text(1).endsWith("Paused"));
+    // Stopped is its own state, not Paused.
+    const auto press=[&](const QString& text){for(auto* b:panel.findChildren<QPushButton*>())if(b->text()==text)QTest::mouseClick(b,Qt::LeftButton);};
+    press("Stop all output");QTRY_VERIFY(find("JARGB2")->text(1).endsWith("Stopped"));QVERIFY(find("JARGB1")->text(1).endsWith("Stopped"));
+    press("Resume all output");QTRY_VERIFY(find("JARGB2")->text(1).endsWith("Paused"));
+    press("Resume selected");QTRY_VERIFY(find("JARGB2")->text(1).endsWith("Running"));
+    // A connector without an output leaves nothing chosen, so Pause cannot hit the one chosen before.
+    click(find("JARGB3"));QCOMPARE(outputs->selectedItems().size(),0);
+    click(find("JARGB2"));QCOMPARE(outputs->selectedItems().size(),1);
     // A refused command stays readable too.
     {const std::lock_guard<std::mutex> lock(state->mutex);state->reject=true;}
     pause->click();QTRY_VERIFY(window.statusBar()->currentMessage().contains("Fixture rejection"));

@@ -128,7 +128,7 @@ ServicePanel::ServicePanel(LightingWindow& window,Rpc rpc):QWidget(&window),rpc_
     for(const bool pause:{false,true})button(pause?"Pause selected":"Resume selected",[this,pause]{
         QJsonArray keys;for(const auto* row:outputs_->selectedItems())keys.append(row->data(0,Qt::UserRole).toString());
         // Not in status_: the next refresh overwrites that within a second (owner report 2026-11-30).
-        if(keys.isEmpty()){window_.statusBar()->showMessage("Select one or more output channels first.",8000);return;}
+        if(keys.isEmpty()){window_.statusBar()->showMessage("Select a device first.",8000);return;}
         auto c=command("channels");c["keys"]=keys;c["paused"]=pause;send(c);
     });
     deviceActions_=new QPushButton("Device actions");deviceActions_->setObjectName("deviceActions");deviceActions_->setMenu(new QMenu(deviceActions_));
@@ -143,18 +143,20 @@ ServicePanel::ServicePanel(LightingWindow& window,Rpc rpc):QWidget(&window),rpc_
     // The Devices list above looks like the place to choose a device, but Pause, Resume and Device actions read the list
     // below (owner report 2026-11-30: Pause selected did nothing). Only the user's own choice there is followed; edits
     // rebuild that list and must not replace a selection made here.
-    auto* devices=window_.findChild<QTreeWidget*>("layoutComponents");
-    const auto follow=[this,devices](QTreeWidgetItem* item) {
+    // layoutComponents is the list on the Layout page; Devices shows the same model in hardwareComponents, and R57
+    // listened to the hidden one.
+    auto* devices=window_.findChild<QTreeWidget*>("layoutComponents");auto* shown=window_.findChild<QTreeView*>("hardwareComponents");
+    const auto follow=[this](QTreeWidgetItem* item) {
         while(item && item->data(0,Qt::UserRole+1).toMap().isEmpty())item=item->parent();
+        outputs_->clearSelection(); // Also without an output there: Pause must never hit the device chosen before.
         if(!item)return;
         const auto data=item->data(0,Qt::UserRole+1).toMap();QList<QTreeWidgetItem*> matching;
         for(QTreeWidgetItemIterator it(outputs_);*it;++it)if((*it)->data(0,Qt::UserRole+1)==data.value("path") &&
             (*it)->data(0,Qt::UserRole+2)==data.value("profileId") && (*it)->text(0)==data.value("channelId").toString())matching.append(*it);
-        if(matching.isEmpty())return;
-        outputs_->clearSelection();for(auto* row:matching){row->setSelected(true);outputs_->scrollToItem(row);}
+        for(auto* row:matching){row->setSelected(true);outputs_->scrollToItem(row);}
     };
-    connect(devices,&QTreeWidget::itemClicked,this,follow);
-    connect(devices,&QTreeWidget::currentItemChanged,this,[follow,devices](QTreeWidgetItem* item){if(devices->hasFocus())follow(item);});
+    connect(shown,&QTreeView::clicked,this,[follow,devices](const QModelIndex& index){follow(devices->itemFromIndex(index.siblingAtColumn(0)));});
+    connect(devices,&QTreeWidget::currentItemChanged,this,[follow,shown](QTreeWidgetItem* item){if(shown->hasFocus())follow(item);});
     connect(&window_.document(),&LightingDocument::changed,this,[this]{if(active_ && !restoring_)dirty_=true;});
     // A drag changes the document only on release; its working state streams meanwhile (owner review 2026-11-18).
     for(auto* canvas:window_.findChildren<LightingCanvas*>())
@@ -229,6 +231,7 @@ void ServicePanel::display(const QJsonObject& reply) {
     enabled_=reply.value("enabled").toBool();
     QSet<QString> selected;for(const auto* row:outputs_->selectedItems())selected.insert(row->data(0,Qt::UserRole).toString());
     bool expanded=false;for(int i=0;i<outputs_->topLevelItemCount();++i)if(outputs_->topLevelItem(i)->childCount())expanded=outputs_->topLevelItem(i)->isExpanded();
+    QMap<QString,QString> states;
     outputs_->clear();int running=0,errors=0,configured=0,absent=0;QTreeWidgetItem* absentGroup=nullptr;QSet<QString> absentEndpoints,presentEndpoints;
     QStringList messages;const auto discovery=reply.value("discoveryError").toString();if(!discovery.isEmpty())messages.append("RAM discovery: "+discovery);const auto error=reply.value("error").toString();if(!error.isEmpty())messages.append(error);
     const auto deviceName=[this](const QJsonObject& item) {
@@ -251,7 +254,7 @@ void ServicePanel::display(const QJsonObject& reply) {
         auto device=deviceName(item);
         if(const auto& list=endpoints[device];list.size()>1)device+=QString(" #%1").arg(list.indexOf(item.value("endpoint").toString())+1);
         deviceLabels_.insert(item.value("endpoint").toString(),device);
-        const auto state=item.value("state").toString();const bool missing=state=="Not connected";
+        const auto state=item.value("state").toString();states.insert(item.value("endpoint").toString()+"\n"+item.value("profileId").toString()+"\n"+item.value("channel").toString(),state);const bool missing=state=="Not connected";
         auto text=state;
         if(missing) {
             // One section of its own, closed and grey: an unplugged device is no error (owner concept 2026-11-30).
@@ -269,6 +272,7 @@ void ServicePanel::display(const QJsonObject& reply) {
         if(item.value("state").toString()=="Running")++running;
         const auto failure=item.value("error").toString();if(!failure.isEmpty()){++errors;messages.append(failure);row->setToolTip(2,failure);}
     }
+    window_.setOutputStates(states);
     if(absentGroup) {
         absentGroup->setText(0,QString("Not connected (%1)").arg(absent));outputs_->addTopLevelItem(absentGroup);
         absentGroup->setFirstColumnSpanned(true);absentGroup->setExpanded(expanded);
@@ -318,13 +322,11 @@ void ServicePanel::poll() {
                 QTimer::singleShot(0,window_.findChild<QPushButton*>("refreshHeaders"),&QPushButton::click);
             }
             display(reply);
-            if(pendingCommand_.value("op")=="channels" && pendingCommand_.value("paused").toBool())
-                window_.statusBar()->showMessage("Paused. The devices keep their last colors.",8000);
         } catch(const std::exception& e){
             // Keep unsynchronized edits pending after transport failure; never label them applied.
             if(pendingCommand_.value("op")=="project")dirty_=true;
             if(pendingCommand_.value("op")=="playback")clockDirty_=true;
-            status_->setText(QString::fromUtf8(e.what()));window_.setOutputState("Service unavailable");
+            status_->setText(QString::fromUtf8(e.what()));window_.setOutputState("Service unavailable");window_.setOutputStates({});
             // A refused click must stay readable; the next refresh replaces status_ within a second.
             if(const auto op=pendingCommand_.value("op").toString();op!="status" && op!="snapshot" && op!="project")
                 window_.statusBar()->showMessage(QString::fromUtf8(e.what()),8000);

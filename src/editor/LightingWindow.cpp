@@ -81,7 +81,7 @@
 
 namespace {
 // R3: shared LED outputs and Header settings redesign. R4: aligned rows, Space panning, layers-only drawing options, logo right, auto-fit follows edits. R5: saved layouts no longer move the logo left; undistorted effect area covering all housings; numbered keys. R6: menu cleanup, one unit per wheel notch, trimmed larger logo. R7: audit fixes (PawnIO path, HID padding, Apex 3, service idle, resume reconnect, installer). R9: identify flash, shared-aware LED counts, LED column and component ranges. R10: service survives hung device opens, conflict dialog checks every discovered device. R11: UAC stop per process, outputs reinitialized after a conflict stop. R12: CodeRabbit review fixes (probe-gated opening, physical device match, installer results). R13: exited family members count as stopped. R14: scan deadline, stale writer filter. R15: 12 s scan deadline, stale scan results rejected. R16: gray stops take a hue, live drag output, menus only where they act, sorted effect library. R17: edits stream during a drag without a rescan, Tools hidden in Devices, effect categories as submenus. R18: canvas drags stream live, menus show only what acts in the current view. R19: no 5 s rescan while all outputs run, output stalls logged. R20: presence check off the output thread (150 ms LED freeze each second). R21: uninstaller backs up user files, never kills the editor. R22: tray icon and name, Layout menu without Add components. R23: product name Lighting Studio for settings and session data. R24: CodeRabbit fixes for PR #3, picker keeps the color on an outside click, Return applies.
-constexpr auto studioBuildId="GS-06-R57";
+constexpr auto studioBuildId="GS-06-R58";
 void setEffectControlRange(QDoubleSpinBox* field,double minimum,double maximum,double current)
 {
     // Keep legacy values visible without rewriting projects; sliders use only the practical range.
@@ -263,6 +263,7 @@ private:
 // Device tree rows: a board row groups connectors (true at this role); connector rows carry their
 // header data at Qt::UserRole+1. connectorData() walks up from a component to its connector.
 constexpr int boardRole=Qt::UserRole+2;
+constexpr int connectorStatusRole=Qt::UserRole+3; // {connector kind or empty, status without an output state}
 QVariantMap connectorData(const QTreeWidgetItem* item)
 {
     for(;item;item=item->parent()) if(!item->data(0,Qt::UserRole+1).toMap().isEmpty()) return item->data(0,Qt::UserRole+1).toMap();
@@ -2492,7 +2493,7 @@ void LightingWindow::refresh()
             group->setData(0,Qt::UserRole+1,data); group->setExpanded(true);
             group->setToolTip(0,profile.name+"\n"+data["path"].toString());
             const auto kind=channelKindText(spec), status=QString(online ? "Connected" : "Offline");
-            group->setText(1, device || kind.isEmpty() ? status : kind+" · "+status);
+            group->setData(0,connectorStatusRole,QStringList{device ? QString() : kind,status}); showConnectorState(group);
             // Native-only headers without a fixed device cannot take components yet (JRGB1: no 12 V hardware to test).
             if(!spec.direct && !channelHasFixedComponent(spec)) {
                 group->setFlags(group->flags() & ~Qt::ItemIsEnabled);
@@ -2595,6 +2596,22 @@ QString outputTrafficLight(const QString& state)
     const auto dot=[](const char* color,int count){return QString("<span style=\"color:%1\">&#9679;</span> %2").arg(color).arg(count);};
     return dot("#3fb950",active)+"&nbsp;&nbsp;"+dot("#8b949e",std::max(0,configured-active-faulted))+"&nbsp;&nbsp;"+dot("#f85149",errors)+absent;
 }
+}
+
+void LightingWindow::showConnectorState(QTreeWidgetItem* connector)
+{
+    const auto data=connector->data(0,Qt::UserRole+1).toMap(); const auto text=connector->data(0,connectorStatusRole).toStringList();
+    if(text.size()!=2) return;
+    const auto status=outputStates_.value(data["path"].toString()+"\n"+data["profileId"].toString()+"\n"+data["channelId"].toString(),text[1]);
+    const auto shown=text[0].isEmpty() ? status : text[0]+" · "+status;
+    if(connector->text(1)!=shown) connector->setText(1,shown);
+}
+
+void LightingWindow::setOutputStates(const QMap<QString,QString>& states)
+{
+    if(states==outputStates_) return;
+    outputStates_=states;
+    for(QTreeWidgetItemIterator it(components_);*it;++it) showConnectorState(*it);
 }
 
 void LightingWindow::setOutputState(const QString& state)
