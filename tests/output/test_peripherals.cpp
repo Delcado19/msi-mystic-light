@@ -142,6 +142,34 @@ private slots:
             QCOMPARE(ok,frameIndex<=150);
         }
     }
+    void busyKeyboardKeepsLastFrame() {
+        // CodeRabbit PR #10: a busy answer dropped the frame; with the preview stopped no newer one followed.
+        ModuleRegistry modules; QString error; QVERIFY2(modules.load(PERIPHERAL_MODULE_PATH,&error),qPrintable(error));
+        const auto proof=ajazzProof(); const auto frame=ajazzTransaction("direct-frame");
+        const auto start=ajazzNative(ajazzTransaction("global-blue-brightness2"),"get",0);
+        auto busy=ajazzNative(frame,"get",0); busy[4]=0xFF;
+        auto owned=std::make_unique<FakeHidDevice>(); auto* device=owned.get(); QVERIFY(device->open(0,0));
+        OutputSession session; QVERIFY2(session.connect(modules,proof.identity,proof.profile,std::move(owned)),qPrintable(session.error()));
+        QVERIFY(session.stage(proof.initial));
+        device->featureReportQueue={start,busy};
+        QVERIFY(session.flush()); QVERIFY(session.hasPendingFrame()); QCOMPARE(device->operations.size(),std::size_t(4));
+        // The scheduler flushes every 33 ms without a new frame: the kept one goes out once the keyboard answers.
+        device->operations.clear(); device->featureReportQueue={ajazzNative(frame,"get",0),ajazzNative(frame,"get",1)};
+        QVERIFY(session.flush()); QVERIFY(!session.hasPendingFrame()); QCOMPARE(device->operations.size(),std::size_t(12));
+        for(int chunk=0;chunk<8;++chunk) QCOMPARE(device->operations[2+chunk],tagged('S',ajazzNative(frame,"set",chunk+1)));
+        device->operations.clear(); QVERIFY(session.flush()); QVERIFY(device->operations.empty()); // sent once
+        // A busy closing ACK keeps the frame as well; a newer frame replaces it instead of queueing.
+        QVERIFY(session.stage(proof.initial)); device->featureReportQueue={ajazzNative(frame,"get",0),[&]{auto reply=ajazzNative(frame,"get",1); reply[4]=0xFF; return reply;}()};
+        QVERIFY(session.flush()); QVERIFY(session.hasPendingFrame());
+        const auto next=ajazzTransaction("direct-frame-next"); auto newer=proof.initial; newer.channels[0].colors=ajazzFrame(next);
+        QVERIFY(session.stage(newer)); device->operations.clear(); device->featureReportQueue={ajazzNative(frame,"get",0),ajazzNative(frame,"get",1)};
+        QVERIFY(session.flush()); QVERIFY(!session.hasPendingFrame()); QCOMPARE(device->operations.size(),std::size_t(12));
+        QCOMPARE(device->operations[8],tagged('S',ajazzNative(next,"set",7)));
+        // A keyboard that never recovers still fails visibly, now also without newer frames.
+        QVERIFY(session.stage(newer));
+        for(int attempt=1;attempt<=151;++attempt) { device->featureReportQueue={busy}; QCOMPARE(session.flush(),attempt<=150); }
+        QCOMPARE(session.state(),OutputSession::State::Faulted);
+    }
     void previewAcceptsAjazzProfile() {
         // The output review gate serializes a frame without hardware; ACK reads must not break it.
         ModuleRegistry modules; QString error; QVERIFY2(modules.load(PERIPHERAL_MODULE_PATH,&error),qPrintable(error));

@@ -45,8 +45,8 @@ public:
             // persistent command is sent.
             // Owner hardware test 2026-11-26 (firmware 0109): the keyboard regularly answers an ACK with
             // status 00 or FF for up to ~2 s, then recovers by itself. Failing the frame faulted the output
-            // and the reconnect left the keys black for 3 s. A busy answer now skips only this frame; the
-            // next frame starts a fresh transaction. More than maxBusyFrames in a row still fail visibly.
+            // and the reconnect left the keys black for 3 s. A busy answer now only postpones the frame
+            // (framePending()); the next attempt starts a fresh transaction. More than maxBusyFrames in a row still fail visibly.
             const auto chunks=BuildAjazzDirectChunks(rgb);
             const auto busy=[this] { return ++busyFrames_<=maxBusyFrames; };
             if(!initialized_) {
@@ -73,6 +73,8 @@ public:
         }
         return false;
     }
+    // A skipped frame stays with the session, see IDriver::framePending().
+    bool framePending() const override { return busyFrames_>0; }
 private:
     template<class Packet> bool feature(const Packet& packet) { return transport_.sendFeatureReport(packet.data(),packet.size()); }
     template<class Packet> bool output(const Packet& packet) { return transport_.writeOutputReport(packet.data(),packet.size()); }

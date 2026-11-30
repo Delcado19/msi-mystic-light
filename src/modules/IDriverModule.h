@@ -28,12 +28,15 @@ public:
     virtual ~IDriver() = default;
     virtual bool setNativeMode(const QString& channel, const NativeEffect& effect) = 0;
     virtual bool pushColors(const QString& channel, const QVector<RgbColor>& colors) = 0;
+    // True when the last pushColors() was accepted but not applied because the device was busy. The session
+    // then keeps the frame and sends it again until it is applied or a newer one replaces it.
+    virtual bool framePending() const { return false; }
     // Unknown is distinct from Unsupported: absence of research is not a
     // hardware limitation. Discovery is explicit, never a constructor side effect.
     virtual LedTopology discoverLeds() { return {}; }
 };
 
-#define DRIVER_MODULE_IID "org.msi-mystic-light.DriverModule/1.0"
+#define DRIVER_MODULE_IID "org.msi-mystic-light.DriverModule/1.1" // 1.1: framePending()
 
 class IDriverModule {
 public:

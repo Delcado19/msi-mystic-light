@@ -129,6 +129,7 @@ bool OutputSession::flush(const std::function<bool()>& cancelled)
     if (!transport_->isOpen()) return fail("Transport is closed");
     if (!pending_) return true;
     auto frame = std::move(*pending_); pending_.reset();
+    bool busy = false;
     try {
         if(profile_.driverId=="msi.gen1") {
             // MSI 0x50 updates the whole board: shared IOShield/native updates must precede 0x51 pixels.
@@ -142,6 +143,7 @@ bool OutputSession::flush(const std::function<bool()>& cancelled)
             if (output.software) {
                 if (!driver_->driver().pushColors(output.channelId, output.colors))
                     return fail("Software frame write failed for channel " + output.channelId);
+                busy |= driver_->driver().framePending();
                 appliedNative_.remove(output.channelId);
             } else {
                 const auto key = nativeKey(output.native);
@@ -153,5 +155,8 @@ bool OutputSession::flush(const std::function<bool()>& cancelled)
             }
         }
     } catch (const std::exception& error) { return fail(QString::fromUtf8(error.what())); }
+    // A busy device keeps its frame for the next flush: with the preview stopped no newer one follows, and the
+    // old colors stayed on the keys (CodeRabbit PR #10). stage() still replaces it.
+    if (busy) pending_ = std::move(frame);
     error_.clear(); return true;
 }

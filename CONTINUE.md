@@ -74,6 +74,20 @@ controls disabled (guards from a46159c, and a test that still required them). Fi
 - Arrow keys and group drags no longer move a Chase (no visible effect, but an undo step).
 23/23 CTest, offscreen renders checked; not checked in the real app or on hardware.
 
+Open review minors fixed the same day (owner GO; each test failed before its fix, not checked in the real app):
+- Frame-clipped Pinwheel/Spiral/Conical continue without a seam at the opposite canvas edge.
+- Proportional corner resize passes through zero at the pinned corner instead of jumping by the full width.
+- Identical devices in the service list are numbered "#1", "#2" by endpoint.
+- A component folder that is removed and recreated (also its parents) is watched again.
+- A Chase that cannot be seen (transparent, hidden group, other channel) no longer recomposes every channel.
+- A finished write burst no longer counts as a competing effect stream (policy tested, trace not).
+- AK35I V4: a frame postponed by a busy answer is sent again (`IDriver::framePending`, module interface 1.1).
+  Affects direct editor output only; the service sends frames continuously. Not checked on the keyboard.
+- `libraryCacheSeesExternalChanges` no longer depends on timing.
+Not fixed: library cache on same size and mtime (rare; needs reading every file), StudioWidgets icon (Qt 6.2 only).
+Deferred: AK35I ACK read without timeout (shutdown can wait), synchronous playback.json write in the service.
+Checks with the owner: keyboard by cable with the preview stopped; Synapse running without a false conflict.
+
 ## Build GS-06-R53 - 2026-11-29 - CodeRabbit PR #10 fixes, Chase effects, Strimers, matrix rows/columns
 
 R52 plus 524462a..b004f29: CodeRabbit majors (component folder move keeps sources until the switch is saved,
@@ -81,7 +95,7 @@ library-free saves embed definitions, bundled ID conflicts rejected) and minors;
 hue rotation and pulse/breathe; Strimers are their own category (EZDIY-FAB ATX Connector stays a Cable);
 Matrix shape has Rows/Columns that follow each other from the LED count, last row may be shorter, zigzag
 wiring. 23/23 CTest. ZIP checked: 261 files, build id present. Not checked in the real app yet.
-Open CodeRabbit minors: wrapped gradient origin, resize diagonal, folder-watch restore, cache invalidation on
+Open CodeRabbit minors at that time (see "After R53"): wrapped gradient origin, resize diagonal, folder-watch restore, cache invalidation on
 same size/mtime, ServicePanel identical outputs, DeviceConflicts burst, document recomposition, StudioWidgets icon.
 
 ## Build GS-06-R52 - 2026-11-29 - artwork cleanup

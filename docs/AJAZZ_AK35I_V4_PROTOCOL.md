@@ -27,7 +27,9 @@ Output through Lighting Studio works (owner, wired). Stress test (probe script, 
 a full transaction takes ~36 ms (about 27 frames/s at most); the keyboard periodically answers ACKs with
 status 00 (re-reading after a few ms often clears it) or FF for up to ~2 s, then recovers by itself. The
 driver skips busy frames instead of failing them (fault only after 150 in a row); before, each busy
-answer faulted the output and the reconnect left the keys black for ~3 s.
+answer faulted the output and the reconnect left the keys black for ~3 s. Since 2026-11-30 the output session
+keeps a skipped frame and sends it again until it is applied or a newer one replaces it (last frame with the
+preview stopped; test `busyKeyboardKeepsLastFrame`, not yet checked on the keyboard).
 Not yet tested: full key map on 0109. The 2.4 GHz dongle and Bluetooth were investigated on 2026-11-26
 (next paragraph): no volatile per-key path over either.
 
