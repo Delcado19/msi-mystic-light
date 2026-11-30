@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "PawnIoRam.h"
 #include <QCoreApplication>
+#include <algorithm>
 #include <QCryptographicHash>
 #include <QDir>
 #include <QFile>
@@ -43,6 +44,7 @@ struct PawnIoRam::Impl {
     using Execute=HRESULT(WINAPI*)(HANDLE,const char*,const ULONG64*,SIZE_T,ULONG64*,SIZE_T,SIZE_T*);
     using Close=HRESULT(WINAPI*)(HANDLE);
     Execute execute=nullptr; Close close=nullptr; HANDLE handle=nullptr,mutex=nullptr;
+    RamFrameCache frame;
     ~Impl() { if(handle && close)close(handle);if(mutex)CloseHandle(mutex); }
     bool call(const char* name,const quint64* in,size_t count,quint64* out,size_t capacity,size_t expected) {
         SIZE_T returned=0;
@@ -140,15 +142,19 @@ bool PawnIoRam::open(int address) {
 bool PawnIoRam::pushColors(const QVector<RgbColor>& colors) {
 #ifdef Q_OS_WIN
     if(!impl_->ready || colors.size()!=8)return false;
+    const auto now=std::chrono::steady_clock::now();const auto* previous=impl_->frame.previous(now);
+    if(previous && std::equal(colors.cbegin(),colors.cend(),previous->cbegin(),[](const auto& a,const auto& b){return a.r==b.r && a.g==b.g && a.b==b.b;}))return true; // No bus access at all.
     const bool success=impl_->onPrimary([&](auto& protocol) {
-        if(!protocol.pushColors(colors))return false;
+        if(!protocol.pushColors(colors,previous))return false;
         return impl_->sent || protocol.verifyDirectColors(colors,&impl_->error);
     });
     if(!success) {
+        impl_->frame.failed();
         if(impl_->error.isEmpty())impl_->error="RAM direct frame transfer failed";
         qWarning().noquote()<<QString("RAM 0x%1: %2").arg(impl_->address,2,16,QLatin1Char('0')).arg(impl_->error);
         return false;
     }
+    impl_->frame.sent(colors,now);
     if(!impl_->sent) {
         QByteArray rgb; for(const auto& c:colors){rgb.append(char(c.r));rgb.append(char(c.g));rgb.append(char(c.b));}
         qInfo().noquote()<<QString("RAM 0x%1: first Canvas frame verified by register readback; RGB=%2")

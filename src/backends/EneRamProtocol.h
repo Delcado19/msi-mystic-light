@@ -4,7 +4,20 @@
 #include "modules/IDriverModule.h"
 #include <QByteArray>
 #include <array>
+#include <chrono>
 #include <functional>
+
+// What the module is known to show. Nothing after a failure or a second after the last full frame, because another
+// program on the bus may have changed the mode or the colors meanwhile.
+class RamFrameCache {
+public:
+    using Time = std::chrono::steady_clock::time_point;
+    const QVector<RgbColor>* previous(Time now) const { return !colors_.isEmpty() && now-full_<std::chrono::seconds(1) ? &colors_ : nullptr; }
+    void sent(const QVector<RgbColor>& colors,Time now) { if(!previous(now))full_=now; colors_=colors; }
+    void failed() { colors_.clear(); }
+private:
+    QVector<RgbColor> colors_; Time full_;
+};
 
 // The caller holds the shared SMBus lock across register selection and data access.
 class EneRamProtocol {
@@ -20,11 +33,15 @@ public:
         const auto zero=name.indexOf('\0'); if(zero>=0)name.truncate(zero);
         return name=="AUDA0-E6K5-0101" && read(0x1c02)==8;
     }
-    bool pushColors(const QVector<RgbColor>& colors) {
+    // previous: the frame this module is known to show. Then direct mode is not set again and only changed LEDs are
+    // written; every transfer is a busy wait in the kernel (measured 2026-11-30: two modules, half a core).
+    bool pushColors(const QVector<RgbColor>& colors,const QVector<RgbColor>* previous=nullptr) {
         if((address_!=0x71 && address_!=0x73) || colors.size()!=8) return false;
+        if(previous && previous->size()!=8) previous=nullptr;
         // ENE SetDirect requires a volatile Apply; setting 0x8020 alone leaves the old effect active.
-        if(!write(0x8020,1) || !write(0x80a0,1)) return false;
+        if(!previous && (!write(0x8020,1) || !write(0x80a0,1))) return false;
         for(int led=0;led<8;++led) {
+            if(previous) { const auto& p=(*previous)[led];if(p.r==colors[led].r && p.g==colors[led].g && p.b==colors[led].b)continue; }
             if(!select(0x8100+3*led))return false;
             // ENE V2 uses R,B,G; three-byte blocks match the reference SMBus path.
             const auto& c=colors[led]; Input in{};Output out{};

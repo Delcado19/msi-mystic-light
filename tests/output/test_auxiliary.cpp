@@ -76,6 +76,33 @@ private slots:
         EneRamProtocol failed(0x73,[](const auto&,auto&){return false;});
         QVERIFY(!failed.verifyDirectColors(colors,&error));QVERIFY(error.contains("failed"));
     }
+    void ramSendsOnlyWhatChanged() {
+        // Measured 2026-11-30: two RAM modules cost half a core, busy-waiting in the kernel for 20 transfers per frame.
+        QVector<EneRamProtocol::Input> commands;int failAt=0;
+        EneRamProtocol ram(0x71,[&](const auto& in,auto&){commands.append(in);return commands.size()!=failAt;});
+        const QVector<RgbColor> first(8,{1,2,3});auto next=first;next[2]={9,8,7};next[7]={4,5,6};
+        // Direct mode is not repeated; per changed LED one register select and one block write.
+        QVERIFY(ram.pushColors(next,&first));QCOMPARE(commands.size(),4);
+        QCOMPARE(commands[0][4],quint64(0x0681));QCOMPARE(commands[1][4],quint64(3u|(9u<<8)|(7u<<16)|(8u<<24)));
+        QCOMPARE(commands[2][4],quint64(0x1581));QCOMPARE(commands[3][4],quint64(3u|(4u<<8)|(6u<<16)|(5u<<24)));
+        commands.clear();QVERIFY(ram.pushColors(first,&first));QVERIFY(commands.isEmpty());
+        const QVector<RgbColor> all(8,{7,7,7});commands.clear();QVERIFY(ram.pushColors(all,&first));QCOMPARE(commands.size(),16);
+        // Without a trusted previous frame everything is sent, mode included.
+        commands.clear();QVERIFY(ram.pushColors(first));QCOMPARE(commands.size(),20);
+        const QVector<RgbColor> wrong(7);commands.clear();QVERIFY(ram.pushColors(first,&wrong));QCOMPARE(commands.size(),20);
+        commands.clear();failAt=2;QVERIFY(!ram.pushColors(next,&first));QCOMPARE(commands.size(),2);
+    }
+    void ramFrameCacheRefreshes() {
+        // Another program may change the mode: everything is sent again once a second, and after any failure.
+        RamFrameCache cache;const QVector<RgbColor> a(8,{1,1,1}),b(8,{2,2,2});using namespace std::chrono_literals;
+        const auto t=std::chrono::steady_clock::now();
+        QVERIFY(!cache.previous(t));cache.sent(a,t);
+        QVERIFY(cache.previous(t+33ms));QCOMPARE(cache.previous(t+33ms)->first().r,quint8(1));
+        cache.sent(b,t+33ms);QCOMPARE(cache.previous(t+66ms)->first().r,quint8(2));
+        QVERIFY(!cache.previous(t+1000ms)); // counted from the last full frame, not from the last change
+        cache.sent(a,t+1000ms);QVERIFY(cache.previous(t+1033ms));
+        cache.failed();QVERIFY(!cache.previous(t+1040ms));
+    }
     void ramGoldenFramesAndFailures() {
         // ENE V2 wire format, independently pinned: R,B,G at 0x8100..0x8117; no flash save.
         const QVector<RgbColor> colors{{0,0,0},{255,255,255},{255,0,0},{0,255,0},{0,0,255},{1,127,254},{128,2,253},{254,255,1}};

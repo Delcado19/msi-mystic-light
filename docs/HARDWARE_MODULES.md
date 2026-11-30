@@ -322,6 +322,10 @@ apply `0x80A0 = 1` before sending the live `0x8100` color buffer. This follows
 effect running despite successful discovery and transfers. The flash-save value
 `0xAA` is never sent. Failure of either mode write aborts the frame.
 
+After a full frame, direct mode and Apply are repeated only once a second and after a failure; in between only changed
+LEDs are written and an unchanged frame touches the bus not at all. Each transfer is a busy wait in the kernel: two
+modules used 2 x 24 % of a core (measured 2026-11-30 on R58). With every LED changing this saves 4 of 20 transfers.
+
 The first RAM frame now reads back 0x8020 and all 24 direct-buffer bytes under the
 SMBus lock. A mismatch faults the endpoint with the exact register instead of
 reporting Running after write acknowledgements alone. RAM identity and first-frame
