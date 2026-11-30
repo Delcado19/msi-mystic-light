@@ -7,10 +7,10 @@ sections below it are history.
 ## Start here - state 2026-11-30
 
 Branch `feat/lighting-studio-ux-redesign`, PR #10 (draft). GitHub
-holds the branch up to `7857539`; later commits are local. PR title and text describe R58;
+holds the branch up to `bd4936c`; later commits are local. PR title and text describe R58;
 all CodeRabbit threads are closed. Working tree clean except the owner's untracked
 `scripts/boot_cpu_trace.ps1` (never commit it). Build: `build\r36-build.cmd`; tests: `build\r36-ctest.cmd` (23 tests,
-all green for R60). Last ZIP: `Downloads\LightingStudio-local-r60.zip` (GS-06-R60, SHA-256 da4512da...326122).
+all green for R61). Last ZIP: `Downloads\LightingStudio-local-r61.zip` (GS-06-R61, SHA-256 f0e99819...32c5c5).
 The installer deletes the modules folder before copying, so module interface 1.1 cannot meet an old DLL.
 
 Done 2026-11-28 (details in the sections below and in `git log`):
@@ -67,6 +67,17 @@ Open, in the owner's priority order:
    forked on reopen (undo of a library edit) has no baseId.
 6. OpenRGB + Effects/VisualMap plugins (sibling folder `../OpenRGB`): updated to upstream on 2026-11-28,
    pushed to the owner's GitLab forks; backup branches `backup/master-before-update-2026-11-28`; not compiled.
+
+## Build GS-06-R61 - 2026-11-30 - preview at 30 frames, GPU prototype
+
+23/23 CTest. Not checked in the real app. Preview asks for at most 30 frames a second, 60 while a mouse button is down.
+R60 measured on the owner's PC (22:56-23:01): service 38-41 % of one core (RAM 27-28 %), editor 229-247 % in Layout or
+Effects (a mistake: more frames on more threads) and 14-22 % on Devices.
+GPU prototype outside the repository (Plasma + Pinwheel, 640x400, QRhi, with readback, game running): D3D11 2.5 ms median
+and 15.6 ms p95, D3D12 8.4 / 16.8, OpenGL 7.8 / 16.2, WARP on the CPU 1.1 / 1.5 ms; images equal within 1/255. Readback
+is unsuitable, so the GPU has to show the frame itself. Qt Shader Tools 6.8.3 installed in C:/Qt (47 new files); Vulkan
+headers are missing. Planned: shader frame, LED points from the point path, static overlay, CPU fallback. Stage 1 (owner
+GO 23:12): Effects canvas with two patterns, measured before the rest is built.
 
 ## Build GS-06-R60 - 2026-11-30 - editor preview, RAM at 15 frames
 

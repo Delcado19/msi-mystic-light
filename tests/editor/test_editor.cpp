@@ -358,6 +358,7 @@ private slots:
     void portChangeKeepsSetup();
     void cornerCursorOnWideParts();
     void devicesPreviewNeedsNoCanvas();
+    void previewRunsAtThirtyFrames();
     void threadedRasterIsIdentical();
     void rotateGripStartsWhereItsCursorShows();
     void moveRefusesTakenComponentIds();
@@ -4509,6 +4510,24 @@ void EditorTest::devicesPreviewNeedsNoCanvas()
     window.findChild<QAction*>("workspaceHardware")->trigger(); QCoreApplication::processEvents(); window.setPreviewFrameNeeded(true); time->setValue(5);
     QCOMPARE(window.previewFrame(),window.document().render(5));
     window.document().history()->setClean();
+}
+void EditorTest::previewRunsAtThirtyFrames()
+{
+    // R60 rendered up to 60 frames a second on several threads, 229-247 % of a core; LEDs get at most 30.
+    LightingWindow window(catalog(),[]{return QVector<ProfileCandidate>{};},nullptr,{channelProfile()});
+    window.show(); QVERIFY(QTest::qWaitForWindowExposed(&window)); window.document().addLayer(EffectKind::Circle);
+    window.findChild<QAction*>("workspaceEffects")->trigger(); auto* play=window.findChild<QPushButton*>("playPreview"); play->setChecked(false);
+    int frames=0; connect(&window,&LightingWindow::previewFrameChanged,&window,[&]{++frames;});
+    // An earlier test may have pressed without releasing; Qt keeps that button state for the whole process.
+    QTest::mouseRelease(&window,Qt::LeftButton); QCOMPARE(QGuiApplication::mouseButtons(),Qt::MouseButtons(Qt::NoButton));
+    const auto measure=[&]{ frames=0; QElapsedTimer timer; timer.start(); QTest::qWait(2000); return frames*1000.0/timer.elapsed(); };
+    play->setChecked(true); const double idle=measure(); QVERIFY2(idle>20 && idle<32,qPrintable(QString::number(idle)));
+    // While something is dragged the preview follows the hand.
+    auto* canvas=window.findChild<LightingCanvas*>("effectsCanvas"); const auto at=canvas->rect().center();
+    QTest::mousePress(canvas,Qt::LeftButton,Qt::NoModifier,at); const double drag=measure(); QTest::mouseRelease(canvas,Qt::LeftButton,Qt::NoModifier,at);
+    QVERIFY2(drag>idle+8,qPrintable(QString("%1 vs %2").arg(drag).arg(idle)));
+    const double after=measure(); QVERIFY2(after<32,qPrintable(QString::number(after)));
+    play->setChecked(false); window.document().history()->setClean();
 }
 void EditorTest::threadedRasterIsIdentical()
 {
