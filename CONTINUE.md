@@ -7,7 +7,7 @@ sections below it are history.
 ## Start here - state 2026-11-30
 
 Branch `feat/lighting-studio-ux-redesign`, PR #10 (draft, title and description updated for R54 on 2026-11-30). GitHub
-holds everything up to the `372efed` (2026-11-30; PR title and text describe R55); later commits are local. Working tree clean except the owner's untracked
+holds everything up to the the branch as of the latest docs commit on 2026-11-30 (pushed; PR title and text still describe R55). Working tree clean except the owner's untracked
 `scripts/boot_cpu_trace.ps1` (never commit it). Build: `build\r36-build.cmd`; tests: `build\r36-ctest.cmd` (23 tests,
 all green for R56). Last ZIP: `Downloads\LightingStudio-local-r56.zip` (GS-06-R56, 307 files, SHA-256 9db04ef9...ba1e75).
 The installer deletes the modules folder before copying, so module interface 1.1 cannot meet an old DLL.
@@ -66,10 +66,13 @@ Open, in the owner's priority order:
 6. OpenRGB + Effects/VisualMap plugins (sibling folder `../OpenRGB`): updated to upstream on 2026-11-28,
    pushed to the owner's GitLab forks; backup branches `backup/master-before-update-2026-11-28`; not compiled.
 
-## After R56 - 2026-11-30 (local, not packaged)
+## After R56 - 2026-11-30 (pushed, not packaged)
 
 First retry of a failing device after 1 s instead of 5 s (then 5 s, 15 s, 1 min, 5 min; owner decision, AK35I dropouts).
-Dropouts recorded on R55: 15:41:49, 15:54:55 and 16:02:56, each back after 5-7 s; reason unknown until R56 runs.
+Dropouts recorded on R55: 15:41:49, 15:54:55 and 16:02:56, each back after 5-7 s; reason unknown. The owner switched
+the keyboard back to wireless at 16:29 (reported Not connected as designed); it needs R56 and a cable to find the reason.
+Qt minimum raised to 6.8. The full CTest series last ran for R56; afterwards only test_service and a build.
+Wheel: Basilisk output resumed at 15:15:35, no failure reported up to 16:30.
 
 ## Build GS-06-R56 - 2026-11-30 - corner cursor, AK35I fault reason, CodeRabbit leftovers
 
