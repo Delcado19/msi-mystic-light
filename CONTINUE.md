@@ -7,10 +7,10 @@ sections below it are history.
 ## Start here - state 2026-11-30
 
 Branch `feat/lighting-studio-ux-redesign`, PR #10 (draft). GitHub
-holds the branch up to `7d45222`; later commits are local. PR title and text describe R58;
+holds the branch up to `7857539`; later commits are local. PR title and text describe R58;
 all CodeRabbit threads are closed. Working tree clean except the owner's untracked
 `scripts/boot_cpu_trace.ps1` (never commit it). Build: `build\r36-build.cmd`; tests: `build\r36-ctest.cmd` (23 tests,
-all green for R59). Last ZIP: `Downloads\LightingStudio-local-r59.zip` (GS-06-R59, 382 files, SHA-256 bcf1d411...94f06a).
+all green for R60). Last ZIP: `Downloads\LightingStudio-local-r60.zip` (GS-06-R60, SHA-256 da4512da...326122).
 The installer deletes the modules folder before copying, so module interface 1.1 cannot meet an old DLL.
 
 Done 2026-11-28 (details in the sections below and in `git log`):
@@ -67,6 +67,20 @@ Open, in the owner's priority order:
    forked on reopen (undo of a library edit) has no baseId.
 6. OpenRGB + Effects/VisualMap plugins (sibling folder `../OpenRGB`): updated to upstream on 2026-11-28,
    pushed to the owner's GitLab forks; backup branches `backup/master-before-update-2026-11-28`; not compiled.
+
+## Build GS-06-R60 - 2026-11-30 - editor preview, RAM at 15 frames
+
+23/23 CTest. Not checked in the real app. R59 measured on the owner's PC (22:05): service 125 % -> 54 % of one core
+(rendering 65 -> 1.5 %, RAM 2 x 21 %, GPU thread 9-10 %, threads matched by pattern); colors confirmed by the owner. The
+open editor used 114-129 % of one core.
+Editor, byte-identical output (digest of pointsMatchRaster unchanged against 7d45222): on Devices only LED colors are
+computed when the service owns output (25 -> about 3 ms per frame); rows on up to four threads; warp from sine tables;
+an all-white mask at full opacity is skipped. Owner project, canvas 1865x1166: 25 -> 6 ms rendering, painting 10-14 ms
+unchanged (spread over many small items). CPU time per frame 23 -> 17 ms; more frames per second can raise the load.
+RAM: at most 15 frames per second on average, the last frame is never lost (owner decision).
+Tried and dropped: palette table and polynomial atan2/sin saved only 17 % and change colors. Owner's demo folder
+(7363 files): list, shader names and samples read, nothing started; the material is GPU work. Next: GPU preview through
+Qt RHI, needs the Qt Shader Tools package (not installed), and Fireworks (33 ms, QPainter).
 
 ## Build GS-06-R59 - 2026-11-30 - LED-point rendering, RAM transfers, MSI boards
 
