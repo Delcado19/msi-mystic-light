@@ -1,16 +1,17 @@
-# Continue here - state 2026-11-29
+# Continue here - state 2026-11-30
 
 Only current state and open points. Finished work lives in the git history (this file was cut down
 on 2026-11-19; earlier entries are in `git log -p -- CONTINUE.md`). Read "Start here" first; the build
 sections below it are history.
 
-## Start here - state 2026-11-29
+## Start here - state 2026-11-30
 
 Branch `feat/lighting-studio-ux-redesign`, PR #10 (draft, title still says GS-06-R34; description outdated).
-Everything is pushed up to `b004f29`. Working tree clean except the owner's
+Pushed 2026-11-30 with everything in "After R53" below (head: see `git log`). Working tree clean except the owner's
 untracked `scripts/boot_cpu_trace.ps1` (never commit it). Build: `build\r36-build.cmd`; tests:
-`build\r36-ctest.cmd` (23 tests, all green for R53). Last ZIP: `Downloads\LightingStudio-local-r53.zip`
-(GS-06-R53, 261 files, SHA-256 13b1090c...65e5aa), see "Build GS-06-R53" below.
+`build\r36-ctest.cmd` (23 tests, all green at 217fef0). Last ZIP: `Downloads\LightingStudio-local-r53.zip`
+(GS-06-R53, 261 files, SHA-256 13b1090c...65e5aa), see "Build GS-06-R53" below. "After R53" is in no ZIP yet; R54 only
+when the owner asks. Before R54: check that installing replaces the whole modules folder (module interface 1.1).
 
 Done 2026-11-28 (details in the sections below and in `git log`):
 - Vendor catalog: 193 SignalRGB-derived profiles shipped as `components/*.json`, owner-verified categories,
@@ -34,8 +35,8 @@ is empty and every placed part comes from the shipped catalog. Keyboard unplug/r
 by itself.
 
 Owner-confirmed (2026-11-30): photos in the Layout canvas, Gradient Pinwheel with a speed (issue #8), search
-lens at 125 %, Attach dialog speed on its first opening all work. The owner found other defects while testing
-R53; the list is still to come.
+lens at 125 %, Attach dialog speed on its first opening all work. Defects the owner found in R53 are fixed in
+"After R53"; more may follow.
 
 Artwork cleanup after R51 (owner decision 2026-11-29, commit 9091118, packaged in R52): third-party fan drawing,
 its CC BY notice and Help > Artwork credits removed; unused ice banner removed; metadata chunks (C2PA,
@@ -43,8 +44,8 @@ tIME) stripped from the tracked PNGs, pixel data unchanged. Older commits still 
 Material Symbols tool icons stay (Apache-2.0 notice required).
 
 Open, in the owner's priority order:
-1. CodeRabbit full review requested 2026-11-29 (`@coderabbitai full review`, owner-approved; plain `review`
-   was refused as incremental). Go through its findings one by one with the owner.
+1. CodeRabbit findings on PR #10: worked through 2026-11-30, see "After R53" for what is not fixed or deferred. Many
+   threads are still formally unresolved on GitHub. Not yet reviewed by CodeRabbit: the commits after 1d347cc.
 2. Keyboard dongle/Bluetooth topics are DEFERRED by the owner (2026-11-29): "save a still frame to the keyboard"
    (opcode 14), charge measurement, VBUS-blocking adapter test, letter to AJAZZ. No new capture needed: the
    vendor software's "loading" after a colour change matches the documented 22-packet table write (~0.5 s).
@@ -61,7 +62,7 @@ Open, in the owner's priority order:
 6. OpenRGB + Effects/VisualMap plugins (sibling folder `../OpenRGB`): updated to upstream on 2026-11-28,
    pushed to the owner's GitLab forks; backup branches `backup/master-before-update-2026-11-28`; not compiled.
 
-## After R53 - 2026-11-30 - owner findings on R53 (local, not pushed, not packaged)
+## After R53 - 2026-11-30 - owner findings on R53, review minors, AiO catalog (pushed, not packaged)
 
 Correction: R53 claimed Chase follows hue rotation and pulse/breathe. Only the renderer did; the Inspector kept the
 controls disabled (guards from a46159c, and a test that still required them). Fixed, with these owner decisions:
@@ -90,7 +91,7 @@ Deferred: AK35I ACK read without timeout (shutdown can wait), synchronous playba
 Module interface 1.1: a module DLL of an older build in the modules folder is refused and then blocks all output;
 check that the next ZIP/installer replaces the whole modules folder.
 Glacier One: LED points and a housing frame match the 360 photo (owner report; same addresses, placed parts follow).
-AiO catalog check 2026-11-30 (nothing else changed): SignalRGB's 26 "AIO" component entries have 6-20 LEDs (pump lighting, inferred)
+AiO catalog check 2026-11-30 (before the change below): SignalRGB's 26 "AIO" component entries have 6-20 LEDs (pump lighting, inferred)
 and no fans; we show 14 of them (plus EK-Nucleus) as AiO with the 240 photo unless the name has 120/360. Missing from its
 list: be quiet! Light Loop AIO (16), Lian Li Galahad II AIO (20, shared addresses). Correction 2026-11-30: these makers sell
 both kinds. USB or hub (own driver needed): Corsair iCUE LINK, NZXT Kraken 2023/Elite, ASUS Ryuo/Ryujin. 5 V ARGB header
@@ -104,6 +105,8 @@ fan, Kraken 120 pump (8 + 1 inferred from the Kraken X3 in OpenRGB), be quiet! L
 Start LED, direction and whether several radiator fans share addresses are not documented. Galahad II: SignalRGB repeats
 4 addresses and omits 4; rebuilt as 12 outer + 8 inner, counterclockwise from the top (inferred). The former import skipped
 files over 128 KB (Light Loop; be quiet! Light Wings LX is still missing), more than 120 LEDs and "Reverse" fans.
+Open: which other AiOs with ARGB plugs to add (ASUS TUF LC II, Gigabyte Waterforce II, MSI, Thermalright, DeepCool,
+Cooler Master, Corsair Nautilus II: LED counts not found or not researched); USB AiOs need own drivers and test hardware.
 Checks with the owner: keyboard by cable (installed mode: regression check only); Synapse running without a false conflict.
 
 ## Build GS-06-R53 - 2026-11-29 - CodeRabbit PR #10 fixes, Chase effects, Strimers, matrix rows/columns
