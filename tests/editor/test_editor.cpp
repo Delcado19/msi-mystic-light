@@ -7241,6 +7241,8 @@ void EditorTest::menusFollowWorkspace()
     auto* status=window.findChild<QLabel*>("toolbarOutputStatus");
     QVERIFY(!status->text().contains("href"));QVERIFY(status->toolTip().contains("2 active"));
     QVERIFY(status->text().contains("#3fb950"));QVERIFY(status->text().contains("#f85149"));
+    QCOMPARE(status->property("outputState").toString(),QString("faulted"));
+    window.setOutputState("9 active / 19 configured / 10 errors / 9 faulted");QCOMPARE(status->property("outputState").toString(),QString("faulted"));
     // A service-wide error with one offline channel: the channel stays counted as idle.
     window.setOutputState("0 active / 1 configured / 1 errors / 0 faulted");
     QVERIFY(status->text().contains("#8b949e\">&#9679;</span> 1"));

@@ -7,9 +7,9 @@ sections below it are history.
 ## Start here - state 2026-11-30
 
 Branch `feat/lighting-studio-ux-redesign`, PR #10 (draft, title and description updated for R54 on 2026-11-30). GitHub
-holds `e0405e2`; later commits see `git status`. Working tree clean except the owner's untracked
+holds everything up to the R55 docs commit (pushed 2026-11-30 on the owner's request; PR text still describes R54). Working tree clean except the owner's untracked
 `scripts/boot_cpu_trace.ps1` (never commit it). Build: `build\r36-build.cmd`; tests: `build\r36-ctest.cmd` (23 tests,
-all green for R54). Last ZIP: `Downloads\LightingStudio-local-r54.zip` (GS-06-R54, 307 files, SHA-256 6a6c4626...351e).
+all green for R55). Last ZIP: `Downloads\LightingStudio-local-r55.zip` (GS-06-R55, 307 files, SHA-256 7783d9ed...1df96e).
 The installer deletes the modules folder before copying, so module interface 1.1 cannot meet an old DLL.
 
 Done 2026-11-28 (details in the sections below and in `git log`):
@@ -60,17 +60,27 @@ Open, in the owner's priority order:
 6. OpenRGB + Effects/VisualMap plugins (sibling folder `../OpenRGB`): updated to upstream on 2026-11-28,
    pushed to the owner's GitLab forks; backup branches `backup/master-before-update-2026-11-28`; not compiled.
 
-## Unreachable devices and canvas - 2026-11-30 (local, not packaged)
+## Build GS-06-R55 - 2026-11-30 - unreachable devices, canvas review, Basilisk unchanged frames
+
+23/23 CTest. ZIP checked: 307 files, CRC, build id, both executables and all six modules equal the tested build. Not
+checked in the real app or on hardware.
 
 Owner GO for the concept (four states, docs/WINDOWS_SERVICE.md) and the canvas review. Built: service states and
 targeted retries, Not connected section, Device actions, port change keeps the setup, Basilisk skips unchanged frames,
-Layout selection/labels/photos. Verified by unit tests only; the full CTest series was not run (owner has not released
-it) and nothing ran on hardware. Custom mode stays paired with every changed Basilisk frame, because OpenRGB uses it to
+Layout selection/labels/photos; the status pill is red only with errors. Custom mode stays paired with every changed Basilisk frame, because OpenRGB uses it to
 apply the frame; an animated effect therefore still sends about as many reports as before.
 
 Scroll wheel experiment (owner GO): the Basilisk output is paused in the running R53 service since 13:55:59
 (`channels` command, stored in playback.json). Do not resume it before the owner reports. The continuous rescan is not
-the cause of the failure at 13:30 (it was not running from 13:30:53 on; the minutes before were not measured).
+the cause of the failure at 13:30 (it was not running from 13:30:53 on; the minutes before were not measured). Still
+paused at 14:37, no new Synapse collision (239). R55 is no proven fix for the wheel. After installing R55, check that
+the Basilisk still reports Paused (it is stored in playback.json).
+
+Known limits: port change is followed by the editor only, and an identical device that is plugged in but not in the
+project could take over an unplugged one's setup; the 30 days start when the editor first sees the device missing;
+"Try again" on In use can repeat a verdict up to a minute old; reassign offers the same product only; the portable
+editor still retries every two seconds; `DeviceConflictMonitor::blocked` has no test of its own. Open: why "Pause
+selected" showed no effect to the owner (the same service command works); all-layers-hidden notice.
 
 ## Owner report on R53 - 2026-11-30 (open)
 
