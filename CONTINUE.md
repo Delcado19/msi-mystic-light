@@ -6,8 +6,8 @@ sections below it are history.
 
 ## Start here - state 2026-11-30
 
-Branch `feat/lighting-studio-ux-redesign`, PR #10 (draft, title and description updated for R54 on 2026-11-30). GitHub
-holds everything up to `2f7995e`; the R57 and R58 commits are local. PR title and text still describe R55; 8 CodeRabbit threads of the
+Branch `feat/lighting-studio-ux-redesign`, PR #10 (draft). GitHub
+holds everything up to `2f7995e`; the R57 and R58 commits (`73149b7`, `0b0dd19`, `4269353`) and later docs are local. PR title and text still describe R55; 8 CodeRabbit threads of the
 review of 372efed are still open on GitHub. Working tree clean except the owner's untracked
 `scripts/boot_cpu_trace.ps1` (never commit it). Build: `build\r36-build.cmd`; tests: `build\r36-ctest.cmd` (23 tests,
 all green for R58). Last ZIP: `Downloads\LightingStudio-local-r58.zip` (GS-06-R58, 307 files, SHA-256 42ff58ff...6ad090).
@@ -49,7 +49,8 @@ Open, in the owner's priority order:
    (automatic reviews are off, fewer than 10 stars; each run needs a comment or the CLI, owner decision).
    All 31 open threads checked against the code 2026-11-30: 28 done (by reading code and commits, not each with
    its own test; the lost saved tab on restore and the Attach dialog's held definition were fixed then, not packaged), closed without a code change: synchronous playback.json write (measured, not worth it)
-   and the StudioWidgets icon on Qt 6.2 (minimum raised to Qt 6.8, owner decision). A CodeRabbit review of everything up to 372efed was requested.
+   and the StudioWidgets icon on Qt 6.2 (minimum raised to Qt 6.8, owner decision). The CodeRabbit review
+   of 372efed (26 findings) was worked through in R57; its 8 threads are still open on GitHub. Commits after 372efed: no review.
    DESIGN.md restored from the dangling commit 2cc8393 (its branch is gone) and updated for colors, tab order and
    canvas; the other sections and the sidecar .impeccable/design.json were not.
 2. Keyboard dongle/Bluetooth topics are DEFERRED by the owner (2026-11-29): "save a still frame to the keyboard"
@@ -66,6 +67,17 @@ Open, in the owner's priority order:
    forked on reopen (undo of a library edit) has no baseId.
 6. OpenRGB + Effects/VisualMap plugins (sibling folder `../OpenRGB`): updated to upstream on 2026-11-28,
    pushed to the owner's GitLab forks; backup branches `backup/master-before-update-2026-11-28`; not compiled.
+
+## Decided, not built - 2026-11-30
+
+No build for colors or a few symbols (owner, 18:32): small changes wait for the next major feature or major fix.
+Waiting for that build: status symbols with colors, symbol colored only, text stays light, drawn as own icons (font
+characters may turn into emojis). Owner's table: play Running #22C55E, square Stopped #EF4444, warning Conflict #EAB308,
+pause Paused #60A5FA. Red means Stopped (owner: traffic signs). Proposed by Claude, not confirmed: Conflict replaces
+"In use"; Not responding warning #EAB308; Connecting and Not connected #8B949E; the red error dot of the status pill
+turns yellow, so that red has one meaning.
+Undecided: Devices page rebuild (one list, one action bar), one name per device, recognizable disabled menu entries,
+stopping a single device, output states in the portable editor's Devices list.
 
 ## Build GS-06-R58 - 2026-11-30 - Pause from the Devices list
 
@@ -95,7 +107,7 @@ Test robustness: eight CodeRabbit points. Not changed: presence list on the serv
 
 First retry of a failing device after 1 s instead of 5 s (then 5 s, 15 s, 1 min, 5 min; owner decision, AK35I dropouts).
 Dropouts recorded on R55: 15:41:49, 15:54:55 and 16:02:56, each back after 5-7 s; reason unknown. The owner switched
-the keyboard back to wireless at 16:29 (reported Not connected as designed); it needs R56 and a cable to find the reason.
+the keyboard back to wireless at 16:29 (reported Not connected as designed); it needs R57 or newer and a cable to find the reason.
 Qt minimum raised to 6.8. The full CTest series last ran for R56; afterwards only test_service and a build.
 Wheel: Basilisk output resumed at 15:15:35, no failure reported up to 16:30.
 
