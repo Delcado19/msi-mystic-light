@@ -1,8 +1,29 @@
-# Continue here - state 2026-11-30
+# Continue here - state 2026-12-01
 
 Only current state and open points. Finished work lives in the git history (this file was cut down
 on 2026-11-19; earlier entries are in `git log -p -- CONTINUE.md`). Read "Start here" first; the build
 sections below it are history.
+
+## Next session - state 2026-12-01 00:25
+
+1. Unpushed, push needs the owner's OK: `653fc81` (R61), `042a25d` and this commit. Pushed: `bd4936c` (R60). PR #10 title
+   and text describe R58. The owner runs R61.
+2. GPU preview (owner GO for stage 1, own branch, not started): (1) GPU surface in the Effects canvas, two patterns, CPU
+   fallback, switch in Settings; (2) LED points on the GPU, static layer for labels, frames, photos and numbers, Layout
+   canvas; (3) all patterns, masks, blend modes, warp, trails, each compared with the CPU image; (4) shapes, particles,
+   images, then default. Measured reasons under R61. Prototype: `build/gpu-prototype` (ignored by git), run only with the
+   owner's OK because it opens windows. Qt Shader Tools 6.8.3 installed; Vulkan headers missing. The row threads of R60 cost
+   more CPU than they save; remove them with the CPU fallback. No ZIP before a stage is measurably better.
+3. Codex: 5-hour limit reset at 00:45, weekly 28 % used at 20:16 (resets 2026-12-03 09:11). A queue waited for 00:47 with
+   six analyses, one after another, committed unreviewed in `../msi-mystic-light-inventory` and `../msi-mystic-light-asus`.
+   Check there first (`git log`); if the PC was off, nothing ran. Prompts and scripts: `build/session-tools` (`queue.sh`,
+   `cx_q1.md` to `cx_q6.md`, also the Gigabyte brief `cx_giga*.md`). One or two Codex jobs at a time, five used up the
+   window in 30 minutes. Then: finish the Gigabyte module (tests exist), ASUS, the rest; every result is reviewed here.
+4. Owner checks open: standby, Device actions, AiO photos, Synapse without a false conflict, darker Layout artwork, RAM at
+   15 frames, keyboard by cable (AK35I dropouts), scroll wheel (fine so far).
+5. Owner decisions open: one Devices list with one action bar (status symbols go with it), stopping a single device, output
+   states in the portable editor, SMBus and Super I/O boards after the analysis, CodeRabbit review of newer commits.
+6. Worktrees `../msi-mystic-light-perf` and `../msi-mystic-light-boards` are merged and can be removed with the owner's OK.
 
 ## Start here - state 2026-11-30
 
