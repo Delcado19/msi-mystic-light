@@ -76,6 +76,10 @@ characters may turn into emojis). Owner's table: play Running #22C55E, square St
 pause Paused #60A5FA. Red means Stopped (owner: traffic signs). Proposed by Claude, not confirmed: Conflict replaces
 "In use"; Not responding warning #EAB308; Connecting and Not connected #8B949E; the red error dot of the status pill
 turns yellow, so that red has one meaning.
+Also waiting: rotate cursor, its arrow head at the bottom is not clear enough (owner, low priority); Layout photos not dim
+enough to the owner. Measured in the owner's R58 screenshot: keyboard, fan and mouse photos have 0.54-0.64 of the photo's
+brightness, so the 60 % are applied; the LED strip drawing is not a photo and is not dimmed at all
+(`drawHardwareLayoutArtwork`). A darker value needs an owner decision.
 Undecided: Devices page rebuild (one list, one action bar), one name per device, recognizable disabled menu entries,
 stopping a single device, output states in the portable editor's Devices list.
 
@@ -85,8 +89,10 @@ R57 installed by the owner 17:14, all outputs Running; Pause still did nothing t
 hidden Layout list; the Devices page shows `hardwareComponents`, and the R57 test clicked the hidden one. Now the visible
 list drives the selection (a connector without an output clears it) and shows Running / Paused / Stopped itself (owner
 decision 2026-11-30: halted = Paused, stopped = Stopped). Replayed with the owner's project, all profiles, the editor
-window and a simulated host: one click left, Pause selected, both lists say Paused. Not checked on hardware. Not explained:
-the owner's screenshot shows the output row selected and Running; the service saw no pause 17:22-17:39.
+window and a simulated host: one click left, Pause selected, both lists say Paused. Owner-confirmed
+on R58 (18:44): Pause with Roccat and Razer, unplug/replug, Vulcan moved to another USB port keeps its setup and shows the
+canvas colors, diagonal corner cursor, wheel fine so far. Not explained: the R57 screenshot with the output row selected
+and Running; the service saw no pause 17:22-17:39.
 Design critique of the Devices page (14/40) in `.impeccable/critique`; the rebuild (one list, one action bar) is undecided.
 
 ## Build GS-06-R57 - 2026-11-30 - CodeRabbit review of 372efed, Pause selected
