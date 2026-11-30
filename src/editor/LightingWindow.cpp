@@ -1725,6 +1725,8 @@ LightingWindow::LightingWindow(ComponentCatalog catalog,
     auto* remove=editMenu->addAction("Delete selection");remove->setObjectName("deleteSelection");
     // Canvas edits are offered only where they act: in Design with a selection (owner report and final review 2026-11-17).
     connect(tabs_,&QTabWidget::currentChanged,this,[this](int){refreshToolOptions();});
+    // A canvas that becomes visible needs the frame skipped on Devices; queued, because it is not shown yet here.
+    connect(tabs_,&QTabWidget::currentChanged,this,[this](int){if(frameStale_)updatePreview();},Qt::QueuedConnection);
     connect(remove,&QAction::triggered,this,[this]{if(tabs_->currentIndex()<2)(tabs_->currentIndex()==0 ? layoutCanvas_ : effectsCanvas_)->deleteSelection();});
     auto* rename=new QAction("Rename",this);rename->setObjectName("renameLayer");connect(rename,&QAction::triggered,this,[this]{if(layers_->currentItem())layers_->editItem(layers_->currentItem(),0);});
     auto* visibility=new QAction("Show / hide",this);visibility->setObjectName("toggleLayerVisibility");connect(visibility,&QAction::triggered,this,[this]{
@@ -1764,6 +1766,7 @@ LightingWindow::LightingWindow(ComponentCatalog catalog,
     connect(effectComponents,&QAction::toggled,this,[this](bool on){effectsCanvas_->setEditorView(true,on);});
     effectsCanvas_->setEditorView(true,effectComponents->isChecked());
     auto* split=viewMenu->addAction("Show separate hardware preview");split->setObjectName("splitHardwarePreview");split->setCheckable(true);
+    connect(split,&QAction::toggled,this,[this]{if(frameStale_)updatePreview();},Qt::QueuedConnection);
     connect(split,&QAction::toggled,this,[this,effectWorkspace,livePanel](bool on){
         livePanel->setVisible(on && !document_.state().placements.isEmpty());
         if(on)effectWorkspace->setSizes({480,260});
@@ -2636,16 +2639,22 @@ void LightingWindow::updatePreview()
     const auto seconds=previewTime_->value(); auto channel=previewChannel_->currentData().toUuid();
     bool found=false; for(const auto& assignment:document_.state().assignments) if(assignment.id==channel && assignment.software) found=true;
     if(!found) channel={};
-    previewFrame_=document_.render(seconds); // Canonical global composition for default-clock output channels.
-    const auto displayed=channel.isNull() ? previewFrame_ : document_.renderForChannel(channel,seconds);
-    const double localTime=channel.isNull() ? seconds : document_.channelTime(channel,seconds);
-    layoutCanvas_->setPreviewFrame(displayed,seconds,channel); effectsCanvas_->setPreviewFrame(displayed,localTime,channel,seconds); hardwarePreview_->setPreviewFrame(previewFrame_,seconds,channel);
+    // Only a connected part gets its color from its channel; a loose one samples the frame.
+    const auto selection=layoutCanvas_->selection();
+    const bool loose=std::none_of(document_.state().assignments.cbegin(),document_.state().assignments.cend(),[&](const auto& assignment){return assignment.placements.contains(selection);});
+    frameStale_=!previewFrameNeeded_ && !layoutCanvas_->isVisible() && !effectsCanvas_->isVisible() && !hardwarePreview_->isVisible() && (selection.isNull() || !loose);
+    if(!frameStale_) {
+        previewFrame_=document_.render(seconds); // Canonical global composition for default-clock output channels.
+        const auto displayed=channel.isNull() ? previewFrame_ : document_.renderForChannel(channel,seconds);
+        const double localTime=channel.isNull() ? seconds : document_.channelTime(channel,seconds);
+        layoutCanvas_->setPreviewFrame(displayed,seconds,channel); effectsCanvas_->setPreviewFrame(displayed,localTime,channel,seconds); hardwarePreview_->setPreviewFrame(previewFrame_,seconds,channel);
+    }
     if (tabs_->currentIndex()==2) {
         auto* thumbnail=findChild<QLabel*>("deviceComponentPreview");
         bool shown=false;
         for (const auto& placement : document_.state().placements) if (placement.id==layoutCanvas_->selection()) {
             const auto& definition=document_.catalog()[placement.componentId];
-            const auto colors=document_.previewComponentColors(previewFrame_,seconds).value(placement.id);
+            const auto colors=(frameStale_ ? document_.previewComponentColors(seconds) : document_.previewComponentColors(previewFrame_,seconds)).value(placement.id);
             // shortcut: re-rendered on the next preview tick only, so a resize while paused keeps the old size.
             const QSize area=thumbnail->size().expandedTo({176,110});
             const qreal ratio=thumbnail->devicePixelRatioF();
@@ -2686,7 +2695,7 @@ void LightingWindow::updatePreview()
         }
         if (!shown) thumbnail->clear();
     }
-    emit previewFrameChanged(previewFrame_);
+    if(!frameStale_) emit previewFrameChanged(previewFrame_);
 }
 
 void LightingWindow::flashComponent(const QUuid& placement)

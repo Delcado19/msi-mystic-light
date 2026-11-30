@@ -2,6 +2,7 @@
 #include "modules/IDriverModule.h"
 #include <QObject>
 #include <QByteArray>
+#include <chrono>
 namespace {
 class AuxiliaryDriver final : public IDriver {
 public:
@@ -10,11 +11,22 @@ public:
     bool pushColors(const QString& channel,const QVector<RgbColor>& colors) override {
         if(channel!=channel_.id || colors.size()!=channel_.fixedLeds || !transport_.isOpen()) return false;
         QByteArray payload; payload.reserve(colors.size()*3);
+        // Each RAM frame busy-waits about 10 ms in the kernel for the slow SMBus, so RAM runs at 15 frames per second (owner
+        // decision 2026-11-30). The skipped frame stays with the session (framePending), so the last one always arrives.
+        // Due times add up, because the host only calls every 33 ms plus the write.
+        if(channel.startsWith("XpgRam")) {
+            constexpr auto period=std::chrono::microseconds(1000000/15);
+            const auto now=std::chrono::steady_clock::now();
+            if((pending_=now<due_)) return true;
+            due_=now-due_>period ? now+period : due_+period;
+        }
         for(const auto& color:colors) { payload.append(char(color.r));payload.append(char(color.g));payload.append(char(color.b)); }
         return transport_.sendFeatureReport(reinterpret_cast<const std::uint8_t*>(payload.constData()),payload.size());
     }
+    bool framePending() const override { return pending_; }
 private:
     IHidDevice& transport_; ChannelProfile channel_;
+    std::chrono::steady_clock::time_point due_; bool pending_=false;
 };
 }
 class AuxiliaryModule final : public QObject, public IDriverModule {

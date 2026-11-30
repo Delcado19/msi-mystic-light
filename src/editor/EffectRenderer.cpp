@@ -4,6 +4,10 @@
 #include <QPainterPath>
 #include <QTransform>
 #include <QRandomGenerator>
+#include <QSemaphore>
+#include <QThread>
+#include <QThreadPool>
+#include <atomic>
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -197,6 +201,19 @@ void validateEffect(const EffectLayer& layer)
         !std::isfinite(layer.rotation) || layer.rotation < -360 || layer.rotation > 360 ||
         layer.repetitions < 1 || layer.repetitions > 64)
         throw std::invalid_argument("Invalid effect parameters");
+}
+
+// Canvas rows on a few pool threads; the caller works too, so a busy pool only costs speed. Four, because more gained
+// little in the measurement of 2026-11-30 (144, 71, 39, 25, 19 ms on 1 to 16 threads) and the PC also runs games.
+template<class Row> static void parallelRows(int rows,const Row& row)
+{
+    const int helpers=std::clamp(QThread::idealThreadCount()/2,1,4)-1;
+    std::atomic_int next{0}; QSemaphore done;
+    const auto work=[&] { for(int y;(y=next.fetch_add(8))<rows;) for(int i=y;i<std::min(y+8,rows);++i) row(i); };
+    int started=0;
+    for(int i=0;i<helpers;++i) if(QThreadPool::globalInstance()->tryStart([&] { work(); done.release(); })) ++started;
+    work();
+    done.acquire(started);
 }
 
 static auto preparedGradient(const EffectLayer& layer, double seconds)
@@ -411,13 +428,16 @@ static QImage renderClippedBaseEffect(const EffectLayer& layer, double seconds, 
     }
     if (isGradient(layer.effect)) {
         const auto pixel=preparedGradient(layer,seconds);
-        for(int y=0;y<image.height();++y) {
-            auto* row=reinterpret_cast<QRgb*>(image.scanLine(y));
-            for(int x=0;x<image.width();++x) {
-                const auto point=points ? points->at(x) : QPoint(x,y);
-                row[x]=point.x()<0 ? 0 : pixel(point.x(),point.y());
-            }
+        if(points) {
+            auto* row=reinterpret_cast<QRgb*>(image.scanLine(0));
+            for(int x=0;x<image.width();++x) { const auto point=points->at(x); row[x]=point.x()<0 ? 0 : pixel(point.x(),point.y()); }
+            return image;
         }
+        auto* bytes=image.bits(); const auto stride=image.bytesPerLine(); const int width=image.width();
+        parallelRows(image.height(),[&,bytes,stride,width](int y) {
+            auto* row=reinterpret_cast<QRgb*>(bytes+y*stride);
+            for(int x=0;x<width;++x) row[x]=pixel(x,y);
+        });
         return image;
     }
     if (isParticle(layer.effect)) {
@@ -656,10 +676,11 @@ QImage transformedMask(const EffectLayer& layer,const QTransform& transform)
 {
     QImage image(LightingDocument::canvasSize(),QImage::Format_Grayscale8);
     const auto pixel=preparedMask(layer,transform);
-    for(int y=0;y<image.height();++y) {
-        auto* row=image.scanLine(y);
-        for(int x=0;x<image.width();++x)row[x]=pixel(x,y);
-    }
+    auto* bytes=image.bits(); const auto stride=image.bytesPerLine(); const int width=image.width();
+    parallelRows(image.height(),[&,bytes,stride,width](int y) {
+        auto* row=bytes+y*stride;
+        for(int x=0;x<width;++x)row[x]=pixel(x,y);
+    });
     return image;
 }
 
@@ -667,17 +688,23 @@ struct WarpSample {
     int left,top,right,bottom;
     double fx,fy;
 };
-static WarpSample warpSample(int x,int y,double amplitude,double vertical,double seconds)
+static WarpSample warpSample(int x,int y,double shiftX,double shiftY)
 {
-    const double sx=std::clamp(x-amplitude*std::sin(2*pi*(y/100.0+seconds)),0.0,639.0);
-    const double sy=std::clamp(y-vertical*std::sin(2*pi*(x/100.0+seconds)),0.0,399.0);
+    const double sx=std::clamp(x-shiftX,0.0,639.0);
+    const double sy=std::clamp(y-shiftY,0.0,399.0);
     const int left=int(sx),top=int(sy);
     return {left,top,std::min(left+1,639),std::min(top+1,399),sx-left,sy-top};
 }
-template<class Pixel>
-static QRgb warpedPixel(int x,int y,double amplitude,double vertical,double seconds,const Pixel& pixel)
+// The horizontal shift depends on the row only, the vertical one on the column only, so a whole canvas needs 1040 sines
+// instead of two per pixel (the demoscene's sine table, here with the exact values).
+static double warpShift(int position,double amplitude,double seconds) { return amplitude*std::sin(2*pi*(position/100.0+seconds)); }
+static WarpSample warpSample(int x,int y,double amplitude,double vertical,double seconds)
 {
-    const auto sample=warpSample(x,y,amplitude,vertical,seconds);
+    return warpSample(x,y,warpShift(y,amplitude,seconds),warpShift(x,vertical,seconds));
+}
+template<class Pixel>
+static QRgb warpedPixel(const WarpSample& sample,const Pixel& pixel)
+{
     const double fx=sample.fx,fy=sample.fy;
     const QRgb a=pixel(sample.left,sample.top),b=pixel(sample.right,sample.top);
     const QRgb c=pixel(sample.left,sample.bottom),d=pixel(sample.right,sample.bottom);
@@ -690,9 +717,21 @@ static QImage warpRaster(const QImage& source, double amplitude, double vertical
     QImage result(source.size(),QImage::Format_ARGB32_Premultiplied); result.fill(background);
     // Extend edge pixels instead of wrapping unrelated opposite edges into the image.
     // Bilinear sampling preserves soft gradients at fractional wave offsets.
-    for(int y=0;y<result.height();++y) for(int x=0;x<result.width();++x) {
-        result.setPixel(x,y,warpedPixel(x,y,amplitude,vertical,seconds,[&](int px,int py){return source.pixel(px,py);}));
-    }
+    QVector<double> columns(result.width());
+    for(int x=0;x<result.width();++x) columns[x]=warpShift(x,vertical,seconds);
+    auto* bytes=result.bits(); const auto stride=result.bytesPerLine(); const int width=result.width();
+    // Two rows per pixel are read with constScanLine; QImage::pixel() checks format and bounds each time. Masks (gray)
+    // keep it, they convert on the way.
+    const bool direct=source.depth()==32;
+    parallelRows(result.height(),[&,bytes,stride,width](int y) {
+        auto* row=reinterpret_cast<QRgb*>(bytes+y*stride);
+        const double shiftX=warpShift(y,amplitude,seconds);
+        for(int x=0;x<width;++x) {
+            const auto sample=warpSample(x,y,shiftX,columns.at(x));
+            row[x]=direct ? warpedPixel(sample,[&](int px,int py){return reinterpret_cast<const QRgb*>(source.constScanLine(py))[px];})
+                : warpedPixel(sample,[&](int px,int py){return source.pixel(px,py);});
+        }
+    });
     return result;
 }
 QImage renderMask(const EffectLayer& layer, double seconds)
@@ -711,7 +750,7 @@ QImage renderMaskPoints(const EffectLayer& layer,const QVector<QPoint>& points,d
     for(int i=0;i<points.size();++i) {
         const auto point=points[i];
         image.scanLine(0)[i]=point.x()<0 ? 0 : layer.maskLinked && (layer.warp>0 || layer.warpY>0)
-            ? uchar(qGray(warpedPixel(point.x(),point.y(),layer.warp,layer.warpY,seconds,
+            ? uchar(qGray(warpedPixel(warpSample(point.x(),point.y(),layer.warp,layer.warpY,seconds),
                 [&](int x,int y){const int gray=pixel(x,y);return qRgb(gray,gray,gray);})))
             : pixel(point.x(),point.y());
     }
@@ -809,7 +848,7 @@ static QImage renderAtTime(const EffectLayer& layer, double seconds, const QVect
             QImage warped(QSize(points->size(),1),QImage::Format_ARGB32_Premultiplied);
             for(int i=0;i<points->size();++i) {
                 const auto point=points->at(i);int neighbour=0;
-                warped.setPixel(i,0,point.x()<0 ? 0 : warpedPixel(point.x(),point.y(),layer.warp,layer.warpY,seconds,
+                warped.setPixel(i,0,point.x()<0 ? 0 : warpedPixel(warpSample(point.x(),point.y(),layer.warp,layer.warpY,seconds),
                     [&](int,int){return image.pixel(i*4+neighbour++,0);}));
             }
             image=warped;

@@ -357,6 +357,8 @@ private slots:
     void disconnectedDevicesHidden();
     void portChangeKeepsSetup();
     void cornerCursorOnWideParts();
+    void devicesPreviewNeedsNoCanvas();
+    void threadedRasterIsIdentical();
     void rotateGripStartsWhereItsCursorShows();
     void moveRefusesTakenComponentIds();
     void libraryWritesCheckTheFilesThemselves();
@@ -4487,6 +4489,37 @@ void EditorTest::hotplugRescansHardware()
 }
 
 // Owner decision 2026-11-30: the same device at another USB port keeps its setup when the match is unambiguous.
+void EditorTest::devicesPreviewNeedsNoCanvas()
+{
+    // Measured 2026-11-30: the editor computed the whole canvas 60 times a second on Devices, where only LED colors show.
+    LightingWindow window(catalog(),[]{return QVector<ProfileCandidate>{};},nullptr,{channelProfile()});
+    window.show(); QVERIFY(QTest::qWaitForWindowExposed(&window)); window.findChild<QPushButton*>("playPreview")->setChecked(false);
+    window.document().addLayer(EffectKind::Pinwheel); const auto part=window.document().addComponent("test.strip");
+    ChannelAssignment a;a.profileId="test.device";a.endpoint="test";a.channelId="Direct";a.software=true;a.placements={part};window.document().assignChannel(a);
+    window.findChild<QAction*>("splitHardwarePreview")->setChecked(false);
+    auto* time=window.findChild<QDoubleSpinBox*>("previewTime");
+    window.setPreviewFrameNeeded(false); // the service owns output, nobody reads the frame
+    window.findChild<QAction*>("workspaceHardware")->trigger(); QCoreApplication::processEvents();
+    window.findChild<LightingCanvas*>("layoutCanvas")->select(part); time->setValue(3); const auto key=window.previewFrame().cacheKey();
+    time->setValue(4); QCOMPARE(window.previewFrame().cacheKey(),key); // not rendered again
+    QVERIFY(!window.findChild<QLabel*>("deviceComponentPreview")->pixmap().isNull());
+    // Visible canvases and a reader of the frame get a current one.
+    window.findChild<QAction*>("workspaceLayout")->trigger(); QCoreApplication::processEvents();
+    QCOMPARE(window.previewFrame(),window.document().render(4));
+    window.findChild<QAction*>("workspaceHardware")->trigger(); QCoreApplication::processEvents(); window.setPreviewFrameNeeded(true); time->setValue(5);
+    QCOMPARE(window.previewFrame(),window.document().render(5));
+    window.document().history()->setClean();
+}
+void EditorTest::threadedRasterIsIdentical()
+{
+    // Rows are computed on several threads; the single-point path runs on one and must see the same pixels.
+    QVector<QPoint> all; for(int y=0;y<400;++y) all.append({(y*37)%640,y});
+    for(const auto kind:{EffectKind::Pinwheel,EffectKind::Plasma,EffectKind::Voronoi,EffectKind::Fireplace}) {
+        auto l=layer(Qt::cyan); l.effect=kind; l.center={320,200}; l.extent={640,400}; l.gradientColors={Qt::red,Qt::green,Qt::blue};
+        for(int repeat=0;repeat<3;++repeat) { const auto raster=renderEffect(l,1.5+repeat),points=renderEffectPoints(l,all,1.5+repeat);
+            for(int i=0;i<all.size();++i) QCOMPARE(points.pixel(i,0),raster.pixel(all[i])); }
+    }
+}
 void EditorTest::cornerCursorOnWideParts()
 {
     // Owner report 2026-11-30: corners of a wide part showed a horizontal arrow, taken from the line to its centre.

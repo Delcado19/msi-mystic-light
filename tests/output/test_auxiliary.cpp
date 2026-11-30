@@ -2,6 +2,8 @@
 #include "backends/EneRamProtocol.h"
 #include "backends/PawnIoRam.h"
 #include "modules/ModuleRegistry.h"
+#include "output/OutputSession.h"
+#include <thread>
 #include "protocol/MsiProtocol.h"
 #include "../hid/FakeHidDevice.h"
 #include <QtTest>
@@ -91,6 +93,23 @@ private slots:
         commands.clear();QVERIFY(ram.pushColors(first));QCOMPARE(commands.size(),20);
         const QVector<RgbColor> wrong(7);commands.clear();QVERIFY(ram.pushColors(first,&wrong));QCOMPARE(commands.size(),20);
         commands.clear();failAt=2;QVERIFY(!ram.pushColors(next,&first));QCOMPARE(commands.size(),2);
+    }
+    void ramRunsAtFifteenFrames() {
+        // Owner decision 2026-11-30. The skipped frame must not get lost: with the preview stopped no newer one follows.
+        ModuleRegistry modules;QString error;QVERIFY2(modules.load(AUX_MODULE_PATH,&error),qPrintable(error));
+        const auto profile=DeviceProfile::load(QString(PROFILE_DIR)+"/xpg-ram-71.json");
+        DeviceIdentity device;device.transport="pawnio";device.path="pawnio://amd-piix4/0/0x71";device.vendorId=0x1022;device.productId=0x790b;
+        auto owned=std::make_unique<FakeHidDevice>();auto* transport=owned.get();QVERIFY(transport->open(0,0));
+        OutputSession session;QVERIFY2(session.connect(modules,device,profile,std::move(owned)),qPrintable(session.error()));
+        OutputFrame frame;frame.endpoint=device.path;frame.profileId=profile.id;
+        const auto stage=[&](quint8 value){frame.channels={ChannelOutput{}};frame.channels[0].channelId="XpgRam1";frame.channels[0].software=true;frame.channels[0].colors=QVector<RgbColor>(8,{value,value,value});return session.stage(frame);};
+        QVERIFY(stage(1));QVERIFY(session.flush());QCOMPARE(transport->sentReports.size(),std::size_t(1));QVERIFY(!session.hasPendingFrame());
+        QVERIFY(stage(2));QVERIFY(session.flush());QCOMPARE(transport->sentReports.size(),std::size_t(1));QVERIFY(session.hasPendingFrame());
+        QTest::qWait(80);QVERIFY(session.flush());QCOMPARE(transport->sentReports.size(),std::size_t(2));QCOMPARE(int(transport->sentReports.back()[0]),2);QVERIFY(!session.hasPendingFrame());
+        // Called like the output worker, about every 35 ms, the average stays at 15 frames.
+        QElapsedTimer timer;timer.start();const auto before=transport->sentReports.size();quint8 value=3;
+        while(timer.elapsed()<2000){QVERIFY(stage(++value));QVERIFY(session.flush());std::this_thread::sleep_for(std::chrono::milliseconds(33));}
+        const auto sent=int(transport->sentReports.size()-before);QVERIFY2(sent>=26 && sent<=32,qPrintable(QString::number(sent)));
     }
     void ramFrameCacheRefreshes() {
         // Another program may change the mode: everything is sent again once a second, and after any failure.

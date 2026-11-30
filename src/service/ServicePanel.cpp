@@ -108,6 +108,7 @@ QString ServiceConflictProcesses::stop(const ConflictProcess& process,bool force
 }
 ServicePanel::ServicePanel(LightingWindow& window,Rpc rpc):QWidget(&window),rpc_(std::move(rpc)),window_(window) {
     if(!rpc_)rpc_=[](const QJsonObject& request){return StudioService::request(request,host());};
+    window_.setPreviewFrameNeeded(false);
     setObjectName("outputPanel");auto* layout=new QVBoxLayout(this);
     auto* note=new QLabel("Windows service owns hardware output. Edits synchronize automatically; closing the editor keeps lighting running.");
     note->setWordWrap(true);layout->addWidget(note);

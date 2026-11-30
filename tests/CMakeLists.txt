@@ -169,7 +169,7 @@ if(WIN32)
 endif()
 
 add_executable(test_auxiliary output/test_auxiliary.cpp)
-target_link_libraries(test_auxiliary PRIVATE lighting_backends Qt6::Test)
+target_link_libraries(test_auxiliary PRIVATE lighting_output_ui lighting_backends Qt6::Test)
 target_compile_definitions(test_auxiliary PRIVATE AUX_MODULE_PATH="$<TARGET_FILE:auxiliary_module>"
     MSI_MODULE_PATH="$<TARGET_FILE:msi_gen1_module>" PROFILE_DIR="${PROJECT_SOURCE_DIR}/profiles")
 add_dependencies(test_auxiliary auxiliary_module msi_gen1_module)

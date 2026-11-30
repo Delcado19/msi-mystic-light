@@ -854,10 +854,21 @@ QMap<QUuid, QVector<QColor>> LightingDocument::sampleChannelsImpl(const QImage& 
 
 QMap<QUuid, QVector<QColor>> LightingDocument::previewComponentColors(const QImage& frame, double seconds, const QVector<ComponentPlacement>* placements, const QImage* channelFrame) const
 {
-    auto sampled = sampleComponents(frame, placements);
     // Output colors come from the global composition, not from one selected channel's raster
     // (CodeRabbit review 2026-11-15); clocked channels re-render themselves in sampleChannels.
-    const auto channels = sampleChannels(channelFrame ? *channelFrame : frame, seconds, placements);
+    return componentColors(sampleComponents(frame, placements), sampleChannels(channelFrame ? *channelFrame : frame, seconds, placements));
+}
+
+QMap<QUuid, QVector<QColor>> LightingDocument::previewComponentColors(double seconds) const
+{
+    QMap<QUuid, QVector<QColor>> sampled;
+    for (const auto& placement : state_.placements)
+        sampled.insert(placement.id, QVector<QColor>(catalog()[placement.componentId].addresses(), QColor(Qt::black)));
+    return componentColors(std::move(sampled), sampleChannels(seconds));
+}
+
+QMap<QUuid, QVector<QColor>> LightingDocument::componentColors(QMap<QUuid, QVector<QColor>> sampled, const QMap<QUuid, QVector<QColor>>& channels) const
+{
     for (const auto& assignment : state_.assignments) {
         if (!assignment.software) {
             QColor color = Qt::black;
@@ -1507,6 +1518,18 @@ QImage LightingDocument::render(const LightingState& state, double seconds, cons
 }
 
 namespace {
+// Cached per image content; painting on a mask gives it a new key.
+bool whiteImage(const QImage& mask)
+{
+    thread_local QHash<qint64,bool> cache;
+    if (const auto found = cache.constFind(mask.cacheKey()); found != cache.cend()) return *found;
+    bool white = true;
+    for (int y = 0; white && y < mask.height(); ++y)
+        white = std::all_of(mask.constScanLine(y), mask.constScanLine(y) + mask.width(), [](uchar value) { return value == 255; });
+    if (cache.size() > 256) cache.clear();
+    cache.insert(mask.cacheKey(), white);
+    return white;
+}
 QImage composeLighting(const QVector<EffectLayer>& layers, double seconds, const QUuid& channel,
                        const QVector<QPoint>* addresses, QMap<QPair<QUuid,double>,QImage>* sourceRasters)
 {
@@ -1554,7 +1577,8 @@ QImage composeLighting(const QVector<EffectLayer>& layers, double seconds, const
         // Disabled linked masks must not evaluate motion or allocate a canvas raster.
         const auto maskImage = !layer.maskEnabled ? QImage{} : addresses && pointRendering
             ? renderMaskPoints(layer,*addresses,seconds) : renderMask(layer,seconds);
-        for (int y = 0; y < source.height(); ++y) {
+        // An all-white mask at full opacity changes nothing; that is every new layer (2 ms per layer, measured 2026-11-30).
+        if (layer.transparency != 0 || (layer.maskEnabled && !whiteImage(layer.mask))) for (int y = 0; y < source.height(); ++y) {
             auto* pixels = reinterpret_cast<QRgb*>(source.scanLine(y));
             const auto* mask = layer.maskEnabled ? maskImage.constScanLine(y) : nullptr;
             for (int x = 0; x < source.width(); ++x) {

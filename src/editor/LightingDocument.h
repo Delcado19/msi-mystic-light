@@ -162,6 +162,8 @@ public:
     // Colors each component shows in Layout, derived from the channel output: components sharing
     // output positions show the shared colors, native channels their first firmware color.
     // channelFrame: global composition for default-clock channels when frame shows one selected channel.
+    // Without a frame: connected parts only, a loose one stays black.
+    QMap<QUuid, QVector<QColor>> previewComponentColors(double seconds) const;
     QMap<QUuid, QVector<QColor>> previewComponentColors(const QImage& frame, double seconds = 0, const QVector<ComponentPlacement>* placements = nullptr, const QImage* channelFrame = nullptr) const;
     // Zero-based output position of each software-assigned component's first LED in its chain.
     QMap<QUuid, int> componentLedOffsets() const;
@@ -193,6 +195,7 @@ public:
 signals:
     void changed();
 private:
+    QMap<QUuid, QVector<QColor>> componentColors(QMap<QUuid, QVector<QColor>> sampled, const QMap<QUuid, QVector<QColor>>& channels) const;
     QMap<QUuid, QVector<QColor>> sampleChannelsImpl(const QImage& frame, double seconds, const QVector<ComponentPlacement>* placements, bool pointPath) const;
     QImage cachedRender(double seconds, const QUuid& channel) const;
     mutable QMap<QString,QImage> frameCache_;
