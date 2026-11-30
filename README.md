@@ -7,7 +7,9 @@ peripherals, independent of MSI's own Mystic Light software. It combines a compo
 editor, a layered effects editor and a background Windows service into one tool, and ships
 with its own reverse-engineered hardware drivers rather than wrapping an existing RGB SDK.
 
-> **Screenshot:** a current screenshot of the workspace will be added here.
+![Effects workspace with two layers, two fans and a strip](docs/images/workspace-effects.png)
+
+*Effects workspace, GS-06-R55 (rendered by the test suite with a sample layout).*
 
 ## Features
 

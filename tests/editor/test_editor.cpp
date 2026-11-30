@@ -4284,6 +4284,16 @@ void EditorTest::sessionRestoresWorkspaceTab()
     LightingWindow window(catalog(),[]{return QVector<ProfileCandidate>{};},nullptr,{},false);
     AppSession session(window,settings,dir.filePath("recovery.json"));session.restore([]{return false;});
     QCOMPARE(window.findChild<QTabWidget*>("lightingViews")->currentIndex(),1);
+    // Also with a project to restore: loading it switched to Effects and lost the saved tab (CodeRabbit PR #10).
+    {LightingDocument document(catalog());document.save(dir.filePath("saved.lighting.json"));}
+    settings.setValue("project/path",dir.filePath("saved.lighting.json"));settings.setValue("window/workspace",2);
+    {
+        LightingWindow loaded(catalog(),[]{return QVector<ProfileCandidate>{};},nullptr,{},false);
+        AppSession reopened(loaded,settings,dir.filePath("recovery.json"));reopened.restore([]{return false;});
+        QCOMPARE(loaded.projectFile(),dir.filePath("saved.lighting.json"));
+        QCOMPARE(loaded.findChild<QTabWidget*>("lightingViews")->currentIndex(),2);
+    }
+    settings.remove("project/path");
     settings.setValue("window/workspace",99);
     LightingWindow invalid(catalog(),[]{return QVector<ProfileCandidate>{};},nullptr,{},false);
     const int fallback=invalid.findChild<QTabWidget*>("lightingViews")->currentIndex();

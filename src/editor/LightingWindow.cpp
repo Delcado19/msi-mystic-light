@@ -323,7 +323,8 @@ LightingWindow::LightingWindow(ComponentCatalog catalog,
         const auto file = QFileDialog::getOpenFileName(this, "Open lighting document", defaultProjectFolder(), "Lighting documents (*.lighting.json)");
         if (file.isEmpty() || !confirmDiscard()) return;
         for (;;) {
-            try { loadProject(file); break; }
+            // Only an opened file shows Effects; a restored session or service snapshot keeps its tab (CodeRabbit PR #10).
+            try { loadProject(file); findChild<QAction*>("workspaceEffects")->trigger(); break; }
             catch (const MissingComponents& missing) {
                 const auto choice = QMessageBox::question(this, "Missing component definitions",
                     "Import definitions for the following components?\n\n" + missing.ids.join("\n"));
@@ -2946,7 +2947,6 @@ void LightingWindow::loadProject(const QString& path, bool recovered, const QStr
     document_.load(path,playbackDefinitions); fileName_ = recovered ? original : path;
     refreshProjectName();
     if (recovered) document_.history()->resetClean();
-    findChild<QAction*>("workspaceEffects")->trigger();
 }
 
 QString withProjectSuffix(const QString& path)

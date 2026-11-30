@@ -7,7 +7,7 @@ sections below it are history.
 ## Start here - state 2026-11-30
 
 Branch `feat/lighting-studio-ux-redesign`, PR #10 (draft, title and description updated for R54 on 2026-11-30). GitHub
-holds everything up to the R55 docs commit (pushed 2026-11-30 on the owner's request; PR text still describes R54). Working tree clean except the owner's untracked
+holds everything up to the R55 docs commit (pushed 2026-11-30 on the owner's request; PR title and text describe R55). Working tree clean except the owner's untracked
 `scripts/boot_cpu_trace.ps1` (never commit it). Build: `build\r36-build.cmd`; tests: `build\r36-ctest.cmd` (23 tests,
 all green for R55). Last ZIP: `Downloads\LightingStudio-local-r55.zip` (GS-06-R55, 307 files, SHA-256 7783d9ed...1df96e).
 The installer deletes the modules folder before copying, so module interface 1.1 cannot meet an old DLL.
@@ -44,7 +44,14 @@ Material Symbols tool icons stay (Apache-2.0 notice required).
 
 Open, in the owner's priority order:
 1. CodeRabbit findings on PR #10: worked through 2026-11-30, see "After R53" for what is not fixed or deferred. Many
-   threads are still formally unresolved on GitHub. Not yet reviewed by CodeRabbit: the commits after 1d347cc.
+   threads are still formally unresolved on GitHub. Not yet reviewed by CodeRabbit: the commits after 1d347cc
+   (automatic reviews are off, fewer than 10 stars; each run needs a comment or the CLI, owner decision).
+   All 31 open threads checked against the code 2026-11-30: 28 done (#7, saved tab lost on restore, fixed then and
+   not packaged), 3 open: synchronous playback.json write (deferred), test watchdog in the custom-effect save test
+   (declined), StudioWidgets icon on Qt 6.2 (not fixed).
+   DESIGN.md: branch docs/impeccable-product-design no longer exists locally or on GitHub; the file survives only in
+   the dangling commit 2cc8393 (2026-11-17). Its 14 color tokens equal StudioTheme.h; newer colors outside it: @danger,
+   @disabled, status dots, green play / red stop icon.
 2. Keyboard dongle/Bluetooth topics are DEFERRED by the owner (2026-11-29): "save a still frame to the keyboard"
    (opcode 14), charge measurement, VBUS-blocking adapter test, letter to AJAZZ. No new capture needed: the
    vendor software's "loading" after a colour change matches the documented 22-packet table write (~0.5 s).
