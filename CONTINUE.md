@@ -98,6 +98,12 @@ both kinds. USB or hub (own driver needed): Corsair iCUE LINK, NZXT Kraken 2023/
 (cap 19, fans 8 each, mirrored output), NZXT Kraken 120 (9, adapter), ASUS TUF LC II ARGB, Gigabyte Waterforce II
 (LED counts not published). OpenRGB lists only USB devices and has no list of ARGB header parts. Numbers are wire addresses: some entries have
 7 at the top left, and a part attached behind one M25 (6 addresses) starts at 7.
+AiO catalog built (owner GO): the 15 pump entries are "... AIO Pump" in Pumps with the pump photo (IDs, LEDs unchanged);
+new and marked unverified: Corsair Nautilus RS ARGB pump + RS120 ARGB fan, NZXT Kraken Core RGB pump + F RGB Core EV-B
+fan, Kraken 120 pump (8 + 1 inferred from the Kraken X3 in OpenRGB), be quiet! Light Loop pump, Lian Li Galahad II pump.
+Start LED, direction and whether several radiator fans share addresses are not documented. Galahad II: SignalRGB repeats
+4 addresses and omits 4; rebuilt as 12 outer + 8 inner, counterclockwise from the top (inferred). The former import skipped
+files over 128 KB (Light Loop; be quiet! Light Wings LX is still missing), more than 120 LEDs and "Reverse" fans.
 Checks with the owner: keyboard by cable (installed mode: regression check only); Synapse running without a false conflict.
 
 ## Build GS-06-R53 - 2026-11-29 - CodeRabbit PR #10 fixes, Chase effects, Strimers, matrix rows/columns

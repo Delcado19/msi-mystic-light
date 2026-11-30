@@ -57,6 +57,11 @@ QIcon productIcon(const ComponentDefinition& c)
 }
 }
 namespace {
+// Shipped parts whose LED count is documented but whose wiring order and positions nobody checked say so.
+QString addressText(const ComponentDefinition& c)
+{
+    return QString("%1 addresses").arg(c.addresses())+(c.verification=="unverified" ? QString::fromUtf8(" · LED layout not verified") : QString());
+}
 constexpr int sectionRole = Qt::UserRole + 1; // "section" header rows, "create" row
 QListWidgetItem* sectionRow(QListWidget* list, const QString& text) // list may be null: insert it yourself
 {
@@ -130,7 +135,7 @@ HardwarePicker::HardwarePicker(const ComponentCatalog& builtIn,const ComponentCa
             if(models.contains(key)) continue;
             models.insert(key);
             auto* item=new QListWidgetItem(productIcon(c),hardwareName(c),productsList_); item->setData(Qt::UserRole,c.id);
-            item->setToolTip(QString("%1 · %2 addresses").arg(c.name).arg(c.addresses()));
+            item->setToolTip(c.name+QString::fromUtf8(" · ")+addressText(c));
         }
     };
     // While searching, the first row offers to create the searched name (Task 7 opens the form). It heads
@@ -198,7 +203,7 @@ void HardwarePicker::update()
     const int remaining=index>=0 ? headers_[index].remaining : 0, needed=selected ? c.addresses()*quantity_->value() : 0;
     const int required=index>=0 ? headers_[index].required : 0;
     selectionName_->setText(selected ? hardwareName(c) : QString("Choose a component"));
-    selectionAddresses_->setText(selected ? QString("%1 addresses").arg(c.addresses()) : QString());
+    selectionAddresses_->setText(selected ? addressText(c) : QString());
     if(index<0) remaining_->clear();
     else if(!selected) remaining_->setText(QString("%1 addresses remaining").arg(remaining));
     else if(needed>remaining) remaining_->setText(QString("%1 addresses remaining · exceeds by %2").arg(remaining).arg(needed-remaining));

@@ -1,5 +1,5 @@
 {
-    "category": "AiO",
+    "category": "Pumps",
     "id": "hardware.0f7ec9bc3cc723ac",
     "ledCount": 12,
     "manufacturer": "Lian Li",
@@ -17,7 +17,7 @@
         5,
         6
     ],
-    "name": "Lian Li Galahad AIO",
+    "name": "Lian Li Galahad AIO Pump",
     "positions": [
         [
             1.2,

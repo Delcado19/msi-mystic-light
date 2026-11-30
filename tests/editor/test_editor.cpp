@@ -259,6 +259,7 @@ private slots:
     void libraryCacheSeesExternalChanges();
     void recreatedComponentFolderIsWatched();
     void clippedGradientWrapsWithoutSeam();
+    void aioPumpCatalog();
     void componentEditor();
     void componentDraftOperations();
     void componentDraftLayers();
@@ -1318,6 +1319,34 @@ void EditorTest::recreatedComponentFolderIsWatched()
     QFile bad(folder+"/broken.json"); QVERIFY(bad.open(QIODevice::WriteOnly)); bad.write("{"); bad.close();
     QTRY_VERIFY2(window.statusBar()->currentMessage().contains("broken.json"),qPrintable(window.statusBar()->currentMessage()));
     window.document().history()->setClean();
+}
+
+void EditorTest::aioPumpCatalog()
+{
+    // Owner GO 2026-11-30: vendor "AIO" entries light only the pump (6-20 LEDs), yet showed a 240 mm cooler.
+    // AiO is kept for whole coolers; parts whose LED count the maker states, but whose layout nobody checked, say so.
+    const auto parts=shippedCatalog();
+    for(const auto& part:parts) if(hardwareCategory(part)=="AiO") QCOMPARE(part.id,QString("phanteks.glacier-one-360m25g2"));
+    const QMap<QString,int> added{{"corsair.nautilus-rs-argb-pump",8},{"corsair.rs120-argb",8},{"nzxt.kraken-core-rgb-pump",19},
+        {"nzxt.f-rgb-core-ev-b",8},{"nzxt.kraken-120-pump",9},{"bequiet.light-loop-pump",16},{"lianli.galahad-ii-pump",20}};
+    const auto pump=hardwarePreviewPhoto(parts.value("corsair.nautilus-rs-argb-pump")).toImage(); QVERIFY(!pump.isNull());
+    for(auto it=added.cbegin();it!=added.cend();++it) {
+        QVERIFY2(parts.contains(it.key()),qPrintable(it.key())); const auto part=parts.value(it.key());
+        QCOMPARE(part.addresses(),it.value()); QCOMPARE(part.verification,QString("unverified"));
+        if(hardwareCategory(part)=="Pumps") QCOMPARE(hardwarePreviewPhoto(part).toImage(),pump);
+    }
+    for(const auto& part:parts) if(part.name.contains("Pure Loop 2 AIO Pump")) QCOMPARE(hardwarePreviewPhoto(part).toImage(),pump);
+    HardwarePicker picker(parts,{},{});
+    picker.findChild<QLineEdit*>("hardwareSearch")->setText("Nautilus 240/360");
+    QCOMPARE(picker.findChild<QLabel*>("attachSelectionAddresses")->text(),QString("8 addresses · LED layout not verified"));
+    QVERIFY(picker.findChild<QListWidget*>("hardwareProducts")->currentItem()->toolTip().contains("not verified"));
+    { LightingDocument document(parts); double x=20; for(auto it=added.cbegin();it!=added.cend();++it,x+=85) { const auto id=document.addComponent(it.key());
+        document.edit("Place",[&](auto& state){for(auto& item:state.placements) if(item.id==id) item.origin={x,120};}); }
+      LightingCanvas canvas(document,LightingCanvas::Context::Layout); canvas.resize(1200,700); canvas.show(); QVERIFY(QTest::qWaitForWindowExposed(&canvas)); canvas.fitToView();
+      QVERIFY(canvas.grab().save(artifactDirectory()+"/aio-pumps-layout.png")); }
+    QVERIFY(picker.grab().save(artifactDirectory()+"/aio-pumps-picker.png"));
+    picker.findChild<QLineEdit*>("hardwareSearch")->setText("Pure Loop 2 AIO");
+    QCOMPARE(picker.findChild<QLabel*>("attachSelectionAddresses")->text(),QString("10 addresses"));
 }
 
 void EditorTest::clippedGradientWrapsWithoutSeam()

@@ -1,5 +1,5 @@
 {
-    "category": "AiO",
+    "category": "Pumps",
     "id": "hardware.b7ee8480f5c5d9c6",
     "ledCount": 10,
     "manufacturer": "be quiet!",
@@ -15,7 +15,7 @@
         2,
         1
     ],
-    "name": "be quiet! Pure Loop 2",
+    "name": "be quiet! Pure Loop 2 AIO Pump",
     "positions": [
         [
             0,

@@ -1,5 +1,5 @@
 {
-    "category": "AiO",
+    "category": "Pumps",
     "id": "hardware.8196590a94daa953",
     "ledCount": 10,
     "manufacturer": "Valkyrie",
@@ -15,7 +15,7 @@
         8,
         9
     ],
-    "name": "Valkyrie Dragonfang AIO",
+    "name": "Valkyrie Dragonfang AIO Pump",
     "positions": [
         [
             3,

@@ -1,5 +1,5 @@
 {
-    "category": "AiO",
+    "category": "Pumps",
     "id": "hardware.e081080c692dc61c",
     "ledCount": 11,
     "manufacturer": "ID-Cooling",
@@ -16,7 +16,7 @@
         5,
         6
     ],
-    "name": "ID-Cooling Zoomflow X",
+    "name": "ID-Cooling Zoomflow X AIO Pump",
     "positions": [
         [
             1.2,

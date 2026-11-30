@@ -1,5 +1,5 @@
 {
-    "category": "AiO",
+    "category": "Pumps",
     "id": "hardware.d55260c79b6a30ca",
     "ledCount": 12,
     "manufacturer": "PCYES",
@@ -17,7 +17,7 @@
         6,
         5
     ],
-    "name": "PCYES Sangue Frio 3 AIO",
+    "name": "PCYES Sangue Frio 3 AIO Pump",
     "positions": [
         [
             1.2,

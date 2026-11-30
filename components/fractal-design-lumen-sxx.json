@@ -1,5 +1,5 @@
 {
-    "category": "AiO",
+    "category": "Pumps",
     "id": "hardware.5cff80495e634fc0",
     "ledCount": 6,
     "manufacturer": "Fractal Design",
@@ -11,7 +11,7 @@
         0,
         1
     ],
-    "name": "Fractal Design Lumen Sxx",
+    "name": "Fractal Design Lumen Sxx AIO Pump",
     "positions": [
         [
             1,

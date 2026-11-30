@@ -1,5 +1,5 @@
 {
-    "category": "AiO",
+    "category": "Pumps",
     "id": "hardware.b6a173c30d5c22e1",
     "ledCount": 12,
     "manufacturer": "Cooler Master",
@@ -17,7 +17,7 @@
         10,
         11
     ],
-    "name": "Cooler Master Atmos AIO",
+    "name": "Cooler Master Atmos AIO Pump",
     "positions": [
         [
             1.7999999999999998,

@@ -1,5 +1,5 @@
 {
-    "category": "AiO",
+    "category": "Pumps",
     "id": "hardware.bd627f265ac6f63b",
     "ledCount": 12,
     "manufacturer": "ARCTIC",
@@ -17,7 +17,7 @@
         10,
         11
     ],
-    "name": "ARCTIC Liquid Freezer III A-RGB",
+    "name": "ARCTIC Liquid Freezer III A-RGB AIO Pump",
     "positions": [
         [
             1.5,

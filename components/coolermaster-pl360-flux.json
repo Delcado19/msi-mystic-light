@@ -1,5 +1,5 @@
 {
-    "category": "AiO",
+    "category": "Pumps",
     "id": "hardware.604e79b658d77b3e",
     "ledCount": 12,
     "manufacturer": "Cooler Master",
@@ -17,7 +17,7 @@
         10,
         11
     ],
-    "name": "Cooler Master PL360 Flux",
+    "name": "Cooler Master PL360 Flux AIO Pump",
     "positions": [
         [
             3,
