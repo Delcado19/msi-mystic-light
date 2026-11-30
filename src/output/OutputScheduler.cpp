@@ -1,7 +1,9 @@
 #include "OutputScheduler.h"
 #include <QThread>
 #include <chrono>
+#include <cwchar>
 #include <exception>
+#include <vector>
 #ifdef Q_OS_WIN
 #include <windows.h>
 #include <cfgmgr32.h>
@@ -15,6 +17,7 @@ struct DeviceChanges { std::mutex mutex; std::condition_variable wake; quint64 g
 // shortcut: never freed, because detached probes can outlive every scheduler; fine for one per process.
 DeviceChanges& deviceChanges() { static auto* changes = new DeviceChanges; return *changes; }
 #ifdef Q_OS_WIN
+constexpr GUID hidInterfaceClass{0x4d1e55b2, 0xf16f, 0x11cf, {0x88, 0xcb, 0x00, 0x11, 0x11, 0x00, 0x00, 0x30}}; // GUID_DEVINTERFACE_HID
 DWORD CALLBACK onHidInterface(HCMNOTIFICATION, PVOID, CM_NOTIFY_ACTION, PCM_NOTIFY_EVENT_DATA, DWORD)
 {
     OutputScheduler::deviceChanged(); return ERROR_SUCCESS; // Threadpool callback: only signal, never probe here.
@@ -29,7 +32,7 @@ bool watchDevices()
 #ifdef Q_OS_WIN
     static const bool registered = [] {
         CM_NOTIFY_FILTER filter{}; filter.cbSize = sizeof(filter); filter.FilterType = CM_NOTIFY_FILTER_TYPE_DEVICEINTERFACE;
-        filter.u.DeviceInterface.ClassGuid = {0x4d1e55b2, 0xf16f, 0x11cf, {0x88, 0xcb, 0x00, 0x11, 0x11, 0x00, 0x00, 0x30}}; // GUID_DEVINTERFACE_HID
+        filter.u.DeviceInterface.ClassGuid = hidInterfaceClass;
         HCMNOTIFICATION handle = nullptr; // Never unregistered: it lives as long as the process.
         const bool ok = CM_Register_Notification(&filter, nullptr, onHidInterface, &handle) == CR_SUCCESS;
         if (!ok) { qWarning("HID device notifications unavailable; presence check falls back to once a second"); return false; }
@@ -44,6 +47,30 @@ bool watchDevices()
 }
 
 bool OutputScheduler::deviceNotifications() { return watchDevices(); }
+bool OutputScheduler::deviceNotificationsActive() { return watching; }
+quint64 OutputScheduler::deviceGeneration()
+{
+    auto& changes = deviceChanges(); const std::lock_guard<std::mutex> lock(changes.mutex); return changes.generation;
+}
+std::optional<QSet<QString>> OutputScheduler::presentHidPaths()
+{
+#ifdef Q_OS_WIN
+    GUID hid = hidInterfaceClass;
+    // The list can grow between the size query and the read; a few attempts cover that.
+    for (int attempt = 0; attempt < 4; ++attempt) {
+        ULONG size = 0;
+        if (CM_Get_Device_Interface_List_SizeW(&size, &hid, nullptr, CM_GET_DEVICE_INTERFACE_LIST_PRESENT) != CR_SUCCESS) return {};
+        std::vector<wchar_t> text(size + 1);
+        const auto result = CM_Get_Device_Interface_ListW(&hid, nullptr, text.data(), size, CM_GET_DEVICE_INTERFACE_LIST_PRESENT);
+        if (result == CR_BUFFER_SMALL) continue;
+        if (result != CR_SUCCESS) return {};
+        QSet<QString> paths;
+        for (const wchar_t* path = text.data(); *path; path += wcslen(path) + 1) paths.insert(QString::fromWCharArray(path).toLower());
+        return paths;
+    }
+#endif
+    return {};
+}
 
 void OutputScheduler::deviceChanged()
 {

@@ -229,13 +229,17 @@ private slots:
                 QCOMPARE(reports[0].size(),91); QCOMPARE(reports[0].mid(6,6),QByteArray::fromHex("030f040000ff"));
                 QCOMPARE(quint8(reports[0][89]),quint8(0x03^0x0f^0x04^0xff));
                 QCOMPARE(reports[1].mid(14,3),QByteArray::fromHex("0c2238"));
-                // Later frames repeat brightness only after the refresh interval.
+                // An unchanged frame sends nothing until the refresh interval, a changed one colors + custom mode (owner
+                // report 2026-11-30: scroll wheel failures; the mouse got ~50 reports/s even for a static color).
                 FakeHidDevice device; QVERIFY(device.open(0,0));
                 auto driver=modules.create(proof.identity,proof.profile,device,&error); QVERIFY2(driver,qPrintable(error));
                 QVERIFY(driver->driver().pushColors(channel.channelId,channel.colors)); QVERIFY(driver->driver().pushColors(channel.channelId,channel.colors));
-                QCOMPARE(device.sentReports.size(),std::size_t(5));
+                QCOMPARE(device.sentReports.size(),std::size_t(3));
+                auto changed=channel.colors; changed[0]={1,2,3};
+                QVERIFY(driver->driver().pushColors(channel.channelId,changed));
+                QCOMPARE(device.sentReports.size(),std::size_t(5)); QCOMPARE(int(device.sentReports[4][8]),0x02);
                 QTest::qSleep(1100);
-                QVERIFY(driver->driver().pushColors(channel.channelId,channel.colors));
+                QVERIFY(driver->driver().pushColors(channel.channelId,changed));
                 QCOMPARE(device.sentReports.size(),std::size_t(8)); QCOMPARE(int(device.sentReports[5][8]),0x04);
             }
             if(model.startsWith("kone")) { QCOMPARE(reports[0].size(),6); QCOMPARE(reports[1].size(),46); }

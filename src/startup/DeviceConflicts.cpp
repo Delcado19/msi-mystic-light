@@ -541,14 +541,14 @@ QVector<EndpointCheck> DeviceConflictMonitor::writersFor(const QStringList& endp
 #endif
 }
 
-QStringList DeviceConflictMonitor::blocked(const QStringList& endpoints, QString& message)
+QMap<QString, QString> DeviceConflictMonitor::blocked(const QStringList& endpoints, QString& error)
 {
     QStringList busy;
     for (const auto& endpoint : probeableEndpoints(endpoints)) if (endpointBusy(endpoint)) busy.append(endpoint);
     QStringList stale;
     {
         QMutexLocker lock(&mutex_);
-        for (auto it = busy_.begin(); it != busy_.end();) if (!busy.contains(it.key())) it = busy_.erase(it); else ++it;
+        for (auto it = busy_.begin(); it != busy_.end();) if (endpoints.contains(it.key()) && !busy.contains(it.key())) it = busy_.erase(it); else ++it;
         // One capture per busy endpoint and minute, not on every five-second retry: a writer that starts
         // later, or one that stopped writing but keeps the device open, is noticed within a minute.
         const auto now = QDateTime::currentMSecsSinceEpoch();
@@ -562,21 +562,17 @@ QStringList DeviceConflictMonitor::blocked(const QStringList& endpoints, QString
         for (const auto& check : checks) busy_.insert(check.endpoint, check);
     }
 #endif
-    QStringList result, reasons, errors;
+    QMap<QString, QString> result; QStringList errors;
     QMutexLocker lock(&mutex_);
     for (const auto& endpoint : busy) {
         const auto check = busy_.value(endpoint);
         // Detection that cannot run must not switch the lighting off; it is reported instead.
         if (!check.error.isEmpty() && !errors.contains(check.error)) errors.append(check.error);
         if (!check.blocks()) continue;
-        result.append(endpoint);
         QStringList names; for (const auto& holder : check.holders) names.append(holder.executable);
-        reasons.append(endpointLabel(endpoint) + ": " + names.join(", "));
+        result.insert(endpoint, endpointLabel(endpoint) + ": " + names.join(", "));
     }
-    QStringList parts;
-    if (!result.isEmpty()) parts.append("Another program sends lighting commands (" + reasons.join("; ") + "). Switch off the lighting in that program, or choose Resolve conflicts.");
-    if (!errors.isEmpty()) parts.append("Conflict detection unavailable: " + errors.join("; "));
-    message = parts.join("\n");
+    if (!errors.isEmpty()) error = "Conflict detection unavailable: " + errors.join("; ");
     return result;
 }
 

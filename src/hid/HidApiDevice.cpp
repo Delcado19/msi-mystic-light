@@ -35,12 +35,13 @@ bool HidApiDevice::open(std::uint16_t vendorId, std::uint16_t productId)
     return isOpen();
 }
 
-std::vector<HidDescriptor> HidApiDevice::enumerate()
+std::vector<HidDescriptor> HidApiDevice::enumerate(std::uint16_t vendorId, std::uint16_t productId)
 {
     if (!initializeHid()) throw std::runtime_error("HIDAPI initialization failed");
     std::unique_ptr<hid_device_info, decltype(&hid_free_enumeration)> list(
-        hid_enumerate(0, 0), hid_free_enumeration);
+        hid_enumerate(vendorId, productId), hid_free_enumeration);
     if (!list) {
+        if (vendorId || productId) return {}; // hidapi reports "no such device" as an error too.
         const auto error = hid_error(nullptr);
         if (error && *error) throw std::runtime_error("HID enumeration failed");
         return {};

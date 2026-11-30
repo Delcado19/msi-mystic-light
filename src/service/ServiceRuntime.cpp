@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
+#include <utility>
 namespace {
 QString key(const OutputFrame& frame,const ChannelOutput& channel) { return frame.endpoint+"\n"+frame.profileId+"\n"+channel.channelId; }
 void writeFile(const QString& path,const QByteArray& bytes) {
@@ -27,15 +28,14 @@ ServiceRuntime::ServiceRuntime(ComponentCatalog catalog,QVector<DeviceProfile> p
         loadBundle(StudioService::decode(saved.readAll()),false);
     } catch(const std::exception& e) {error_=QString("Saved project rejected: ")+e.what();enabled_=false;}
     render_.setInterval(33);render_.setTimerType(Qt::PreciseTimer);QObject::connect(&render_,&QTimer::timeout,this,[this]{tick();});render_.start();
-    // The retry reopens missing or faulted outputs. While every output runs, a scan only enumerated the USB
-    // bus beside the 33 ms writes; it is skipped then (owner report 2026-11-18, color jumps at rest).
-    retry_.setInterval(5000);QObject::connect(&retry_,&QTimer::timeout,this,[this]{if(!outputsRunning())reconnect();});retry_.start();
+    seenGeneration_=handledGeneration_=OutputScheduler::deviceGeneration(); // The first scan covers earlier events.
+    uptime_.start();retry_.setInterval(1000);QObject::connect(&retry_,&QTimer::timeout,this,[this]{poll();});retry_.start();
     // A normal scan takes ~6.5 s. 12 s stays below the editor's 15 s request timeout, so a caller
     // receives the "did not finish" reply instead of timing out (owner decision 2026-11-17).
     scanDeadline_.setSingleShot(true);scanDeadline_.setInterval(12000);
     QObject::connect(&scanDeadline_,&QTimer::timeout,this,[this]{abandonScan();});
     reopen_.setSingleShot(true);reopen_.setInterval(1500);
-    QObject::connect(&reopen_,&QTimer::timeout,this,[this]{if(suspended_ || !enabled_)return;stopConnections();reconnect();});
+    QObject::connect(&reopen_,&QTimer::timeout,this,[this]{if(suspended_ || !enabled_)return;retries_.clear();stopConnections();reconnect();});
     QTimer::singleShot(0,this,[this]{reconnect();});
 }
 double ServiceRuntime::seconds() const {
@@ -43,7 +43,7 @@ double ServiceRuntime::seconds() const {
     // Keep the document's bounded clock while allowing a service to animate beyond one day.
     return playing_ && !suspended_ ? std::fmod(time,86400.0):time;
 }
-bool ServiceRuntime::loadBundle(const QJsonObject& bundle,bool save) {
+QStringList ServiceRuntime::loadBundle(const QJsonObject& bundle,bool save) {
     if(!bundle.value("project").isObject() || !bundle.value("enabled").isBool() || !bundle.value("playing").isBool() || !bundle.value("seconds").isDouble())
         throw std::invalid_argument("Project, enabled, playing and seconds are required");
     const double time=bundle.value("seconds").toDouble();if(!std::isfinite(time)||time<0||time>86400)throw std::invalid_argument("Invalid playback time");
@@ -77,28 +77,101 @@ bool ServiceRuntime::loadBundle(const QJsonObject& bundle,bool save) {
     // 2026-11-17). Changed scopes, and everything when output is disabled, are released right here.
     const auto keep=bundle.value("enabled").toBool() ? frames : QVector<OutputFrame>{}; // Same shape as scopes_.
     retireAndWait([&](int i){return std::none_of(keep.cbegin(),keep.cend(),[&](const OutputFrame& frame){return sameOutputScope(scopes_[i],frame);});});
+    const auto before=outputScope(*document_);
     document_=std::move(candidate);project_=bundle.value("project").toObject();componentDefinitions_=definitions;
     enabled_=bundle.value("enabled").toBool();playing_=bundle.value("playing").toBool();offset_=time;clock_.restart();paused_=paused;error_.clear();
-    // Only a worker that is opening or running makes discovery unnecessary; a Faulted one needs the
-    // scan now, not at the next 5 s retry (CodeRabbit review 2026-11-18).
-    return enabled_ && std::all_of(keep.cbegin(),keep.cend(),[this](const OutputFrame& frame){
+    // Only a worker that is opening or running makes discovery unnecessary; a Faulted one needs it now
+    // (CodeRabbit review 2026-11-18). An endpoint already waiting for its retry keeps that time: a drag sends one
+    // project per step, and one unplugged device started a hardware scan with each (found 2026-11-30).
+    for(const auto& endpoint:inUse_.keys())if(std::none_of(keep.cbegin(),keep.cend(),[&](const auto& frame){return frame.endpoint==endpoint;}))inUse_.remove(endpoint);
+    QStringList open;
+    const auto scope=outputScope(*document_); // Without colors, so it compares with the scope before.
+    for(const auto& frame:keep) {
+        const bool unchanged=std::any_of(scope.cbegin(),scope.cend(),[&](const OutputFrame& now){
+            return now.endpoint==frame.endpoint && std::any_of(before.cbegin(),before.cend(),[&](const OutputFrame& old){return sameOutputScope(old,now);});});
+        bool known=missing(frame.endpoint) || (unchanged && retries_.contains(frame.endpoint));
         for(int i=0;i<scopes_.size();++i)if(sameOutputScope(scopes_[i],frame)) {
             const auto state=connections_[i]->status().state;
-            if(state==OutputScheduler::State::Starting || state==OutputScheduler::State::Running)return true;
+            known|=state==OutputScheduler::State::Starting || state==OutputScheduler::State::Running;
         }
-        return false;
-    });
+        if(!known && !open.contains(frame.endpoint))open.append(frame.endpoint);
+    }
+    return open;
 }
-bool ServiceRuntime::outputsRunning() const {
-    if(!enabled_ || suspended_ || connections_.empty())return false;
+int ServiceRuntime::retryDelay(int attempt) {
+    constexpr int delays[]{5000,15000,60000,300000};return delays[std::clamp(attempt,0,3)];
+}
+bool ServiceRuntime::missing(const QString& endpoint) const {
+    // RAM and GPU (pawnio://, nvapi://) never raise plug-in events, so they are always retried instead.
+    return endpoint.startsWith("offline:") || (hid_ && !endpoint.contains("://") && !hid_->contains(endpoint.toLower()));
+}
+void ServiceRuntime::poll() {
+    if(suspended_ || simulation_)return;
+    // One plug-in raises several events; act once they have been quiet for one interval.
+    const auto generation=OutputScheduler::deviceGeneration();
+    const bool settled=generation==seenGeneration_;seenGeneration_=generation;
+    if(presence_ && settled && (generation!=handledGeneration_ || !OutputScheduler::deviceNotificationsActive())) {
+        // Any arrival or removal may have revived a failing device: start its delays over.
+        // Not for one in use: its check stays at once a minute, however often a wireless receiver comes and goes.
+        if(generation!=handledGeneration_)retries_.removeIf([this](const auto& entry){return !inUse_.contains(entry.key());});
+        handledGeneration_=generation;
+        const auto before=hid_;refreshPresence();
+        for(const auto& endpoint:inUse_.keys())if(missing(endpoint))inUse_.remove(endpoint);
+        if(before && hid_ && std::any_of(hid_->cbegin(),hid_->cend(),[&](const QString& path){return !before->contains(path);})) {
+            reconnect([]{});return; // With a callback it also follows a scan that is already running.
+        }
+    }
+    const auto now=uptime_.elapsed();
+    if(scanNeeded_ && !scanning_) {
+        auto it=retries_.find({});
+        if(it==retries_.end())it=retries_.insert({},{0,now+retryDelay(0)});
+        if(now>=it->due){++it->attempt;it->due=now+retryDelay(it->attempt);reconnect();return;}
+    }
+    if(!enabled_)return;
+    QStringList due;
     try {
-        const auto frames=prepareOutput(*document_,document_->render(seconds()),seconds());
-        return std::all_of(frames.cbegin(),frames.cend(),[this](const OutputFrame& frame){
-            for(int i=0;i<scopes_.size();++i)
-                if(sameOutputScope(scopes_[i],frame) && connections_[i]->status().state==OutputScheduler::State::Running)return true;
-            return false;
-        });
-    } catch(const std::exception&) {return false;}
+        for(const auto& frame:outputScope(*document_)) {
+            const auto& endpoint=frame.endpoint;
+            if(missing(endpoint) || retiring(endpoint))continue;
+            auto state=OutputScheduler::State::Stopped;
+            for(int i=0;i<scopes_.size();++i)if(scopes_[i].endpoint==endpoint)state=connections_[i]->status().state;
+            auto it=retries_.find(endpoint);
+            if(state==OutputScheduler::State::Starting)continue;
+            if(state==OutputScheduler::State::Running) {
+                // Only a minute of stable output starts the delays over; a device that faults right after each
+                // reconnect keeps backing off.
+                if(it==retries_.end())continue;
+                if(!it->runningSince)it->runningSince=now;
+                if(now-it->runningSince>=60000)retries_.erase(it);
+                continue;
+            }
+            if(it==retries_.end())it=retries_.insert(endpoint,{0,now+retryDelay(0)});
+            it->runningSince=0;
+            if(now>=it->due && !scanning_)due.append(endpoint);
+        }
+        retry(due);
+    } catch(const std::exception& e) {error_=QString::fromUtf8(e.what());}
+}
+void ServiceRuntime::retry(const QStringList& endpoints) {
+    if(suspended_ || simulation_ || endpoints.isEmpty())return;
+    const auto now=uptime_.elapsed();
+    for(const auto& endpoint:endpoints) {
+        auto& entry=retries_[endpoint];
+        // The first attempt is the project's own; the second follows 5 s later.
+        if(entry.due)++entry.attempt;
+        entry.due=now+(inUse_.contains(endpoint)?60000:retryDelay(entry.attempt));
+        if(!nextTargets_.contains(endpoint))nextTargets_.append(endpoint);
+    }
+    if(!background_) {
+        const auto targets=std::exchange(nextTargets_,{});
+        auto result=runScan(scanFor(targets),guard_,targets);result.full=false;applyScan(result);
+    } else if(!scanning_)startScan();
+}
+ServiceRuntime::Scan ServiceRuntime::scanFor(const QStringList& targets) const {
+    if(!targeted_)return scan_;
+    QStringList ids;
+    for(const auto& frame:outputScope(*document_))if(targets.contains(frame.endpoint) && !ids.contains(frame.profileId))ids.append(frame.profileId);
+    return [targeted=targeted_,ids]{return targeted(ids);};
 }
 void ServiceRuntime::persist() {
     if(project_.isEmpty())return;
@@ -141,7 +214,7 @@ void ServiceRuntime::retireAndWait(const std::function<bool(int)>& unwanted) {
 }
 void ServiceRuntime::suspend(bool value) {
     if(suspended_==value)return;
-    offset_=seconds();suspended_=value;clock_.restart();stopConnections();
+    offset_=seconds();suspended_=value;clock_.restart();stopConnections();retries_.clear();
     if(!value)reconnect();
 }
 ServiceRuntime::~ServiceRuntime() {
@@ -167,6 +240,7 @@ ServiceRuntime::ScanResult ServiceRuntime::runScan(const Scan& scan,const Guard&
     catch(const std::exception& e) {result.scanFailed=true;result.error=QString::fromUtf8(e.what());return result;}
     // Probe only endpoints this scan discovered as supported lighting devices, never a bare project path:
     // a holder counts as proven for the LocalSystem stop path (security review 2026-11-16).
+    result.targets=targets;
     QStringList discovered;
     for(const auto& target:targets)if(std::any_of(result.inventory.cbegin(),result.inventory.cend(),
         [&](const ProfileCandidate& c){return c.device.path.compare(target,Qt::CaseInsensitive)==0;}))discovered.append(target);
@@ -191,6 +265,7 @@ QStringList ServiceRuntime::probeTargets() const {
 }
 void ServiceRuntime::reconnect(std::function<void()> done) {
     if(suspended_) {if(done)done();return;}
+    refreshPresence();
     if(!background_) {applyScan(runScan(scan_,simulation_?Guard{}:guard_,probeTargets()));if(done)done();return;}
     // A periodic retry (no done) adds nothing to a scan that is already running; a command needs a fresh one.
     if(scanning_ && !done)return;
@@ -203,20 +278,25 @@ void ServiceRuntime::startScan() {
     // every retry would add another stuck thread; answer the callers with the error instead.
     if(abandoned_ && !abandoned_->finished.load()) {
         error_=scanStuckError(); // loadBundle cleared it; the reply must still say discovery is blocked.
-        const auto skipped=std::move(next_);next_.clear();
+        const auto skipped=std::move(next_);next_.clear();nextTargets_.clear(); // Retries come back when due.
         for(const auto& answer:skipped)answer();
         return;
     }
     abandoned_.reset();
     if(scanner_.joinable())scanner_.join();   // The previous worker has already posted its result.
-    scanning_=true;waiting_=std::move(next_);next_.clear();
+    scanning_=true;scanFull_=!next_.empty();waiting_=std::move(next_);next_.clear();
+    if(scanFull_)refreshPresence(); // A plug-in from here on counts as new and starts the next scan.
+    auto targets=probeTargets();
+    if(!scanFull_)targets.removeIf([this](const QString& endpoint){return !nextTargets_.contains(endpoint);});
+    nextTargets_.clear();
+    if(!scanFull_ && targets.isEmpty()) {scanning_=false;return;} // All of them recovered meanwhile.
     scanDeadline_.start();
     // The target snapshot is taken here: the worker must not read scopes_. It never touches `this`;
     // the mailbox is cleared by the destructor before an abandoned worker could use it.
     mailbox_=std::make_shared<ScanMailbox>();mailbox_->owner=this;
-    scanner_=std::thread([scan=scan_,guard=simulation_?Guard{}:guard_,targets=probeTargets(),mailbox=mailbox_] {
+    scanner_=std::thread([scan=scanFull_?scan_:scanFor(targets),full=scanFull_,guard=simulation_?Guard{}:guard_,targets,mailbox=mailbox_] {
         struct Done {std::shared_ptr<ScanMailbox> box;~Done(){box->finished.store(true);}} done{mailbox};
-        auto result=runScan(scan,guard,targets);
+        auto result=runScan(scan,guard,targets);result.full=full;
         const std::lock_guard<std::mutex> lock(mailbox->mutex);
         if(auto* owner=mailbox->owner)
             // The result may already be queued when the deadline abandons this scan; clearing owner
@@ -232,7 +312,7 @@ void ServiceRuntime::abandonScan() {
     // a hung scan blocked retries and replies until restart). Its late result is never delivered.
     {const std::lock_guard<std::mutex> lock(mailbox_->mutex);mailbox_->owner=nullptr;}
     abandoned_=mailbox_;scanner_.detach();scanning_=false;
-    error_=scanStuckError();
+    error_=scanStuckError();scanNeeded_|=scanFull_;
     const auto done=std::move(waiting_);waiting_.clear();
     for(const auto& answer:done)answer();
     if(!next_.empty())startScan();
@@ -242,45 +322,60 @@ void ServiceRuntime::finishScan(const ScanResult& result) {
     scanning_=false;applyScan(result);
     const auto done=std::move(waiting_);waiting_.clear();
     for(const auto& answer:done)answer();
-    if(next_.empty())return;
+    if(next_.empty() && nextTargets_.isEmpty())return;
     if(!suspended_){startScan();return;}
-    const auto skipped=std::move(next_);next_.clear();
+    const auto skipped=std::move(next_);next_.clear();nextTargets_.clear();
     for(const auto& answer:skipped)answer();
 }
 // connect_ opens hardware and must not overlap a scan; it only runs here, between two scans.
 void ServiceRuntime::applyScan(const ScanResult& result) {
     if(suspended_)return;
     try {
+        if(result.full)scanNeeded_=result.scanFailed;
         if(result.scanFailed)throw std::runtime_error(result.error.toStdString());
-        inventory_=result.inventory;
+        if(result.full) {inventory_=result.inventory;retries_.remove({});}
+        else {
+            inventory_.removeIf([&](const ProfileCandidate& c){return result.targets.contains(c.device.path);});
+            for(const auto& c:result.inventory)if(result.targets.contains(c.device.path))inventory_.append(c);
+        }
         if(simulation_) {error_.clear();return;}
         if(!enabled_)return;
         // Blocked endpoints stay closed and are reported; every other device keeps or gets its output.
         error_=result.error;
+        if(result.full)inUse_=result.blocked;
+        else for(const auto& endpoint:result.targets)if(result.blocked.contains(endpoint))inUse_.insert(endpoint,result.blocked[endpoint]);else inUse_.remove(endpoint);
+        for(const auto& endpoint:result.blocked.keys())retries_[endpoint]={0,uptime_.elapsed()+60000};
         auto frames=prepareOutput(*document_,document_->render(seconds()),seconds());
-        frames.removeIf([&](const OutputFrame& frame){return result.blocked.contains(frame.endpoint);});
+        frames.removeIf([&](const OutputFrame& frame){return inUse_.contains(frame.endpoint) || missing(frame.endpoint);});
         // Offline saved endpoints are omitted by connect_; retry them without resetting healthy hardware.
         retireAndWait([&](int i) {
+            if(!result.full && !result.targets.contains(scopes_[i].endpoint))return false;
             const auto state=connections_[i]->status().state;
             const bool wanted=std::any_of(frames.cbegin(),frames.cend(),[&](const auto& frame){return sameOutputScope(scopes_[i],frame);});
             return !wanted || (state!=OutputScheduler::State::Starting && state!=OutputScheduler::State::Running);
         });
         // An endpoint whose old worker is still alive is not reopened: a hung driver call would only
         // gain a second stuck worker on every retry.
-        QVector<OutputFrame> missing;
+        QVector<OutputFrame> absent;
         // An endpoint is opened only if this scan probed it for other writers; one added or freed while
         // the scan ran waits for the next scan (CodeRabbit review 2026-11-16).
-        for(const auto& frame:frames)if(!retiring(frame.endpoint) && (!result.guarded || result.probed.contains(frame.endpoint)) &&
-            !std::any_of(scopes_.cbegin(),scopes_.cend(),[&](const auto& scope){return sameOutputScope(scope,frame);}))missing.append(frame);
-        if(missing.isEmpty())return;
-        const auto prepared=connect_(missing);
+        for(const auto& frame:frames)if((result.full || result.targets.contains(frame.endpoint)) && !retiring(frame.endpoint) && (!result.guarded || result.probed.contains(frame.endpoint)) &&
+            !std::any_of(scopes_.cbegin(),scopes_.cend(),[&](const auto& scope){return sameOutputScope(scope,frame);}))absent.append(frame);
+        if(absent.isEmpty())return;
+        const auto prepared=connect_(absent);
         for(const auto& connection:prepared) {
             auto scheduler=std::make_unique<OutputScheduler>();
             const auto generation=scheduler->start(connection.factory,connection.present);
             if(!generation)throw std::runtime_error("Cannot start output worker");
             scopes_.append(connection.initial);generations_.append(generation);connections_.push_back(std::move(scheduler));
         }
-    } catch(const std::exception& e) {error_=QString::fromUtf8(e.what());stopConnections();}
+        // Not found although it should be there: shown as not responding from now on.
+        for(const auto& frame:absent)if(!retries_.contains(frame.endpoint) && std::none_of(prepared.cbegin(),prepared.cend(),
+            [&](const auto& connection){return connection.initial.endpoint==frame.endpoint;}))retries_.insert(frame.endpoint,{0,uptime_.elapsed()+retryDelay(0)});
+    } catch(const std::exception& e) {
+        // A failed retry of one device must not close the devices that work.
+        error_=QString::fromUtf8(e.what());if(result.full)stopConnections();
+    }
 }
 void ServiceRuntime::tick() {
     if(!document_->identifyPlacement().isNull() && identifyClock_.elapsed()>=2000)document_->setIdentifyPlacement({});
@@ -301,15 +396,23 @@ QJsonObject ServiceRuntime::status() const {
     // Status lists channels only; outputScope neither renders nor samples.
     const auto frames=outputScope(*document_);
     for(const auto& frame:frames) {
-        QString state=enabled_?"Offline":"Stopped",error;
+        // An endpoint without a worker is still being opened unless a check already failed to find it.
+        const bool tried=retries_.contains(frame.endpoint);
+        QString state=!enabled_?"Stopped":tried?"Not responding":"Connecting",error;
+        if(enabled_ && tried)error="The device was not found by the last check";
         if(retiring(frame.endpoint)) {state="Not responding";error="The device did not answer a driver call; it is retried once that call returns";}
         for(int i=0;i<scopes_.size();++i)if(scopes_[i].endpoint==frame.endpoint) {
             const auto s=connections_[i]->status();error=s.error;
-            state=s.state==OutputScheduler::State::Running?"Running":s.state==OutputScheduler::State::Starting?"Connecting":s.state==OutputScheduler::State::Faulted?"Faulted":"Stopped";
+            state=s.state==OutputScheduler::State::Running?"Running":s.state==OutputScheduler::State::Starting?"Connecting":s.state==OutputScheduler::State::Faulted?"Not responding":"Stopped";
         }
+        if(enabled_ && missing(frame.endpoint)) {state="Not connected";error.clear();}
+        else if(enabled_ && inUse_.contains(frame.endpoint)) {state="In use";error=inUse_[frame.endpoint];}
         for(const auto& channel:frame.channels)outputs.append(QJsonObject{{"endpoint",frame.endpoint},{"profileId",frame.profileId},{"channel",channel.channelId},{"key",key(frame,channel)},{"state",paused_.contains(key(frame,channel))?"Paused":state},{"error",error}});
     }
-    return {{"ok",true},{"version",StudioService::protocolVersion},{"simulation",simulation_},{"enabled",enabled_},{"playing",playing_},{"seconds",seconds()},{"devices",devices},{"outputs",outputs},{"error",error_}};
+    QStringList errors;
+    if(!inUse_.isEmpty())errors.append("Another program sends lighting commands ("+QStringList(inUse_.values()).join("; ")+"). Switch off the lighting in that program, or choose Resolve conflicts.");
+    if(!error_.isEmpty())errors.append(error_);
+    return {{"ok",true},{"version",StudioService::protocolVersion},{"simulation",simulation_},{"enabled",enabled_},{"playing",playing_},{"seconds",seconds()},{"devices",devices},{"outputs",outputs},{"error",errors.join("\n")}};
 }
 QJsonObject ServiceRuntime::command(const QJsonObject& request) {
     QJsonObject result;command(request,[&result](const QJsonObject& reply){result=reply;});return result;
@@ -324,8 +427,15 @@ void ServiceRuntime::command(const QJsonObject& request,const Reply& reply) {
         // review 2026-11-16). A fresh scan still runs; the editor's status poll shows its result.
         // A project whose scopes all run already needs no discovery: a drag sends one project per step,
         // and each started a ~6.5 s hardware scan (owner review 2026-11-17, no live drag preview).
-        if(op=="project") {if(!loadBundle(request,true))reconnect([]{});}
-        else if(op=="scan")rescan=true;
+        if(op=="project")retry(loadBundle(request,true));
+        else if(op=="scan"){retries_.clear();rescan=true;}
+        else if(op=="retry") {
+            // "Try again" on one device: only this one is looked up and opened.
+            const auto endpoint=request.value("endpoint").toString();const auto frames=outputScope(*document_);
+            if(std::none_of(frames.cbegin(),frames.cend(),[&](const auto& frame){return frame.endpoint==endpoint;}))throw std::invalid_argument("Unknown endpoint");
+            retries_.remove(endpoint);refreshPresence();
+            if(enabled_ && !missing(endpoint))retry({endpoint});
+        }
         else if(op=="playback") {
             if(!request.value("playing").isBool() || !request.value("seconds").isDouble())throw std::invalid_argument("Invalid playback command");
             const double time=request.value("seconds").toDouble();if(!std::isfinite(time)||time<0||time>86400)throw std::invalid_argument("Invalid playback time");
@@ -336,6 +446,7 @@ void ServiceRuntime::command(const QJsonObject& request,const Reply& reply) {
             if(!request.value("enabled").isBool())throw std::invalid_argument("Invalid output command");
             const bool old=enabled_;enabled_=request.value("enabled").toBool();
             try{persist();}catch(...){enabled_=old;throw;}
+            retries_.clear();inUse_.clear();
             if(enabled_)rescan=true;else stopConnections();
         } else if(op=="channels") {
             if(!request.value("keys").isArray() || !request.value("paused").isBool())throw std::invalid_argument("Invalid channel command");

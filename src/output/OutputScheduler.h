@@ -1,6 +1,8 @@
 #pragma once
 #include "OutputSession.h"
 #include <QObject>
+#include <QSet>
+#include <QString>
 #include <atomic>
 #include <condition_variable>
 #include <mutex>
@@ -24,6 +26,12 @@ public:
     // Wakes every presence check; called on Windows HID arrival/removal, and by tests.
     static void deviceChanged();
     static bool deviceNotifications(); // Registers once (blocking); false: probes use the one-second check.
+    static bool deviceNotificationsActive(); // Nonblocking: registration has succeeded.
+    static quint64 deviceGeneration(); // Counts arrivals/removals; unchanged means no HID device came or went.
+    // Lower-case interface paths of all present HID devices, from Windows' own list (0.4 ms, 28 paths on the
+    // owner's system 2026-11-30). Opens no device, unlike hid_enumerate, which opens every HID device and
+    // reads its USB strings. Empty optional: the list is unavailable.
+    static std::optional<QSet<QString>> presentHidPaths();
 signals:
     void statusChanged(); // Read status(); queued notifications may refer to an older generation.
 private:

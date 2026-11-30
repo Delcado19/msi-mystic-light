@@ -85,6 +85,11 @@ private slots:
  void identifyKeepsQueuedEditorState();
  void serviceErrorAnnouncedInStatusBar();
  void identicalDevicesAreNumbered();
+ void pauseSelectedReachesService();
+ void retryDelays();
+ void missingDeviceIsLeftAlone();
+ void failingDeviceIsRetriedAlone();
+ void usedDeviceIsCheckedOncePerMinute();
  void continuousEditsStreamToService();
  void canvasDragStreamsBeforeRelease();
 };
@@ -174,13 +179,16 @@ void ServiceTest::fakeOutputPauseAndResume() try {
     runtime.suspend(false);QTRY_VERIFY(record->writes>suspended);
     // Device-based guard (2026-11-16): an endpoint this service holds is never probed and keeps its output.
     QStringList probed{"unset"};
-    runtime.setOutputGuard([&probed](const QStringList& targets,QString&){probed=targets;return QStringList{};});
+    runtime.setOutputGuard([&probed](const QStringList& targets,QString&){probed=targets;return QMap<QString,QString>{};});
     QVERIFY(runtime.command(cmd("scan")).value("ok").toBool());QVERIFY(probed.isEmpty());
     // A free endpoint is probed; while another program holds it, it stays closed and is explained.
     auto off=cmd("output");off["enabled"]=false;QVERIFY(runtime.command(off).value("ok").toBool());
-    runtime.setOutputGuard([](const QStringList& targets,QString& message){message="Fixture controller conflict";return targets;});
+    runtime.setOutputGuard([](const QStringList& targets,QString&){QMap<QString,QString> used;for(const auto& t:targets)used[t]="Fixture: Other.exe";return used;});
     auto on=cmd("output");on["enabled"]=true;const auto blocked=runtime.command(on);
-    QCOMPARE(blocked.value("error").toString(),QString("Fixture controller conflict"));
+    QVERIFY(blocked.value("error").toString().contains("(Fixture: Other.exe)"));
+    // The device itself names the program too (owner concept 2026-11-30).
+    QCOMPARE(blocked.value("outputs").toArray()[0].toObject().value("state").toString(),QString("In use"));
+    QCOMPARE(blocked.value("outputs").toArray()[0].toObject().value("error").toString(),QString("Fixture: Other.exe"));
     const int blockedWrites=record->writes;QTest::qWait(100);QCOMPARE(record->writes.load(),blockedWrites);
     runtime.setOutputGuard({});runtime.command(cmd("scan"));QTRY_VERIFY(record->writes>blockedWrites);
     auto stop=cmd("output");stop["enabled"]=false;QVERIFY(runtime.command(stop).value("ok").toBool());const int stopped=record->writes;QTest::qWait(100);QCOMPARE(record->writes.load(),stopped);
@@ -300,7 +308,7 @@ void ServiceTest::persistedPauseAndReconnect() {
     {
         ServiceRuntime runtime({}, {profile},folder.path(),[]{return QVector<ProfileCandidate>{};},output);
         auto request=project(profile);QVERIFY(runtime.command(request).value("ok").toBool());QTRY_VERIFY(record->writes>0);
-        record->present=false;QTRY_COMPARE_WITH_TIMEOUT(runtime.status().value("outputs").toArray()[0].toObject().value("state").toString(),QString("Faulted"),2500);
+        record->present=false;QTRY_COMPARE_WITH_TIMEOUT(runtime.status().value("outputs").toArray()[0].toObject().value("state").toString(),QString("Not responding"),2500);
         record->present=true;QVERIFY(runtime.command(cmd("scan")).value("ok").toBool());QTRY_COMPARE(runtime.status().value("outputs").toArray()[0].toObject().value("state").toString(),QString("Running"));
         auto pause=cmd("channels");pause["keys"]=QJsonArray{runtime.status().value("outputs").toArray()[0].toObject().value("key")};pause["paused"]=true;QVERIFY(runtime.command(pause).value("ok").toBool());
         // Updating effects must retain channel pause state and persisted locks.
@@ -346,7 +354,7 @@ void ServiceTest::scopeChangeReopensAfterOneScan() try {
     // Scans are counted, not only opens: two back-to-back scans could also open the output once (CodeRabbit review 2026-11-18).
     auto scans=std::make_shared<std::atomic_int>(0);
     ServiceRuntime runtime({}, {profile},folder.path(),[profile,scans]{++*scans;return QVector<ProfileCandidate>{{identity(),profile.id}};},output);
-    runtime.setOutputGuard([](const QStringList&,QString&){return QStringList{};});runtime.setBackgroundScan(true);
+    runtime.setOutputGuard([](const QStringList&,QString&){return QMap<QString,QString>{};});runtime.setBackgroundScan(true);
     runtime.command(project(profile),[](const QJsonObject&){});QTRY_COMPARE(record->opens.load(),1);
     QTRY_COMPARE(runtime.status().value("outputs").toArray()[0].toObject().value("state").toString(),QString("Running"));
     const int scansBefore=scans->load();
@@ -393,7 +401,7 @@ void ServiceTest::unprobedEndpointStaysClosed() try {
     };
     const auto scan=[discovered,profile]{return discovered->load()?QVector<ProfileCandidate>{{identity(),profile.id}}:QVector<ProfileCandidate>{};};
     ServiceRuntime runtime({}, {profile},folder.path(),scan,output);
-    QStringList probed;runtime.setOutputGuard([&probed](const QStringList& targets,QString&){probed=targets;return QStringList{};});
+    QStringList probed;runtime.setOutputGuard([&probed](const QStringList& targets,QString&){probed=targets;return QMap<QString,QString>{};});
     QVERIFY(runtime.command(project(profile)).value("ok").toBool());
     QVERIFY(probed.isEmpty());QTest::qWait(100);QCOMPARE(record->opens.load(),0); // Not discovered, so not probed.
     discovered->store(true);QVERIFY(runtime.command(cmd("scan")).value("ok").toBool());
@@ -450,7 +458,7 @@ void ServiceTest::hungDriverCallKeepsAnswering() try {
     // Once the call returns, the old worker is reaped and the endpoint is opened again.
     hold->store(false);QTest::qWait(50);
     QVERIFY(runtime.command(cmd("scan")).value("ok").toBool());QTRY_COMPARE(opens->load(),2);
-    QVERIFY(runtime.status().value("outputs").toArray()[0].toObject().value("state").toString()!="Not responding");
+    QVERIFY(!runtime.status().value("outputs").toArray()[0].toObject().value("error").toString().contains("driver call"));
 } catch(const std::exception& e){QFAIL(e.what());}
 void ServiceTest::offlineEndpointKeepsHealthyOutput() {
     QTemporaryDir folder;const auto profile=DeviceProfile::load(TEST_PROFILE_PATH);
@@ -475,11 +483,11 @@ void ServiceTest::offlineEndpointKeepsHealthyOutput() {
     QVERIFY(runtime.command(project(profile,true)).value("ok").toBool());
     QVERIFY(runtime.command(cmd("scan")).value("ok").toBool());
     QCOMPARE(first->opens.load(),0);QCOMPARE(second->opens.load(),0);
-    QCOMPARE(runtime.status().value("outputs").toArray()[0].toObject().value("state").toString(),QString("Offline"));
+    QCOMPARE(runtime.status().value("outputs").toArray()[0].toObject().value("state").toString(),QString("Not responding"));
     firstAvailable=true;runtime.command(cmd("scan"));QTRY_VERIFY(first->writes>0);
     for(int i=0;i<3;++i)QVERIFY(runtime.command(cmd("scan")).value("ok").toBool());
     QCOMPARE(first->opens.load(),1);QCOMPARE(requested.size(),1);QCOMPARE(requested[0].endpoint,QString("second-hid-path"));
-    QCOMPARE(runtime.status().value("outputs").toArray()[1].toObject().value("state").toString(),QString("Offline"));
+    QCOMPARE(runtime.status().value("outputs").toArray()[1].toObject().value("state").toString(),QString("Not responding"));
     const int writes=first->writes;QTRY_VERIFY(first->writes>writes);
     secondAvailable=true;runtime.command(cmd("scan"));QTRY_VERIFY(second->writes>0);
     QCOMPARE(first->opens.load(),1);QCOMPARE(second->opens.load(),1);
@@ -487,11 +495,97 @@ void ServiceTest::offlineEndpointKeepsHealthyOutput() {
     QVERIFY(!runtime.command(invalid).value("ok").toBool());
     QCOMPARE(first->opens.load(),1);QCOMPARE(second->opens.load(),1);
     // A fault on B must not reinitialize A either; factories use distinct verified identities.
-    second->present=false;QTRY_COMPARE_WITH_TIMEOUT(runtime.status().value("outputs").toArray()[1].toObject().value("state").toString(),QString("Faulted"),2500);
+    second->present=false;QTRY_COMPARE_WITH_TIMEOUT(runtime.status().value("outputs").toArray()[1].toObject().value("state").toString(),QString("Not responding"),2500);
     second->present=true;runtime.command(cmd("scan"));QTRY_COMPARE(second->opens.load(),2);
     QTRY_COMPARE(runtime.status().value("outputs").toArray()[1].toObject().value("state").toString(),QString("Running"));
     QCOMPARE(first->opens.load(),1);
 }
+// Owner concept 2026-11-30: four states instead of one full hardware scan every 5 s while anything is missing.
+void ServiceTest::retryDelays() {
+    QCOMPARE(ServiceRuntime::retryDelay(0),5000);QCOMPARE(ServiceRuntime::retryDelay(1),15000);
+    QCOMPARE(ServiceRuntime::retryDelay(2),60000);QCOMPARE(ServiceRuntime::retryDelay(3),300000);QCOMPARE(ServiceRuntime::retryDelay(99),300000);
+    if(const auto paths=OutputScheduler::presentHidPaths())for(const auto& path:*paths)QVERIFY2(path.startsWith("\\\\?\\hid#"),qPrintable(path));
+}
+namespace {
+// Two endpoints; a factory for an endpoint in failing throws. opens counts factory calls per endpoint.
+struct Rig {
+    DeviceProfile profile=DeviceProfile::load(TEST_PROFILE_PATH);
+    QTemporaryDir folder;
+    std::shared_ptr<Recording> record=std::make_shared<Recording>();
+    QSet<QString> listed{"fake-hid-path","second-hid-path"};
+    QString failing;int scans=0;QStringList targeted;
+    std::mutex mutex;QMap<QString,int> opens;
+    std::unique_ptr<ServiceRuntime> runtime;
+    void start() {
+        runtime=std::make_unique<ServiceRuntime>(ComponentCatalog{},QVector<DeviceProfile>{profile},folder.path(),
+            [this]{++scans;return found();},[this](const QVector<OutputFrame>& frames) {
+            QVector<OutputConnection> result;
+            for(const auto& frame:frames)if(listed.contains(frame.endpoint))result.append({frame,[this,endpoint=frame.endpoint] {
+                {const std::lock_guard<std::mutex> lock(mutex);++opens[endpoint];if(endpoint==failing)throw std::runtime_error("Fixture driver failure");}
+                ModuleRegistry modules;QString error;if(!modules.load(TEST_MODULE_PATH,&error))throw std::runtime_error(error.toStdString());
+                auto session=std::make_unique<OutputSession>();auto device=identity();device.path=endpoint;
+                if(!session->connect(modules,device,profile,std::make_unique<Transport>(record)))throw std::runtime_error(session->error().toStdString());
+                return session;
+            },{}});
+            return result;
+        });
+        runtime->setPresence([this]{return std::optional<QSet<QString>>(listed);});
+        runtime->setTargetedScan([this](const QStringList& ids){targeted+=ids;return found();});
+    }
+    QVector<ProfileCandidate> found() {QVector<ProfileCandidate> result;for(const auto& path:listed){auto device=identity();device.path=path;result.append({device,profile.id});}return result;}
+    QJsonObject output(int index) {return runtime->status().value("outputs").toArray()[index].toObject();}
+    QString state(int index) {return output(index).value("state").toString();}
+    int count(const QString& endpoint) {const std::lock_guard<std::mutex> lock(mutex);return opens.value(endpoint);}
+};
+}
+void ServiceTest::missingDeviceIsLeftAlone() try {
+    Rig rig;rig.listed.remove("second-hid-path");rig.start();
+    QVERIFY(rig.runtime->command(project(rig.profile,true)).value("ok").toBool());
+    QTRY_COMPARE(rig.state(0),QString("Running"));
+    QVERIFY(rig.runtime->command(cmd("scan")).value("ok").toBool());
+    QCOMPARE(rig.state(1),QString("Not connected"));QCOMPARE(rig.output(1).value("error").toString(),QString());
+    const int scans=rig.scans;const auto targeted=rig.targeted;
+    QTest::qWait(7000);
+    // Edits (a drag sends one project per step) and unplugging something else scan nothing either.
+    QVERIFY(rig.runtime->command(project(rig.profile,true)).value("ok").toBool());
+    OutputScheduler::deviceChanged();QTest::qWait(3000);
+    QCOMPARE(rig.scans,scans);QCOMPARE(rig.targeted,targeted);
+    // Plugged in: output continues by itself, the healthy device stays open.
+    rig.listed.insert("second-hid-path");OutputScheduler::deviceChanged();
+    QTRY_COMPARE_WITH_TIMEOUT(rig.state(1),QString("Running"),4000);
+    QCOMPARE(rig.scans,scans+1);QCOMPARE(rig.count("fake-hid-path"),1);QCOMPARE(rig.count("second-hid-path"),1);
+    rig.runtime.reset();
+} catch(const std::exception& e){QFAIL(e.what());}
+void ServiceTest::failingDeviceIsRetriedAlone() try {
+    Rig rig;rig.failing="second-hid-path";rig.start();
+    QVERIFY(rig.runtime->command(project(rig.profile,true)).value("ok").toBool());
+    QTRY_COMPARE(rig.state(0),QString("Running"));QTRY_COMPARE(rig.state(1),QString("Not responding"));
+    QCOMPARE(rig.output(1).value("error").toString(),QString("Fixture driver failure"));
+    const int scans=rig.scans;const int opened=rig.count("second-hid-path");
+    QTRY_COMPARE_WITH_TIMEOUT(rig.count("second-hid-path"),opened+1,8000); // 5 s
+    QTest::qWait(8000);QCOMPARE(rig.count("second-hid-path"),opened+1);    // next only after 15 s
+    QCOMPARE(rig.scans,scans);QVERIFY(!rig.targeted.isEmpty());QCOMPARE(rig.count("fake-hid-path"),1);
+    // "Try again" does not wait, and an unknown endpoint is refused.
+    {const std::lock_guard<std::mutex> lock(rig.mutex);rig.failing.clear();}
+    auto again=cmd("retry");again["endpoint"]="unknown";QVERIFY(!rig.runtime->command(again).value("ok").toBool());
+    again["endpoint"]="second-hid-path";QVERIFY(rig.runtime->command(again).value("ok").toBool());
+    QTRY_COMPARE(rig.state(1),QString("Running"));QCOMPARE(rig.scans,scans);QCOMPARE(rig.count("fake-hid-path"),1);
+    rig.runtime.reset();
+} catch(const std::exception& e){QFAIL(e.what());}
+void ServiceTest::usedDeviceIsCheckedOncePerMinute() try {
+    Rig rig;rig.start();int probes=0;
+    rig.runtime->setOutputGuard([&probes](const QStringList& targets,QString&){
+        QMap<QString,QString> used;if(targets.contains("second-hid-path")){++probes;used["second-hid-path"]="Fixture: Other.exe";}return used;});
+    QVERIFY(rig.runtime->command(project(rig.profile,true)).value("ok").toBool());
+    QTRY_COMPARE(rig.state(0),QString("Running"));QCOMPARE(rig.state(1),QString("In use"));
+    QVERIFY(rig.runtime->status().value("error").toString().contains("Fixture: Other.exe"));
+    const int before=probes,scans=rig.scans;QTest::qWait(8000);QCOMPARE(probes,before);QCOMPARE(rig.scans,scans);
+    QCOMPARE(rig.count("second-hid-path"),0);
+    // A project without the device no longer reports its conflict.
+    QVERIFY(rig.runtime->command(project(rig.profile)).value("ok").toBool());
+    QCOMPARE(rig.runtime->status().value("error").toString(),QString());
+    rig.runtime.reset();
+} catch(const std::exception& e){QFAIL(e.what());}
 void ServiceTest::editorSynchronization() {
     const auto profile=DeviceProfile::load(TEST_PROFILE_PATH);LightingWindow window({},[]{return QVector<ProfileCandidate>{};},nullptr,{profile});
     struct State{std::mutex mutex;QList<QJsonObject> requests;};auto state=std::make_shared<State>();
@@ -590,6 +684,32 @@ void ServiceTest::identifyKeepsQueuedEditorState() {
     for(int i=0;i<16;++i)panel.stopOutput();
     emit window.identifyRequested(QUuid::createUuid());
     QTRY_VERIFY_WITH_TIMEOUT(ops("project").size()>before,5000);
+    window.closing();
+}
+// Owner report 2026-11-30: "Pause selected" showed no effect on the Basilisk. Runs the real runtime behind the panel.
+void ServiceTest::pauseSelectedReachesService() {
+    QTemporaryDir folder;const auto profile=DeviceProfile::load(TEST_PROFILE_PATH);
+    ServiceRuntime runtime({}, {profile},folder.path(),[profile]{return QVector<ProfileCandidate>{{identity(),profile.id}};},[](const QVector<OutputFrame>&){return QVector<OutputConnection>{};});
+    auto upload=project(profile);QVERIFY(runtime.command(upload).value("ok").toBool());
+    LightingWindow window({},[]{return QVector<ProfileCandidate>{};},nullptr,{profile});
+    const auto seen=std::make_shared<QList<QJsonObject>>();const auto guard=std::make_shared<std::mutex>();
+    ServicePanel panel(window,[&runtime,seen,guard](const QJsonObject& request){
+        QJsonObject reply;QMetaObject::invokeMethod(&runtime,[&]{reply=runtime.command(request);},Qt::BlockingQueuedConnection);
+        const std::lock_guard<std::mutex> lock(*guard);seen->append(request);return reply;});
+    window.installOutputPanel(&panel);window.show();QVERIFY(QTest::qWaitForWindowExposed(&window));panel.activate();
+    auto* outputs=window.findChild<QTreeWidget*>("outputEndpoints");QTRY_VERIFY(outputs->topLevelItemCount()>0);
+    QPushButton *pause=nullptr,*resume=nullptr;for(auto* b:panel.findChildren<QPushButton*>()){if(b->text()=="Pause selected")pause=b;if(b->text()=="Resume selected")resume=b;}
+    QVERIFY(pause && resume);
+    const auto at=outputs->visualItemRect(outputs->topLevelItem(0)).center();
+    QTest::mouseClick(outputs->viewport(),Qt::LeftButton,Qt::NoModifier,at);QCOMPARE(outputs->selectedItems().size(),1);
+    QTest::qWait(2600); // two status refreshes rebuild the list
+    QCOMPARE(outputs->selectedItems().size(),1);
+    pause->click();
+    QTRY_COMPARE_WITH_TIMEOUT(outputs->topLevelItem(0)->text(2),QString("Paused"),5000);
+    // Edits stream a project; the pause must survive them.
+    window.document().addLayer(EffectKind::StaticColor);QTest::qWait(2500);
+    QCOMPARE(outputs->topLevelItem(0)->text(2),QString("Paused"));
+    resume->click();QTRY_VERIFY_WITH_TIMEOUT(outputs->topLevelItem(0)->text(2)!="Paused",5000);
     window.closing();
 }
 // CodeRabbit PR #10: two identical controllers gave rows that differed only in a tooltip.

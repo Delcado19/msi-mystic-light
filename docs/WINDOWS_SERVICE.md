@@ -71,8 +71,25 @@ identifiable. Privileges cannot add unsupported device protocols.
 Pause selected / Resume selected affect channel rows. Stop all output closes
 connections and suspends retries; Resume all output reconnects. Pause/stop persist
 with the project and survive edits/restarts. Stops retain last applied device colors.
-Identity checks and latest-frame scheduling remain in force. Missing/faulted devices
-retry every five seconds. Suspend releases sessions; resume reopens/reverifies them.
+Identity checks and latest-frame scheduling remain in force. Suspend releases sessions;
+resume reopens/reverifies them.
+
+Unreachable devices (2026-11-30; replaces a full hardware scan every five seconds while anything
+was missing). Each output reports one of these states:
+
+| State | What the service does |
+| --- | --- |
+| Running / Connecting / Paused / Stopped | as before |
+| Not connected | Windows does not list the HID interface: nothing, until Windows reports it plugged in; output then continues by itself |
+| Not responding | listed but failing: only this device is looked up and opened again after 5 s, 15 s, 1 min, then every 5 min; one minute of stable output, any HID arrival/removal, resume or Refresh starts the delays over |
+| In use | another program writes to it: checked once a minute; the error names the program |
+
+Presence comes from Windows' list of HID interface paths, which opens no device. A full scan, which
+reads the USB strings of every HID device, runs only at start, after resume, when a HID device is
+plugged in, on Refresh or Resume all output, after a conflict stop, and again with the same delays if it failed. A retry enumerates only
+the device's own USB vendor/product ID. RAM and GPU endpoints raise no plug-in events and are always
+retried as Not responding. The `retry` command (`endpoint`) tries one device at once. The portable
+editor still has its own two-second retry.
 Conflicts are detected per device, not by program name. Before each connection
 attempt the service probes every configured HID endpoint it does not hold itself
 and has discovered itself as a supported lighting device (never a bare path from
@@ -127,7 +144,7 @@ parsing, reject network logons, cap messages at 32 MiB, time out connections and
 limit concurrency. Clients verify server PID against SCM and its executable path.
 Commands are limited to status/snapshot, project, scan, playback, output enable,
 channel pause, identify (2 s flash of one known software component; the service
-expires it itself and never persists it), and the conflict list with its stop
+expires it itself and never persists it), retry of one configured endpoint, and the conflict list with its stop
 request. A stop request names a process by PID and creation time only; the service
 acts on it only if its last device detection listed that process. Any process of
 the owner's account can send that request, so the listed process must also either
@@ -155,8 +172,8 @@ The service retains healthy output workers when other saved devices are offline.
 A project command replies once the project is saved and loaded; the hardware scan follows
 and its result appears in the next status poll.
 
-Five-second retries target missing or faulted output scopes rather than reopening
-every controller. Global discovery, conflict-guard or connection-preparation errors
+Retries target one failing device and never touch the others; a failed retry keeps the healthy
+workers. In a full scan, discovery, conflict-guard or connection-preparation errors
 still stop all workers; they do not bypass the output guard.
 
 The installed editor shows the conflict dialog whenever its window is opened while

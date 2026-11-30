@@ -2,6 +2,7 @@
 #include "ConflictProcesses.h"
 #include <QElapsedTimer>
 #include <QHash>
+#include <QMap>
 #include <QMutex>
 #include <QSet>
 #include <QStringList>
@@ -78,8 +79,8 @@ QString stopApprovedProcess(quint32 pid, quint64 started);
 class DeviceConflictMonitor {
 public:
     // Periodic guard: probes every endpoint; a busy one gets a 5 s USB capture at most once a minute.
-    // Returns the endpoints another process writes to; message explains them or a failed capture.
-    QStringList blocked(const QStringList& endpoints, QString& message);
+    // Returns the endpoints another process writes to, each with "device: programs"; error reports a failed capture.
+    QMap<QString, QString> blocked(const QStringList& endpoints, QString& error);
     // On demand for the dialog: capture for every probeable endpoint (no busy gate); writers plus their
     // program family. A result is reused for 3 s for the same endpoint set, with its error.
     QVector<ConflictProcess> conflicts(const QStringList& endpoints, QString* error = nullptr);

@@ -26,10 +26,21 @@ public:
     void setScanDeadline(int milliseconds) { scanDeadline_.setInterval(milliseconds); }
     QJsonObject status() const;
     void suspend(bool suspended);
-    // Returns the endpoints another program holds and explains them in message. Only those endpoints
-    // stay closed; the others connect (device-based detection, owner decision 2026-11-16).
-    using Guard=std::function<QStringList(const QStringList& endpoints,QString& message)>;
+    // Returns the endpoints another program writes to, each with the text naming it; error reports a check that
+    // could not run. Only those endpoints stay closed; the others connect (owner decision 2026-11-16).
+    using Guard=std::function<QMap<QString,QString>(const QStringList& endpoints,QString& error)>;
     void setOutputGuard(Guard guard) { guard_=std::move(guard); }
+    // Unreachable devices (owner concept 2026-11-30). Before, one missing device started a full hardware scan every
+    // 5 s, which read the USB strings of every HID device. Now a device Windows does not list is left alone until it
+    // is plugged in; a listed one that fails is retried alone, 5 s, 15 s, 1 min, then every 5 min; one in use by
+    // another program is checked once a minute. A full scan runs only at start, resume, plug-in and on request.
+    // Lower-case HID paths Windows lists now; without it (or with an empty optional) every endpoint counts as listed.
+    using Presence=std::function<std::optional<QSet<QString>>()>;
+    void setPresence(Presence presence) { presence_=std::move(presence); }
+    // Discovery for these profiles only; without it a retry uses the full scan.
+    using TargetedScan=std::function<QVector<ProfileCandidate>(const QStringList& profileIds)>;
+    void setTargetedScan(TargetedScan scan) { targeted_=std::move(scan); }
+    static int retryDelay(int attempt); // Milliseconds before retry number attempt (0 is the first).
     // Configured endpoints this service does not hold (a hung retired worker counts as holding).
     // Used by the periodic guard; the editor's conflict dialog checks the whole inventory instead.
     QStringList probeTargets() const;
@@ -39,12 +50,18 @@ public:
     // the Roccat Vulcan flickered until a project change reopened it (cause inferred, not proven).
     void reopenOutputs() { reopen_.start(); }
 private:
-    // Returns true when output is enabled and every scope of the new project already has a running output.
-    bool loadBundle(const QJsonObject& bundle,bool persist);
+    // Returns the endpoints the new project needs opened now; those already known as unreachable keep their retry time.
+    QStringList loadBundle(const QJsonObject& bundle,bool persist);
     void persist();
     void tick();
     // probed: endpoints the guard checked in this scan; with a guard only those may be newly opened.
-    struct ScanResult { QVector<ProfileCandidate> inventory; QString error; QStringList blocked,probed; bool scanFailed=false,guarded=false; };
+    // full: whole inventory; otherwise only targets were discovered and only they may change.
+    struct ScanResult { QVector<ProfileCandidate> inventory; QString error; QMap<QString,QString> blocked; QStringList probed,targets; bool scanFailed=false,guarded=false,full=true; };
+    void poll(); // Once a second: plug-in events and due retries; touches no device when there are none.
+    void retry(const QStringList& endpoints);
+    bool missing(const QString& endpoint) const; // Windows does not list it (or it is an offline planning endpoint).
+    void refreshPresence() { if(presence_)hid_=presence_(); }
+    Scan scanFor(const QStringList& targets) const;
     static ScanResult runScan(const Scan& scan,const Guard& guard,const QStringList& targets);
     void reconnect(std::function<void()> done={});
     void startScan();
@@ -65,7 +82,6 @@ private:
     void retire(int index);
     void reap();
     bool retiring(const QString& endpoint) const;
-    bool outputsRunning() const; // Every wanted output scope has a Running worker.
     double seconds() const;
     QString directory_, error_;
     ComponentCatalog catalog_;
@@ -74,6 +90,15 @@ private:
     Scan scan_;
     Connect connect_;
     Guard guard_;
+    Presence presence_;
+    TargetedScan targeted_;
+    std::optional<QSet<QString>> hid_; // Last presence_ result.
+    quint64 seenGeneration_=0,handledGeneration_=0;
+    // Endpoints that should run but do not. The key "" is a failed full scan.
+    struct Retry { int attempt=0; qint64 due=0,runningSince=0; };
+    QHash<QString,Retry> retries_;
+    QMap<QString,QString> inUse_; // Endpoint -> text naming the program that writes to it.
+    QElapsedTimer uptime_;
     QVector<ProfileCandidate> inventory_;
     std::vector<std::unique_ptr<OutputScheduler>> connections_;
     QVector<OutputFrame> scopes_;
@@ -94,5 +119,6 @@ private:
     std::shared_ptr<ScanMailbox> mailbox_=std::make_shared<ScanMailbox>();
     std::shared_ptr<ScanMailbox> abandoned_; // A scan given up at its deadline, until its worker returns.
     std::vector<std::function<void()>> waiting_,next_;
-    bool background_=false,scanning_=false;
+    QStringList nextTargets_; // Retries for the next scan; a full scan covers them.
+    bool background_=false,scanning_=false,scanFull_=false,scanNeeded_=false;
 };

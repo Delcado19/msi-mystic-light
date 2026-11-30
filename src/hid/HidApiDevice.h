@@ -23,7 +23,8 @@ public:
 
     bool open(std::uint16_t vendorId, std::uint16_t productId) override;
     // Discovery copies descriptors and never opens a device or sends reports.
-    static std::vector<HidDescriptor> enumerate();
+    // Nonzero IDs limit the USB string reads to that product; 0, 0 reads the strings of every HID device.
+    static std::vector<HidDescriptor> enumerate(std::uint16_t vendorId = 0, std::uint16_t productId = 0);
     // Use the exact enumerated path after interface/profile selection.
     bool openPath(const std::string& path);
     void close() override;

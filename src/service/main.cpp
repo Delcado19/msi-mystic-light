@@ -139,7 +139,7 @@ int run(int argc,char** argv,bool managed) {
     // holds it. A running program name alone no longer blocks output. RAM and GPU endpoints are not probed.
     const auto monitor=std::make_shared<DeviceConflictMonitor>();
     const auto guard=[simulation,monitor](const QStringList& endpoints,QString& message) {
-        return simulation?QStringList{}:monitor->blocked(endpoints,message);
+        return simulation?QMap<QString,QString>{}:monitor->blocked(endpoints,message);
     };
     // The runtime applies the guard right before calling this, between two scans.
     const auto authorize=[profiles,root,simulation](const QVector<OutputFrame>& frames) {
@@ -148,6 +148,10 @@ int run(int argc,char** argv,bool managed) {
     };
     ServiceRuntime runtime(loadComponentCatalog(root+"/components"),profiles,directory,scan,authorize,simulation);
     runtime.setOutputGuard(guard);
+    if(!simulation) {
+        runtime.setPresence(OutputScheduler::presentHidPaths);
+        runtime.setTargetedScan([profiles](const QStringList& profileIds){return scanProfiles(profiles,profileIds,true);});
+    }
     // Discovery blocked the pipe thread for seconds, so the editor's 1.5 s connect timed out (2026-11-16).
     runtime.setBackgroundScan(true);
     // Conflict dialog of the installed editor (2026-11-16): the unelevated editor cannot stop services

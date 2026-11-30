@@ -56,17 +56,27 @@ DeviceIdentity vulcanControlIdentity(const DeviceIdentity& led,const std::vector
     return result;
 }
 namespace {
-bool present(const OutputProof& proof)
+bool verified(const OutputProof& proof)
 {
-    const auto devices=HidApiDevice::enumerate();
+    const bool hid=proof.identity.transport=="hid";
+    const auto devices=hid ? HidApiDevice::enumerate(proof.identity.vendorId,proof.identity.productId) : std::vector<HidDescriptor>{};
     if(!proof.controlIdentity.path.isEmpty()) {
         try { if(!sameEndpoint(vulcanControlIdentity(proof.identity,devices),proof.controlIdentity)) return false; }
         catch(const std::exception&) { return false; }
     }
     auto candidates=findProfileCandidates(devices,readBoardIdentity(),{proof.profile});
-    candidates+=scanAuxiliaryHardware({proof.profile});
+    if(!hid) candidates+=scanAuxiliaryHardware({proof.profile});
     for(const auto& candidate:candidates) if(sameEndpoint(candidate.device,proof.identity)) return true;
     return false;
+}
+// Runs on every HID arrival/removal, once per output: it only reads Windows' device list. A HID interface path
+// names vendor, product, interface and collection, so a different device cannot answer under the same path.
+bool present(const OutputProof& proof)
+{
+    const auto paths=OutputScheduler::presentHidPaths();
+    if(!paths) return verified(proof);
+    return paths->contains(proof.identity.path.toLower()) &&
+        (proof.controlIdentity.path.isEmpty() || paths->contains(proof.controlIdentity.path.toLower()));
 }
 void loadModules(ModuleRegistry& modules,const QString& directory)
 {
@@ -81,13 +91,28 @@ QVector<QByteArray> previewOutputReports(const ModuleRegistry& modules,const Out
         !session.stage(proof.initial) || !session.flush()) throw std::runtime_error(session.error().toStdString());
     return *reports;
 }
+QVector<ProfileCandidate> scanProfiles(const QVector<DeviceProfile>& profiles,const QStringList& profileIds,bool probeRam)
+{
+    QVector<DeviceProfile> wanted; QSet<QPair<int,int>> ids; std::vector<HidDescriptor> devices;
+    for(const auto& profile:profiles) if(profileIds.contains(profile.id)) {
+        wanted.append(profile);
+        const QPair<int,int> id{profile.match.value("vendorId").toInt(),profile.match.value("productId").toInt()};
+        if(profile.match.value("transport").toString("hid")!="hid" || ids.contains(id)) continue;
+        ids.insert(id);
+        const auto found=HidApiDevice::enumerate(quint16(id.first),quint16(id.second));
+        devices.insert(devices.end(),found.begin(),found.end());
+    }
+    auto candidates=findProfileCandidates(devices,readBoardIdentity(),wanted);
+    candidates+=scanAuxiliaryHardware(wanted,probeRam); // Touches RAM/GPU only for a profile that uses them.
+    return candidates;
+}
 QVector<OutputConnection> authorizeHardwareOutput(QWidget* parent,const QVector<DeviceProfile>& profiles,
     const QVector<OutputFrame>& frames,const QString& moduleDirectory)
 {
     Q_UNUSED(parent);
-    const auto devices=HidApiDevice::enumerate();
-    auto candidates=findProfileCandidates(devices,readBoardIdentity(),profiles);
-    candidates+=scanAuxiliaryHardware(profiles);
+    QStringList ids;
+    for(const auto& frame:frames) ids.append(frame.profileId);
+    const auto candidates=scanProfiles(profiles,ids);
     ModuleRegistry modules; loadModules(modules,moduleDirectory);
     QVector<OutputProof> proofs;
     for(const auto& frame:frames) {
@@ -98,7 +123,7 @@ QVector<OutputConnection> authorizeHardwareOutput(QWidget* parent,const QVector<
         }
         if(!found) continue; // Saved offline devices must not prevent live output to present headers.
         if(proof.profile.driverId=="lighting.peripherals" && proof.profile.channels[0].address.value("protocol")=="vulcan")
-            proof.controlIdentity=vulcanControlIdentity(proof.identity,devices);
+            proof.controlIdentity=vulcanControlIdentity(proof.identity,HidApiDevice::enumerate(proof.identity.vendorId,proof.identity.productId));
         proof.reports=previewOutputReports(modules,proof); proofs.append(proof);
     }
     QVector<OutputConnection> result;
@@ -107,7 +132,7 @@ QVector<OutputConnection> authorizeHardwareOutput(QWidget* parent,const QVector<
             ModuleRegistry modules; loadModules(modules,moduleDirectory);
             // Recheck both serialization and live descriptors before opening hardware.
             if(previewOutputReports(modules,proof)!=proof.reports) throw std::runtime_error("Driver reports changed during connection preparation");
-            if(!present(proof)) throw std::runtime_error("Configured endpoint disappeared or changed identity");
+            if(!verified(proof)) throw std::runtime_error("Configured endpoint disappeared or changed identity");
             std::unique_ptr<IHidDevice> transport;
             if(proof.identity.transport!="hid") transport=openAuxiliaryTransport(proof.identity);
             else if(!proof.controlIdentity.path.isEmpty()) {
@@ -123,7 +148,8 @@ QVector<OutputConnection> authorizeHardwareOutput(QWidget* parent,const QVector<
             auto session=std::make_unique<OutputSession>();
             if(!session->connect(modules,proof.identity,proof.profile,std::move(transport))) throw std::runtime_error(session->error().toStdString());
             return session;
-        },[proof] { return present(proof); }});
+        // RAM and GPU are not hot-plugged: a removed one shows up as a failed write (owner concept 2026-11-30).
+        },proof.identity.transport=="hid" ? std::function<bool()>([proof] { return present(proof); }) : std::function<bool()>{}});
     }
     return result;
 }

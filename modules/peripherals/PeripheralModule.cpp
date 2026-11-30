@@ -27,12 +27,18 @@ public:
             // Synapse "brightness off" stores 0 on the device and then sends nothing, so it can keep running
             // (macros, key remaps) without fighting our frames; we restore 255 once a second in case Synapse
             // sets 0 again on start, profile switch or resume (unmeasured). USB capture 2026-11-26.
-            const auto now=std::chrono::steady_clock::now();
-            if(!initialized_ || now-brightnessSent_>=std::chrono::seconds(1)) {
+            // An unchanged frame is only resent with that refresh: every report here shares the mouse's control
+            // pipe with Synapse (owner report 2026-11-30, scroll wheel failures; cause not proven). Colors and custom
+            // mode stay paired, because the mode report applies the frame (OpenRGB RazerController::SetLEDs).
+            const auto now=std::chrono::steady_clock::now(); const auto colorsReport=BuildBasiliskColorsReport(rgb);
+            const bool refresh=!initialized_ || now-brightnessSent_>=std::chrono::seconds(1);
+            if(!refresh && colorsReport==basiliskSent_) return true;
+            if(refresh) {
                 if(!feature(BuildBasiliskBrightnessReport(0xFF))) return false;
                 initialized_=true; brightnessSent_=now;
             }
-            return feature(BuildBasiliskColorsReport(rgb)) && feature(BuildBasiliskModeCustomReport());
+            if(!feature(colorsReport) || !feature(BuildBasiliskModeCustomReport())) return false;
+            basiliskSent_=colorsReport; return true;
         }
         if(protocol=="apex3") {
             // Brightness is device state; sending it with every frame doubled the writes (audit 2026-11-14).
@@ -98,6 +104,7 @@ private:
     static constexpr int maxBusyFrames=150; // about 5 s at 30 fps; busy phases seen on hardware lasted ~2 s
     IHidDevice& transport_; ChannelProfile channel_; bool initialized_=false; int busyFrames_=0;
     std::chrono::steady_clock::time_point brightnessSent_;
+    decltype(BuildBasiliskColorsReport({})) basiliskSent_{};
 };
 }
 class PeripheralModule final : public QObject, public IDriverModule {
