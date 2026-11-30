@@ -31,13 +31,18 @@ QString componentNumber(const QString& name)
     const int hash = name.lastIndexOf(" #");
     return hash > 0 ? name.mid(hash + 1) : QString();
 }
+QString componentMark(const QString& name)
+{
+    const auto number = componentNumber(name);
+    return number.isEmpty() ? name : number;
+}
 QString sharedColorChip(const QVector<SharedRun>& runs, int item, const QStringList& names)
 {
     QStringList parts;
     for (const auto& run : runs) if (run.source != item) {
         QStringList part;
         if (runs.size() > 1) part.append(run.firstLed == run.lastLed ? QString::number(run.firstLed) : QString("%1-%2").arg(run.firstLed).arg(run.lastLed));
-        if (const auto number = componentNumber(names.value(run.source)); !number.isEmpty()) part.append("= " + number);
+        if (const auto mark = componentMark(names.value(run.source)); !mark.isEmpty()) part.append("= " + mark);
         parts.append(part.join(' '));
     }
     return parts.join(", ");

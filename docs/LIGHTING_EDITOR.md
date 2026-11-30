@@ -76,7 +76,7 @@ opening the Color animation section does not enable either animation. Its fields
 and palette actions align with the other Motion sections without an extra inset.
 Drag color animation points to set their positions, including newly added colors. Positions control transition timing and support snapping, undo and save/load. The closing transition back to the first color retains its reserved loop segment.
 Apply motion to all visible layers copies the selected layer animation in one undo
-step. Subsequent parameter edits affect only the selected layer. No decorative animation delays tools or shortcuts.
+step; locked objects and objects in a locked group keep theirs. Subsequent parameter edits affect only the selected layer. No decorative animation delays tools or shortcuts.
 
 Devices: Stopped/Connecting/Running/Faulted is a read-only status in the bottom status bar, separate from Preview: playing/paused. Use Hardware to configure outputs. Its tooltip
 includes the current output status/reason; the Hardware status follows actual state.

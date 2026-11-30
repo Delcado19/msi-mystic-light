@@ -104,6 +104,7 @@ private:
     // Corner grips in selectionFrame() order, then the rotation grip; empty without an editable selection.
     QVector<QPointF> gripPoints() const;
     int gripAt(QPointF point) const;
+    int gripAt(QPointF point,const QVector<QPointF>& points) const;
     QRectF sharedChip(const ComponentPlacement& placement, const QString& text) const;
     bool rotationBelow() const;
     QPair<QPointF,QPointF> rotationHandle() const;

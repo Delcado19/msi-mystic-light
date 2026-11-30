@@ -4,6 +4,7 @@
 #include <QJsonObject>
 #include <QLabel>
 #include <QPushButton>
+#include <QMap>
 #include <QSet>
 #include <QTreeWidget>
 #include <QTimer>
@@ -27,6 +28,7 @@ private:
     QLabel* status_;
     QTreeWidget* outputs_;
     QPushButton* deviceActions_;
+    QMap<QString,QString> deviceLabels_; // Endpoint -> name as listed, with its number.
     QSet<QString> reminded_; // Endpoints whose 30-day removal offer was made by this panel.
     QTimer timer_;
     std::future<QJsonObject> pending_;

@@ -128,6 +128,8 @@ private slots:
         ModuleRegistry modules; QString error; QVERIFY2(modules.load(PERIPHERAL_MODULE_PATH,&error),qPrintable(error));
         const auto proof=ajazzProof(); const auto frame=ajazzTransaction("direct-frame");
         const auto start=ajazzNative(ajazzTransaction("global-blue-brightness2"),"get",0);
+        // Byte 4 is written below; a missing capture file would make that write out of bounds (CodeRabbit PR #10).
+        for(const int ack:{0,1}) QVERIFY2(ajazzNative(frame,"get",ack).size()==AJAZZ_V4_REPORT,qPrintable(QString("direct-frame, get %1").arg(ack)));
         auto busy=ajazzNative(frame,"get",0); busy[4]=0xFF;
         auto pending=ajazzNative(frame,"get",0); pending[4]=0x00;
         FakeHidDevice device; QVERIFY(device.open(0,0));
@@ -154,6 +156,7 @@ private slots:
         ModuleRegistry modules; QString error; QVERIFY2(modules.load(PERIPHERAL_MODULE_PATH,&error),qPrintable(error));
         const auto proof=ajazzProof(); const auto frame=ajazzTransaction("direct-frame");
         const auto start=ajazzNative(ajazzTransaction("global-blue-brightness2"),"get",0);
+        for(const int ack:{0,1}) QVERIFY2(ajazzNative(frame,"get",ack).size()==AJAZZ_V4_REPORT,qPrintable(QString("direct-frame, get %1").arg(ack)));
         auto busy=ajazzNative(frame,"get",0); busy[4]=0xFF;
         auto owned=std::make_unique<FakeHidDevice>(); auto* device=owned.get(); QVERIFY(device->open(0,0));
         OutputSession session; QVERIFY2(session.connect(modules,proof.identity,proof.profile,std::move(owned)),qPrintable(session.error()));

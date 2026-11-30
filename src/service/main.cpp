@@ -141,7 +141,7 @@ int run(int argc,char** argv,bool managed) {
     const auto guard=[simulation,monitor](const QStringList& endpoints,QString& message) {
         return simulation?QMap<QString,QString>{}:monitor->blocked(endpoints,message);
     };
-    // The runtime applies the guard right before calling this, between two scans.
+    // Runs on the scan worker, right after the guard.
     const auto authorize=[profiles,root,simulation](const QVector<OutputFrame>& frames) {
         if(simulation)return QVector<OutputConnection>{};
         return authorizeHardwareOutput(nullptr,profiles,frames,root+"/modules");

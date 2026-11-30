@@ -31,6 +31,8 @@ QVector<int> chainStarts(const ChannelAssignment& assignment);
 // compact is for the Layout badge: "Same as #2". Within one product family the source is named by its "#n" suffix.
 // "#2" of "Fan #2", empty without an ordinal.
 QString componentNumber(const QString& name);
+// The number, or the whole name of a part that has none because it is the only one of its kind (CodeRabbit PR #10).
+QString componentMark(const QString& name);
 // Short form for the Layout canvas: "= #1", "1-6 = #1"; the number only when the source has one.
 QString sharedColorChip(const QVector<SharedRun>& runs, int item, const QStringList& names);
 QString sharedColorNote(const QVector<SharedRun>& runs, int item, const QStringList& names, bool compact = false);

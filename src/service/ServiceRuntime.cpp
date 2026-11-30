@@ -106,6 +106,8 @@ bool ServiceRuntime::missing(const QString& endpoint) const {
     return endpoint.startsWith("offline:") || (hid_ && !endpoint.contains("://") && !hid_->contains(endpoint.toLower()));
 }
 void ServiceRuntime::poll() {
+    // A worker that outlived its one-second wait frees its endpoint as soon as it ends (CodeRabbit PR #10).
+    reap();
     if(suspended_ || simulation_)return;
     // One plug-in raises several events; act once they have been quiet for one interval.
     const auto generation=OutputScheduler::deviceGeneration();
@@ -164,7 +166,7 @@ void ServiceRuntime::retry(const QStringList& endpoints) {
     }
     if(!background_) {
         const auto targets=std::exchange(nextTargets_,{});
-        auto result=runScan(scanFor(targets),guard_,targets);result.full=false;applyScan(result);
+        auto result=runScan(scanFor(targets),guard_,targets,connect_,framesFor(targets));result.full=false;applyScan(result);
     } else if(!scanning_)startScan();
 }
 ServiceRuntime::Scan ServiceRuntime::scanFor(const QStringList& targets) const {
@@ -234,7 +236,7 @@ ServiceRuntime::~ServiceRuntime() {
     }
 }
 // Runs on the scan worker when background scanning is on: touches only its arguments.
-ServiceRuntime::ScanResult ServiceRuntime::runScan(const Scan& scan,const Guard& guard,const QStringList& targets) {
+ServiceRuntime::ScanResult ServiceRuntime::runScan(const Scan& scan,const Guard& guard,const QStringList& targets,const Connect& connect,QVector<OutputFrame> frames) {
     ScanResult result;
     try {result.inventory=scan();}
     catch(const std::exception& e) {result.scanFailed=true;result.error=QString::fromUtf8(e.what());return result;}
@@ -247,7 +249,23 @@ ServiceRuntime::ScanResult ServiceRuntime::runScan(const Scan& scan,const Guard&
     result.probed=discovered;result.guarded=bool(guard);
     if(guard)try {result.blocked=guard(discovered,result.error);}
     catch(const std::exception& e) {result.scanFailed=true;result.error=QString::fromUtf8(e.what());}
+    // Authorization enumerates HID devices and loads modules, so it runs here, after the scan it must not overlap, and
+    // not on the thread that answers the pipe (CodeRabbit PR #10). The outputs themselves start in applyScan.
+    if(result.scanFailed || !connect)return result;
+    // An endpoint is opened only if this scan probed it for other writers (CodeRabbit review 2026-11-16).
+    frames.removeIf([&](const OutputFrame& frame){return result.blocked.contains(frame.endpoint) || (result.guarded && !result.probed.contains(frame.endpoint));});
+    result.asked=frames;
+    if(!frames.isEmpty())try {result.prepared=connect(frames);}
+    catch(const std::exception& e) {result.connectError=QString::fromUtf8(e.what());}
     return result;
+}
+QVector<OutputFrame> ServiceRuntime::framesFor(const QStringList& targets) const {
+    if(simulation_ || !enabled_)return {};
+    try {
+        auto frames=prepareOutput(*document_,document_->render(seconds()),seconds());
+        frames.removeIf([&](const OutputFrame& frame){return !targets.contains(frame.endpoint) || missing(frame.endpoint);});
+        return frames;
+    } catch(const std::exception&) {return {};} // applyScan prepares the same frames and reports the error.
 }
 QStringList ServiceRuntime::probeTargets() const {
     QStringList result;
@@ -266,7 +284,7 @@ QStringList ServiceRuntime::probeTargets() const {
 void ServiceRuntime::reconnect(std::function<void()> done) {
     if(suspended_) {if(done)done();return;}
     refreshPresence();
-    if(!background_) {applyScan(runScan(scan_,simulation_?Guard{}:guard_,probeTargets()));if(done)done();return;}
+    if(!background_) {const auto targets=probeTargets();applyScan(runScan(scan_,simulation_?Guard{}:guard_,targets,connect_,framesFor(targets)));if(done)done();return;}
     // A periodic retry (no done) adds nothing to a scan that is already running; a command needs a fresh one.
     if(scanning_ && !done)return;
     if(!done)done=[]{};
@@ -294,9 +312,9 @@ void ServiceRuntime::startScan() {
     // The target snapshot is taken here: the worker must not read scopes_. It never touches `this`;
     // the mailbox is cleared by the destructor before an abandoned worker could use it.
     mailbox_=std::make_shared<ScanMailbox>();mailbox_->owner=this;
-    scanner_=std::thread([scan=scanFull_?scan_:scanFor(targets),full=scanFull_,guard=simulation_?Guard{}:guard_,targets,mailbox=mailbox_] {
+    scanner_=std::thread([scan=scanFull_?scan_:scanFor(targets),full=scanFull_,guard=simulation_?Guard{}:guard_,targets,connect=connect_,frames=framesFor(targets),mailbox=mailbox_] {
         struct Done {std::shared_ptr<ScanMailbox> box;~Done(){box->finished.store(true);}} done{mailbox};
-        auto result=runScan(scan,guard,targets);result.full=full;
+        auto result=runScan(scan,guard,targets,connect,frames);result.full=full;
         const std::lock_guard<std::mutex> lock(mailbox->mutex);
         if(auto* owner=mailbox->owner)
             // The result may already be queued when the deadline abandons this scan; clearing owner
@@ -327,7 +345,7 @@ void ServiceRuntime::finishScan(const ScanResult& result) {
     const auto skipped=std::move(next_);next_.clear();nextTargets_.clear();
     for(const auto& answer:skipped)answer();
 }
-// connect_ opens hardware and must not overlap a scan; it only runs here, between two scans.
+// Starts what the scan prepared. The project can have changed while the scan ran; only what still fits is started.
 void ServiceRuntime::applyScan(const ScanResult& result) {
     if(suspended_)return;
     try {
@@ -362,15 +380,18 @@ void ServiceRuntime::applyScan(const ScanResult& result) {
         for(const auto& frame:frames)if((result.full || result.targets.contains(frame.endpoint)) && !retiring(frame.endpoint) && (!result.guarded || result.probed.contains(frame.endpoint)) &&
             !std::any_of(scopes_.cbegin(),scopes_.cend(),[&](const auto& scope){return sameOutputScope(scope,frame);}))absent.append(frame);
         if(absent.isEmpty())return;
-        const auto prepared=connect_(absent);
-        for(const auto& connection:prepared) {
+        if(!result.connectError.isEmpty())throw std::runtime_error(result.connectError.toStdString());
+        for(const auto& connection:result.prepared) {
+            if(std::none_of(absent.cbegin(),absent.cend(),[&](const auto& frame){return sameOutputScope(connection.initial,frame);}))continue;
             auto scheduler=std::make_unique<OutputScheduler>();
             const auto generation=scheduler->start(connection.factory,connection.present);
             if(!generation)throw std::runtime_error("Cannot start output worker");
             scopes_.append(connection.initial);generations_.append(generation);connections_.push_back(std::move(scheduler));
         }
-        // Not found although it should be there: shown as not responding from now on.
-        for(const auto& frame:absent)if(!retries_.contains(frame.endpoint) && std::none_of(prepared.cbegin(),prepared.cend(),
+        // Not found although it should be there: shown as not responding from now on. One edited meanwhile was not
+        // looked for; its edit asked for the next scan.
+        for(const auto& frame:absent)if(!retries_.contains(frame.endpoint) &&
+            std::any_of(result.asked.cbegin(),result.asked.cend(),[&](const auto& asked){return sameOutputScope(asked,frame);}) && std::none_of(result.prepared.cbegin(),result.prepared.cend(),
             [&](const auto& connection){return connection.initial.endpoint==frame.endpoint;}))retries_.insert(frame.endpoint,{0,uptime_.elapsed()+retryDelay(0)});
     } catch(const std::exception& e) {
         // A failed retry of one device must not close the devices that work.

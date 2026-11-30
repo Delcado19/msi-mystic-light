@@ -56,13 +56,15 @@ private:
     void tick();
     // probed: endpoints the guard checked in this scan; with a guard only those may be newly opened.
     // full: whole inventory; otherwise only targets were discovered and only they may change.
-    struct ScanResult { QVector<ProfileCandidate> inventory; QString error; QMap<QString,QString> blocked; QStringList probed,targets; bool scanFailed=false,guarded=false,full=true; };
+    struct ScanResult { QVector<ProfileCandidate> inventory; QString error; QMap<QString,QString> blocked; QStringList probed,targets;
+        QVector<OutputFrame> asked; QVector<OutputConnection> prepared; QString connectError; bool scanFailed=false,guarded=false,full=true; };
     void poll(); // Once a second: plug-in events and due retries; touches no device when there are none.
     void retry(const QStringList& endpoints);
     bool missing(const QString& endpoint) const; // Windows does not list it (or it is an offline planning endpoint).
     void refreshPresence() { if(presence_)hid_=presence_(); }
     Scan scanFor(const QStringList& targets) const;
-    static ScanResult runScan(const Scan& scan,const Guard& guard,const QStringList& targets);
+    static ScanResult runScan(const Scan& scan,const Guard& guard,const QStringList& targets,const Connect& connect,QVector<OutputFrame> frames);
+    QVector<OutputFrame> framesFor(const QStringList& targets) const; // What a scan of these endpoints may connect.
     void reconnect(std::function<void()> done={});
     void startScan();
     void finishScan(const ScanResult& result);

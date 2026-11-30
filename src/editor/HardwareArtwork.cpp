@@ -32,6 +32,7 @@ QString hardwareArtworkCategory(const ComponentDefinition& component)
     // shrouds ... were filed under Strips before 2026-11-28). A water block, case or cooler never becomes a strip
     // (owner report 2026-11-28: the Corsair GPU water block was drawn as one).
     static const QSet<QString> stripLike{"Fans","Case lighting","PSU shrouds","GPU holders","Light towers","Other"};
+    if(category=="Strimers")return "Cables"; // also when only the chosen category says so (CodeRabbit PR #10)
     if(!stripLike.contains(category))return category;
     QVector<QPointF> points;
     for(int i=0;i<component.positions.size();++i)
@@ -63,7 +64,7 @@ QPixmap hardwarePreviewPhoto(const ComponentDefinition& component)
     if (category=="AiO") {
         // The radiator size in the name picks the photo with that many fans (140 mm fans look alike). Without a size
         // there is no photo: every such cooler used to look like a 240 (owner report 2026-11-30).
-        static const QRegularExpression radiator("(?<!\d)(120|140|240|280|360|420)(?!\d)");
+        static const QRegularExpression radiator(R"((?<!\d)(120|140|240|280|360|420)(?!\d))");
         if (const auto match=radiator.match(component.name); match.hasMatch()) {
             const int mm=match.captured(1).toInt();
             name=mm<=140 ? "aio_120_rgb_fv" : mm<=280 ? "aio_240_rgb_fv" : "aio_360_rgb_fv";

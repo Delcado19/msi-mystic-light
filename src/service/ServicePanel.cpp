@@ -127,7 +127,8 @@ ServicePanel::ServicePanel(LightingWindow& window,Rpc rpc):QWidget(&window),rpc_
     });
     for(const bool pause:{false,true})button(pause?"Pause selected":"Resume selected",[this,pause]{
         QJsonArray keys;for(const auto* row:outputs_->selectedItems())keys.append(row->data(0,Qt::UserRole).toString());
-        if(keys.isEmpty()){status_->setText("Select one or more output channels first.");return;}
+        // Not in status_: the next refresh overwrites that within a second (owner report 2026-11-30).
+        if(keys.isEmpty()){window_.statusBar()->showMessage("Select one or more output channels first.",8000);return;}
         auto c=command("channels");c["keys"]=keys;c["paused"]=pause;send(c);
     });
     deviceActions_=new QPushButton("Device actions");deviceActions_->setObjectName("deviceActions");deviceActions_->setMenu(new QMenu(deviceActions_));
@@ -139,6 +140,21 @@ ServicePanel::ServicePanel(LightingWindow& window,Rpc rpc):QWidget(&window),rpc_
     outputs_->header()->setSectionResizeMode(0,QHeaderView::Stretch);
     outputs_->header()->setSectionResizeMode(1,QHeaderView::ResizeToContents);
     outputs_->header()->setSectionResizeMode(2,QHeaderView::ResizeToContents);layout->addWidget(outputs_,1);
+    // The Devices list above looks like the place to choose a device, but Pause, Resume and Device actions read the list
+    // below (owner report 2026-11-30: Pause selected did nothing). Only the user's own choice there is followed; edits
+    // rebuild that list and must not replace a selection made here.
+    auto* devices=window_.findChild<QTreeWidget*>("layoutComponents");
+    const auto follow=[this,devices](QTreeWidgetItem* item) {
+        while(item && item->data(0,Qt::UserRole+1).toMap().isEmpty())item=item->parent();
+        if(!item)return;
+        const auto data=item->data(0,Qt::UserRole+1).toMap();QList<QTreeWidgetItem*> matching;
+        for(QTreeWidgetItemIterator it(outputs_);*it;++it)if((*it)->data(0,Qt::UserRole+1)==data.value("path") &&
+            (*it)->data(0,Qt::UserRole+2)==data.value("profileId") && (*it)->text(0)==data.value("channelId").toString())matching.append(*it);
+        if(matching.isEmpty())return;
+        outputs_->clearSelection();for(auto* row:matching){row->setSelected(true);outputs_->scrollToItem(row);}
+    };
+    connect(devices,&QTreeWidget::itemClicked,this,follow);
+    connect(devices,&QTreeWidget::currentItemChanged,this,[follow,devices](QTreeWidgetItem* item){if(devices->hasFocus())follow(item);});
     connect(&window_.document(),&LightingDocument::changed,this,[this]{if(active_ && !restoring_)dirty_=true;});
     // A drag changes the document only on release; its working state streams meanwhile (owner review 2026-11-18).
     for(auto* canvas:window_.findChildren<LightingCanvas*>())
@@ -188,11 +204,20 @@ void ServicePanel::fillDeviceMenu() {
     connect(again,&QAction::triggered,this,[this,endpoint]{auto c=command("retry");c["endpoint"]=endpoint;send(c);});
     // A connected device would come back with the next scan, so only an absent one can be removed or handed on.
     auto* assign=menu->addMenu("Assign to another device...");int targets=0;
+    assign->setToolTipsVisible(true);
     if(absent)for(const auto& candidate:window_.discoveredHardware())if(candidate.profileId==profileId && candidate.device.path!=endpoint) {
-        QString name=profileId;for(const auto& profile:window_.document().profiles())if(profile.id==profileId)name=profile.name;
-        auto* target=assign->addAction(QString("%1 #%2 (replaces its current setup)").arg(name).arg(++targets));target->setToolTip(candidate.device.path);
-        connect(target,&QAction::triggered,this,[this,endpoint,path=candidate.device.path,profileId]{
-            window_.document().reassignDevice(endpoint,path,profileId);window_.statusBar()->showMessage("Setup assigned. Undo reverts it.",8000);});
+        const auto path=candidate.device.path;
+        // The number shown in the list (CodeRabbit PR #10: its own count named another device). One not listed there has
+        // no setup to replace and is named by its connection.
+        auto name=deviceLabels_.value(path);const bool listed=!name.isEmpty();
+        if(!listed) {
+            name=profileId;for(const auto& profile:window_.document().profiles())if(profile.id==profileId)name=profile.name;
+            const auto parts=path.split('#');name+=" at "+(parts.size()>2 ? parts[2] : path);
+        }
+        auto* target=assign->addAction((listed ? name+" (replaces its current setup)" : name).replace('&',"&&"));++targets;target->setToolTip(path);
+        connect(target,&QAction::triggered,this,[this,endpoint,path,profileId]{
+            window_.statusBar()->showMessage(window_.document().reassignDevice(endpoint,path,profileId) ?
+                "Setup assigned. Undo reverts it." : "Nothing changed: this device is no longer in the project.",8000);});
     }
     assign->menuAction()->setEnabled(targets>0);
     auto* remove=menu->addAction("Remove from project");remove->setEnabled(absent);
@@ -220,10 +245,12 @@ void ServicePanel::display(const QJsonObject& reply) {
         if(!list.contains(endpoint))list.append(endpoint);
     }
     for(auto& list:endpoints)list.sort();
+    deviceLabels_.clear();
     for(const auto& entry:reply.value("outputs").toArray()) {
         const auto item=entry.toObject();
         auto device=deviceName(item);
         if(const auto& list=endpoints[device];list.size()>1)device+=QString(" #%1").arg(list.indexOf(item.value("endpoint").toString())+1);
+        deviceLabels_.insert(item.value("endpoint").toString(),device);
         const auto state=item.value("state").toString();const bool missing=state=="Not connected";
         auto text=state;
         if(missing) {
@@ -291,11 +318,16 @@ void ServicePanel::poll() {
                 QTimer::singleShot(0,window_.findChild<QPushButton*>("refreshHeaders"),&QPushButton::click);
             }
             display(reply);
+            if(pendingCommand_.value("op")=="channels" && pendingCommand_.value("paused").toBool())
+                window_.statusBar()->showMessage("Paused. The devices keep their last colors.",8000);
         } catch(const std::exception& e){
             // Keep unsynchronized edits pending after transport failure; never label them applied.
             if(pendingCommand_.value("op")=="project")dirty_=true;
             if(pendingCommand_.value("op")=="playback")clockDirty_=true;
             status_->setText(QString::fromUtf8(e.what()));window_.setOutputState("Service unavailable");
+            // A refused click must stay readable; the next refresh replaces status_ within a second.
+            if(const auto op=pendingCommand_.value("op").toString();op!="status" && op!="snapshot" && op!="project")
+                window_.statusBar()->showMessage(QString::fromUtf8(e.what()),8000);
         }
         nextPoll_=QDateTime::currentMSecsSinceEpoch()+1000;
     }

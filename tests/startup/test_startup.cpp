@@ -161,12 +161,13 @@ private slots:
         }
         // Only a sustained writer competes with our ~26 frames/s. USB captures 2026-11-26: Synapse sent
         // 1 frame per 5 s ("Static") or a handful of reports on resume, which blocked the mouse for a minute.
-        QVERIFY(!sustainedWriter(5,5,5000)); QVERIFY(!sustainedWriter(9,5,5000));
-        QVERIFY(sustainedWriter(10,5,5000)); QVERIFY(sustainedWriter(130,5,5000));   // SignalRGB-like effect stream.
-        QVERIFY(!sustainedWriter(10,5,0));
+        QVERIFY(!sustainedWriter(5,5,5000,0)); QVERIFY(!sustainedWriter(9,5,5000,0));
+        QVERIFY(sustainedWriter(10,5,5000,500)); QVERIFY(sustainedWriter(130,5,5000,30));   // SignalRGB-like effect stream.
+        QVERIFY(!sustainedWriter(10,5,0,0));
         // CodeRabbit PR #10: a burst that ended inside the capture (plus one straggler) is no stream.
-        QVERIFY(!sustainedWriter(40,1,5000)); QVERIFY(!sustainedWriter(40,3,5000));
-        QVERIFY(sustainedWriter(30,4,5000)); // a stream that started one second into the capture
+        QVERIFY(!sustainedWriter(40,1,5000,0)); QVERIFY(!sustainedWriter(40,3,5000,0));
+        QVERIFY(sustainedWriter(30,4,5000,40)); // a stream that started one second into the capture
+        QVERIFY(!sustainedWriter(10,4,5000,1900)); // touched four clock seconds, silent since second 3.1: it has ended
         QCOMPARE(endpointLabel("\\\\?\\HID#VID_1038&PID_161A&MI_03#9&174f911&0&0000#{4d1e55b2}"),QString("VID_1038&PID_161A&MI_03"));
         // Setup packets seen in the USB trace 2026-11-16: SignalRGB's 90-byte SET_REPORT to interface 3, a GET_REPORT.
         const unsigned char setReport[]{0x21,0x09,0x00,0x03,0x03,0x00,0x5A,0x00}, getReport[]{0xA1,0x01,0x00,0x03,0x00,0x00,0x40,0x00};
@@ -435,7 +436,8 @@ private slots:
         button(dialog, "terminateSelected")->click();
         QCOMPARE(processes.graceful, (QVector<quint32>{31,32,33}));
         QTRY_COMPARE_WITH_TIMEOUT(processes.forced.size(), 3, 2500);
-        QCOMPARE(table->rowCount(), 1);
+        auto forced=processes.forced; std::sort(forced.begin(),forced.end()); QCOMPARE(forced,(QVector<quint32>{31,32,33}));
+        QCOMPARE(table->rowCount(), 1); QCOMPARE(table->item(0,0)->text(),QString("OpenRGB.exe"));
         button(dialog, "cancel")->click();
     }
     void selectionAndAll() {

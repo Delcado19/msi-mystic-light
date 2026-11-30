@@ -287,6 +287,9 @@ void OutputUiTest::absentHidIsLeftAlone() {
     int asked=0; OutputPanel panel(window,[&](QWidget*,const QVector<OutputFrame>&) { ++asked; return QVector<OutputConnection>{}; });
     panel.enableAutomaticOutput(); QTest::qWait(800); // the start itself and the window's first scan may ask
     const int before=asked; QTest::qWait(4600); QCOMPARE(asked,before);
+    // The same panel does ask for an endpoint that is not known absent, so the silence above means something.
+    window.document().edit("Present",[&](auto& state) { for(auto& a:state.assignments) a.endpoint="fake"; });
+    QTest::qWait(300); const int present=asked; QTRY_VERIFY_WITH_TIMEOUT(asked>present,5000);
     panel.stopOutput(); window.document().history()->setClean();
 }
 void OutputUiTest::automaticMixedRecovery() try {

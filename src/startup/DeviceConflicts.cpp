@@ -74,9 +74,9 @@ QString deviceInstanceFromPath(const QString& interfacePath)
     return id.replace('#', '\\').toUpper();
 }
 
-bool sustainedWriter(int writes, int activeSeconds, int milliseconds)
+bool sustainedWriter(int writes, int activeSeconds, int milliseconds, int silentMs)
 {
-    return milliseconds > 0 && qint64(writes) * 1000 >= qint64(milliseconds) * 2 &&
+    return milliseconds > 0 && silentMs <= 1000 && qint64(writes) * 1000 >= qint64(milliseconds) * 2 &&
         qint64(activeSeconds) * 1000 >= qint64(milliseconds) - 1000;
 }
 
@@ -285,6 +285,8 @@ QVector<UsbWrite> captureUsbWrites(int milliseconds, QString& error)
         error = QString("Cannot enable USB trace providers (Windows error %1)").arg(enableStatus); return {};
     }
     Sleep(DWORD(milliseconds));
+    FILETIME ended{}; GetSystemTimeAsFileTime(&ended); // The clock the event timestamps use.
+    const auto end = (quint64(ended.dwHighDateTime) << 32) | ended.dwLowDateTime;
     ControlTraceW(session, nullptr, properties(), EVENT_TRACE_CONTROL_STOP);
     CloseTrace(consumer);
     reader.join();
@@ -293,7 +295,8 @@ QVector<UsbWrite> captureUsbWrites(int milliseconds, QString& error)
     for (const auto& [key, seen] : capture.writes) {
         const auto device = capture.devices.value(std::get<1>(key));
         if (!device.isEmpty()) result.append({std::get<0>(key), device, std::get<2>(key), seen.count,
-            capture.instances.value(std::get<1>(key)), seen.last, seen.seconds});
+            capture.instances.value(std::get<1>(key)), seen.last,
+            seen.last < end ? int((end - seen.last) / 10000) : 0, seen.seconds});
     }
     return result;
 }
@@ -310,6 +313,7 @@ QVector<EndpointCheck> findWriters(const QStringList& endpoints)
     if (!error.isEmpty()) { for (auto& check : checks) check.error = error; return checks; }
     QHash<QString, QHash<quint32, int>> counts; // endpoint -> writer pid -> reports in this capture
     QHash<QString, QHash<quint32, QSet<quint64>>> seconds; // endpoint -> writer pid -> seconds with reports
+    QHash<QString, QHash<quint32, int>> silent; // endpoint -> writer pid -> ms from its last report to the end
     const auto self = GetCurrentProcessId(); const auto root = systemRoot(); const auto ours = ownExecutables();
     QHash<quint32, ConflictProcess> processes;
     QHash<QString, QString> parents; // endpoint -> USB device instance
@@ -332,6 +336,8 @@ QVector<EndpointCheck> findWriters(const QStringList& endpoints)
             // CWE-367); it gets no proof. The real writer has exited and needs no stop.
             if (writer.started && write.lastSeen && writer.started > write.lastSeen) continue;
             if (isExcludedImage(writer.path, root, ours)) continue;
+            auto& quiet = silent[check.endpoint];
+            quiet[writer.pid] = quiet.contains(writer.pid) ? std::min(quiet[writer.pid], write.silentMs) : write.silentMs;
             counts[check.endpoint][writer.pid] += write.count; seconds[check.endpoint][writer.pid].unite(write.seconds);
             if (std::any_of(check.holders.cbegin(), check.holders.cend(), [&](const auto& h) { return h.pid == writer.pid; })) continue;
             writer.provenHolder = true; check.holders.append(writer);
@@ -341,7 +347,8 @@ QVector<EndpointCheck> findWriters(const QStringList& endpoints)
     for (auto& check : checks)
         check.holders.erase(std::remove_if(check.holders.begin(), check.holders.end(), [&](const ConflictProcess& holder) {
             return !sustainedWriter(counts.value(check.endpoint).value(holder.pid),
-                int(seconds.value(check.endpoint).value(holder.pid).size()), captureMs);
+                int(seconds.value(check.endpoint).value(holder.pid).size()), captureMs,
+                silent.value(check.endpoint).value(holder.pid));
         }), check.holders.end());
     return checks;
 }

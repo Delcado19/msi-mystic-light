@@ -68,6 +68,7 @@ class ServiceTest:public QObject {
  Q_OBJECT
 private slots:
  void initTestCase() { // Never the owner's settings: the panel stores since when a device is missing.
+    QVERIFY(settingsDirectory_.isValid());
     QCoreApplication::setOrganizationName("LightingStudioTests");QSettings::setDefaultFormat(QSettings::IniFormat);
     QSettings::setPath(QSettings::IniFormat,QSettings::UserScope,settingsDirectory_.path());
  }
@@ -84,6 +85,10 @@ private slots:
  void persistedPauseAndReconnect();
  void offlineEndpointKeepsHealthyOutput();
  void hungDriverCallKeepsAnswering();
+ void finishedWorkerIsReopened();
+ void authorizationRunsOffTheServiceThread();
+ void deviceNumbersMatchMenu();
+ void pauseFollowsDeviceSelection();
  void reopenReinitializesOutputs();
  void unprobedEndpointStaysClosed();
  void hungScanIsAbandoned();
@@ -506,6 +511,58 @@ void ServiceTest::hungDriverCallKeepsAnswering() try {
     QVERIFY(runtime.command(cmd("scan")).value("ok").toBool());QTRY_COMPARE(opens->load(),2);
     QVERIFY(!runtime.status().value("outputs").toArray()[0].toObject().value("error").toString().contains("driver call"));
 } catch(const std::exception& e){QFAIL(e.what());}
+// CodeRabbit PR #10: a worker that came back after its one-second wait kept its endpoint closed until a full scan.
+void ServiceTest::finishedWorkerIsReopened() try {
+    QTemporaryDir folder;QVERIFY(folder.isValid());const auto profile=DeviceProfile::load(TEST_PROFILE_PATH);
+    auto hold=std::make_shared<std::atomic_bool>(true);auto opens=std::make_shared<std::atomic_int>(0);
+    struct Release {std::shared_ptr<std::atomic_bool> hold;~Release(){hold->store(false);}} release{hold};
+    ServiceRuntime runtime({}, {profile},folder.path(),[]{return QVector<ProfileCandidate>{};},[hold,opens](const QVector<OutputFrame>& frames) {
+        QVector<OutputConnection> result;
+        for(const auto& frame:frames)result.append({frame,[hold,opens]()->std::unique_ptr<OutputSession> {
+            opens->fetch_add(1);while(hold->load())std::this_thread::sleep_for(std::chrono::milliseconds(1));
+            return nullptr;
+        },{}});
+        return result;
+    });
+    QVERIFY(runtime.command(project(profile)).value("ok").toBool());QTRY_COMPARE(opens->load(),1);
+    auto off=cmd("output");off["enabled"]=false;auto on=cmd("output");on["enabled"]=true;
+    QVERIFY(runtime.command(off).value("ok").toBool());QVERIFY(runtime.command(on).value("ok").toBool());
+    QCOMPARE(runtime.status().value("outputs").toArray()[0].toObject().value("state").toString(),QString("Not responding"));
+    // Nothing but the once-a-second check runs from here on.
+    hold->store(false);QTRY_VERIFY_WITH_TIMEOUT(opens->load()>=2,6000);
+} catch(const std::exception& e){QFAIL(e.what());}
+// CodeRabbit PR #10: authorization enumerates HID devices and loads modules; a device that hangs there froze the pipe.
+void ServiceTest::authorizationRunsOffTheServiceThread() try {
+    QTemporaryDir folder;QVERIFY(folder.isValid());const auto profile=DeviceProfile::load(TEST_PROFILE_PATH);auto record=std::make_shared<Recording>();
+    auto hold=std::make_shared<std::atomic_bool>(true);auto calls=std::make_shared<std::atomic_int>(0);auto onMain=std::make_shared<std::atomic_bool>(false);
+    auto opened=std::make_shared<QStringList>();auto guard=std::make_shared<std::mutex>();
+    struct Release {std::shared_ptr<std::atomic_bool> hold;~Release(){hold->store(false);}} release{hold};
+    const auto main=std::this_thread::get_id();
+    ServiceRuntime runtime({}, {profile},folder.path(),[profile]{return QVector<ProfileCandidate>{{identity(),profile.id}};},
+        [=](const QVector<OutputFrame>& frames) {
+            QVector<OutputConnection> result;if(frames.isEmpty())return result;
+            ++*calls;if(std::this_thread::get_id()==main)*onMain=true;
+            else while(hold->load())std::this_thread::sleep_for(std::chrono::milliseconds(1));
+            for(const auto& frame:frames)result.append({frame,[=] {
+                {const std::lock_guard<std::mutex> lock(*guard);opened->append(frame.channels.first().channelId);}
+                ModuleRegistry modules;QString error;if(!modules.load(TEST_MODULE_PATH,&error))throw std::runtime_error(error.toStdString());
+                auto session=std::make_unique<OutputSession>();if(!session->connect(modules,identity(),profile,std::make_unique<Transport>(record)))throw std::runtime_error(session->error().toStdString());return session;
+            },{}});
+            return result;
+        });
+    runtime.setOutputGuard([](const QStringList&,QString&){return QMap<QString,QString>{};});runtime.setBackgroundScan(true);
+    runtime.command(project(profile),[](const QJsonObject&){});QTRY_VERIFY(calls->load()>0);
+    QVERIFY2(!*onMain,"authorization ran on the thread that answers the pipe");
+    QElapsedTimer timer;timer.start();bool answered=false;runtime.command(cmd("status"),[&](const QJsonObject& r){answered=r.value("ok").toBool();});
+    QVERIFY(answered);QVERIFY(timer.elapsed()<200);
+    // Edited while the device is being prepared: the old channel is never opened, the new one is.
+    auto moved=project(profile);auto document=moved["project"].toObject();auto assignments=document["assignments"].toArray();
+    auto first=assignments[0].toObject();first["channelId"]="JARGB2";assignments[0]=first;document["assignments"]=assignments;moved["project"]=document;
+    QJsonObject reply;runtime.command(moved,[&reply](const QJsonObject& r){reply=r;});QVERIFY(reply.value("ok").toBool());
+    hold->store(false);
+    QTRY_COMPARE_WITH_TIMEOUT(runtime.status().value("outputs").toArray()[0].toObject().value("state").toString(),QString("Running"),8000);
+    const std::lock_guard<std::mutex> lock(*guard);QCOMPARE(*opened,QStringList{"JARGB2"});
+} catch(const std::exception& e){QFAIL(e.what());}
 void ServiceTest::offlineEndpointKeepsHealthyOutput() {
     QTemporaryDir folder;const auto profile=DeviceProfile::load(TEST_PROFILE_PATH);
     auto first=std::make_shared<Recording>(),second=std::make_shared<Recording>();
@@ -739,10 +796,14 @@ void ServiceTest::pauseSelectedReachesService() {
     ServiceRuntime runtime({}, {profile},folder.path(),[profile]{return QVector<ProfileCandidate>{{identity(),profile.id}};},[](const QVector<OutputFrame>&){return QVector<OutputConnection>{};});
     auto upload=project(profile);QVERIFY(runtime.command(upload).value("ok").toBool());
     LightingWindow window({},[]{return QVector<ProfileCandidate>{};},nullptr,{profile});
-    const auto seen=std::make_shared<QList<QJsonObject>>();const auto guard=std::make_shared<std::mutex>();
-    ServicePanel panel(window,[&runtime,seen,guard](const QJsonObject& request){
-        QJsonObject reply;QMetaObject::invokeMethod(&runtime,[&]{reply=runtime.command(request);},Qt::BlockingQueuedConnection);
-        const std::lock_guard<std::mutex> lock(*guard);seen->append(request);return reply;});
+    // The worker waits for this thread, so destroying the panel or flushing on close with a request in flight would
+    // wait forever (CodeRabbit PR #10). Once closing, requests are refused, and the last one is served first.
+    std::atomic_bool closing{false};std::atomic_int inFlight{0};
+    ServicePanel panel(window,[&](const QJsonObject& request){
+        struct Count{std::atomic_int& n;Count(std::atomic_int& value):n(value){++n;}~Count(){--n;}} count(inFlight);
+        if(closing)throw std::runtime_error("Test is closing");
+        QJsonObject reply;QMetaObject::invokeMethod(&runtime,[&]{reply=runtime.command(request);},Qt::BlockingQueuedConnection);return reply;});
+    const auto drain=qScopeGuard([&]{closing=true;while(inFlight)QCoreApplication::processEvents(QEventLoop::AllEvents,20);window.closing();});
     window.installOutputPanel(&panel);window.show();QVERIFY(QTest::qWaitForWindowExposed(&window));panel.activate();
     auto* outputs=window.findChild<QTreeWidget*>("outputEndpoints");QTRY_VERIFY(outputs->topLevelItemCount()>0);
     QPushButton *pause=nullptr,*resume=nullptr;for(auto* b:panel.findChildren<QPushButton*>()){if(b->text()=="Pause selected")pause=b;if(b->text()=="Resume selected")resume=b;}
@@ -757,7 +818,6 @@ void ServiceTest::pauseSelectedReachesService() {
     window.document().addLayer(EffectKind::StaticColor);QTest::qWait(2500);
     QCOMPARE(outputs->topLevelItem(0)->text(2),QString("Paused"));
     resume->click();QTRY_VERIFY_WITH_TIMEOUT(outputs->topLevelItem(0)->text(2)!="Paused",5000);
-    window.closing();
 }
 // CodeRabbit PR #10: two identical controllers gave rows that differed only in a tooltip.
 void ServiceTest::identicalDevicesAreNumbered() {
@@ -778,6 +838,69 @@ void ServiceTest::identicalDevicesAreNumbered() {
     *twice=false;QTRY_COMPARE(outputs->topLevelItemCount(),2); // a single device needs no number
     QCOMPARE(outputs->topLevelItem(0)->text(1),profile.name);
     window.closing();
+}
+// CodeRabbit PR #10: "Assign to another device" counted the connected devices only, so "#2" there was not "#2" in the list.
+void ServiceTest::deviceNumbersMatchMenu() {
+    const auto profile=DeviceProfile::load(TEST_PROFILE_PATH);
+    const auto candidates=[profile]{QVector<ProfileCandidate> result;for(const QString path:{"path-b","path-c","path-new"}){auto device=identity();device.path=path;result.append({device,profile.id});}return result;};
+    LightingWindow window({},candidates,nullptr,{profile});
+    ServicePanel panel(window,[profile](const QJsonObject&){
+        const auto row=[&](const QString& endpoint,const QString& state){return QJsonObject{{"endpoint",endpoint},{"profileId",profile.id},{"channel","JARGB1"},{"key",endpoint},{"state",state},{"error",""}};};
+        return QJsonObject{{"ok",true},{"enabled",true},{"playing",false},{"seconds",0.},{"devices",QJsonArray{}},{"error",""},
+            {"outputs",QJsonArray{row("path-a","Not connected"),row("path-b","Running"),row("path-c","Running")}}};
+    });window.installOutputPanel(&panel);window.show();QVERIFY(QTest::qWaitForWindowExposed(&window));panel.activate();
+    auto* outputs=window.findChild<QTreeWidget*>("outputEndpoints");
+    QTRY_COMPARE(outputs->topLevelItemCount(),3);QTRY_COMPARE(window.discoveredHardware().size(),3);
+    QCOMPARE(outputs->topLevelItem(0)->text(1),profile.name+" #2"); // path-b
+    outputs->topLevelItem(2)->child(0)->setSelected(true);
+    auto* menu=window.findChild<QPushButton*>("deviceActions")->menu();emit menu->aboutToShow();
+    QMenu* assign=nullptr;for(auto* a:menu->actions())if(a->text()=="Assign to another device...")assign=a->menu();
+    QVERIFY(assign);QCOMPARE(assign->actions().size(),3);
+    for(auto* action:assign->actions()) {
+        const auto text=action->text();
+        if(action->toolTip()=="path-b")QVERIFY2(text.contains("#2 "),qPrintable(text));
+        else if(action->toolTip()=="path-c")QVERIFY2(text.contains("#3 "),qPrintable(text));
+        else QVERIFY2(text.contains("path-new") && !text.contains('#'),qPrintable(text)); // not in the list yet
+    }
+    window.closing();
+}
+// Owner report 2026-11-30: "Pause selected" did nothing. The mouse was chosen in the Devices list above, the button only
+// read the output list below, and its hint was overwritten within a second.
+void ServiceTest::pauseFollowsDeviceSelection() {
+    const auto profile=DeviceProfile::load(TEST_PROFILE_PATH);
+    LightingWindow window({},[profile]{return QVector<ProfileCandidate>{{identity(),profile.id}};},nullptr,{profile});
+    struct State{std::mutex mutex;QList<QJsonObject> sent;bool reject=false;};auto state=std::make_shared<State>();
+    ServicePanel panel(window,[state,profile](const QJsonObject& request){
+        const std::lock_guard<std::mutex> lock(state->mutex);
+        if(request.value("op")=="channels"){state->sent.append(request);if(state->reject)throw std::runtime_error("Fixture rejection");}
+        QJsonArray outputs;for(const QString channel:{"JARGB1","JARGB2"})outputs.append(QJsonObject{{"endpoint",identity().path},{"profileId",profile.id},{"channel",channel},{"key","key-"+channel},{"state","Running"},{"error",""}});
+        return QJsonObject{{"ok",true},{"enabled",true},{"playing",false},{"seconds",0.},{"devices",QJsonArray{}},{"error",""},{"outputs",outputs}};
+    });window.installOutputPanel(&panel);window.show();QVERIFY(QTest::qWaitForWindowExposed(&window));
+    const auto drain=qScopeGuard([&]{window.closing();});
+    window.findChild<QAction*>("workspaceHardware")->trigger();panel.activate();
+    auto* outputs=window.findChild<QTreeWidget*>("outputEndpoints");QTRY_COMPARE(outputs->topLevelItemCount(),2);QTRY_COMPARE(window.discoveredHardware().size(),1);
+    QPushButton* pause=nullptr;for(auto* b:panel.findChildren<QPushButton*>())if(b->text()=="Pause selected")pause=b;QVERIFY(pause);
+    const auto sent=[state]{const std::lock_guard<std::mutex> lock(state->mutex);return state->sent;};
+    // Nothing chosen: the hint outlasts the one-second refresh.
+    outputs->clearSelection();pause->click();QTest::qWait(1500);
+    QVERIFY2(window.statusBar()->currentMessage().contains("Select one or more"),qPrintable(window.statusBar()->currentMessage()));QVERIFY(sent().isEmpty());
+    // Chosen in the Devices list: the output below follows.
+    auto* devices=window.findChild<QTreeWidget*>("layoutComponents");QTreeWidgetItem* row=nullptr;
+    for(QTreeWidgetItemIterator it(devices);*it;++it)if((*it)->data(0,Qt::UserRole+1).toMap().value("channelId")=="JARGB2")row=*it;
+    QVERIFY(row);devices->scrollToItem(row);
+    QTest::mouseClick(devices->viewport(),Qt::LeftButton,Qt::NoModifier,devices->visualItemRect(row).center());
+    QCOMPARE(outputs->selectedItems().size(),1);QCOMPARE(outputs->selectedItems().first()->text(0),QString("JARGB2"));
+    QTest::qWait(1300);pause->click();QTRY_COMPARE(sent().size(),1);
+    QCOMPARE(sent().first().value("keys").toArray(),QJsonArray{"key-JARGB2"});QVERIFY(sent().first().value("paused").toBool());
+    QTRY_VERIFY(window.statusBar()->currentMessage().contains("keep their last colors"));
+    // A refused command stays readable too.
+    {const std::lock_guard<std::mutex> lock(state->mutex);state->reject=true;}
+    pause->click();QTRY_VERIFY(window.statusBar()->currentMessage().contains("Fixture rejection"));
+    QTest::qWait(1500);QVERIFY(window.statusBar()->currentMessage().contains("Fixture rejection"));
+    // Edits rebuild the Devices list; a choice made in the output list survives that.
+    outputs->clearSelection();outputs->topLevelItem(0)->setSelected(true);
+    window.document().addLayer(EffectKind::StaticColor);QTest::qWait(300);
+    QCOMPARE(outputs->selectedItems().size(),1);QCOMPARE(outputs->selectedItems().first()->text(0),QString("JARGB1"));
 }
 // A device blocked by the service guard used to stay dark with no visible reason (owner report 2026-11-26).
 void ServiceTest::serviceErrorAnnouncedInStatusBar() {

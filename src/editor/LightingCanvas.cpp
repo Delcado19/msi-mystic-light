@@ -516,12 +516,13 @@ void LightingCanvas::paintComponents(QPainter& painter,const QImage& frame,const
     }
     // A disconnected device chosen in the Devices list stays selected for Remove, but gets no canvas handles.
     if(!previewOnly_ && context_==Context::Layout && !selected_.isNull() && !disconnectedObject(selected_)) {
-        const auto grips=gripPoints();
-        if(!grips.isEmpty()) {
-            const auto [top,rotation]=rotationHandle();
+        const auto frame=selectionFrame();
+        if(frame.size()>=4) {
+            // Once per paint: the handle looks at every part's tag (CodeRabbit PR #10).
+            const auto [top,rotation]=rotationHandle();const QVector<QPointF> grips{frame[0],frame[1],frame[2],frame[3],rotation};
             painter.setBrush(Qt::NoBrush);
-            twoTone(painter,zoom_,selectionLine,1.5,[&]{painter.drawPolygon(selectionFrame());painter.drawLine(top,rotation);});
-            const int hot=hovering ? gripAt(pointer) : -1;
+            twoTone(painter,zoom_,selectionLine,1.5,[&]{painter.drawPolygon(frame);painter.drawLine(top,rotation);});
+            const int hot=hovering ? gripAt(pointer,grips) : -1;
             for(int i=0;i<grips.size();++i)drawGrip(painter,grips[i],i==4,i==hot,zoom_);
         }
     }
@@ -721,12 +722,12 @@ QVector<QPointF> LightingCanvas::gripPoints() const
     return {};
 }
 
-int LightingCanvas::gripAt(QPointF point) const
+int LightingCanvas::gripAt(QPointF point) const { return gripAt(point,gripPoints()); }
+int LightingCanvas::gripAt(QPointF point,const QVector<QPointF>& points) const
 {
     // The housing itself always moves the part: on a small part the corner grips would cover it.
     if(context_==Context::Layout)for(const auto& placement:document_.state().placements)
         if(selectedPlacement(placement.id) && housingFrame(previewPlacement(placement),0).containsPoint(point,Qt::OddEvenFill))return -1;
-    const auto points=gripPoints();
     for(int i=0;i<points.size();++i)if(QLineF(point,points[i]).length()<12/zoom_)return i;
     return -1;
 }
@@ -1090,13 +1091,8 @@ void LightingCanvas::mousePressEvent(QMouseEvent* event)
             const auto transform=effectTransform(layer,seconds_);
             const QRectF bounds(-0.5,-0.5,1,1);
             if (cropTool_ && (layer.effect!=EffectKind::Image || layer.image.isNull())) return;
-            int handle=0;
-            if (!cropTool_) {
-                const QVector<QPointF> corners{bounds.topLeft(),bounds.topRight(),bounds.bottomRight(),bounds.bottomLeft()};
-                for (int i=0;i<4;++i) if (QLineF(start_,transform.map(corners[i])).length()<10/zoom_) handle=i+1;
-                const auto rotation=transform.map(QPointF(0,-0.5-24/(zoom_*layer.extent.height())));
-                if (QLineF(start_,rotation).length()<10/zoom_) handle=5;
-            }
+            // The same decision as the cursor and the highlight (CodeRabbit PR #10: 12 px there, 10 px here).
+            int handle=cropTool_ ? 0 : gripAt(start_)+1;
             if (handle==0 && bounds.contains(transform.inverted().map(start_))) handle=6;
             if (handle) { originalEffect_=layer; workingEffect_=layer; handle_=handle; dragging_=true; }
         }

@@ -68,7 +68,8 @@ integrated devices use existing detection/geometry. Fans and strips on headers
 still need configured type/count/order; those are generally not electrically
 identifiable. Privileges cannot add unsupported device protocols.
 
-Pause selected / Resume selected affect channel rows. Stop all output closes
+Pause selected / Resume selected affect the channel rows selected in the output list; choosing a connector in the
+Devices list selects its row there too. A paused device keeps its last colors. Stop all output closes
 connections and suspends retries; Resume all output reconnects. Pause/stop persist
 with the project and survive edits/restarts. Stops retain last applied device colors.
 Identity checks and latest-frame scheduling remain in force. Suspend releases sessions;
@@ -97,7 +98,7 @@ the project) with an exclusive open. A busy endpoint gets a 5 s real-time USB tr
 (Microsoft-Windows-USB-UCX and -USBHUB3) at most once a minute. Only a process other
 than Windows or Lighting Studio that dispatches a HID SET_REPORT to that device in
 the trace blocks it, and only as a stream: at least two reports per second, in all but one second of the
-trace, so a burst that has ended does not block (2026-11-30, not yet checked with a vendor suite). Holding the device open or reading from it does not (MSI
+trace, with the last report in the final second, so a burst that has ended does not block (2026-11-30, not yet checked with a vendor suite). Holding the device open or reading from it does not (MSI
 Center's `CC_Engine_x64.exe` only reads the MSI controller). The trace names the
 sender even when it hides its handles, as SignalRGB does (verified on the owner's
 system 2026-11-16). The event layouts are undocumented and were observed on Windows
@@ -125,8 +126,11 @@ scan and output-enable commands reply after a scan that started after the comman
 scan still running after 12 s is abandoned: its callers get the reply with an error,
 and no new scan starts until the abandoned one returns. The deadline stays below the
 editor's 15 s request timeout so that reply arrives; a scan already queued behind a
-running one can still exceed it, and the error then shows in the next status poll. Connections are still opened on the service
-thread, between two scans.
+running one can still exceed it, and the error then shows in the next status poll. Preparing the connections (HID enumeration, module
+loading, report preview) runs at the end of the same worker and under the same deadline, so a
+device that hangs there cannot silence the pipe (since R57). The service thread only starts the
+outputs that still match the project. It also reads Windows' HID interface list itself, at most once a
+second: median 0.22 ms, maximum 1.3 ms of 3000 calls during a full test run (2026-11-30).
 
 A device open or HID call can hang inside the driver without timeout (2026-11-17: the MSI
 controller never answered `HidD_GetSerialNumberString`). Stopped output workers are never

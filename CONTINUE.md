@@ -7,9 +7,10 @@ sections below it are history.
 ## Start here - state 2026-11-30
 
 Branch `feat/lighting-studio-ux-redesign`, PR #10 (draft, title and description updated for R54 on 2026-11-30). GitHub
-holds everything up to the the branch as of the latest docs commit on 2026-11-30 (pushed; PR title and text still describe R55). Working tree clean except the owner's untracked
+holds everything up to `2f7995e`; the R57 commit is local. PR title and text still describe R55; 8 CodeRabbit threads of the
+review of 372efed are still open on GitHub. Working tree clean except the owner's untracked
 `scripts/boot_cpu_trace.ps1` (never commit it). Build: `build\r36-build.cmd`; tests: `build\r36-ctest.cmd` (23 tests,
-all green for R56). Last ZIP: `Downloads\LightingStudio-local-r56.zip` (GS-06-R56, 307 files, SHA-256 9db04ef9...ba1e75).
+all green for R57). Last ZIP: `Downloads\LightingStudio-local-r57.zip` (GS-06-R57, 307 files, SHA-256 1e98d8b0...bdab3b2f).
 The installer deletes the modules folder before copying, so module interface 1.1 cannot meet an old DLL.
 
 Done 2026-11-28 (details in the sections below and in `git log`):
@@ -66,7 +67,21 @@ Open, in the owner's priority order:
 6. OpenRGB + Effects/VisualMap plugins (sibling folder `../OpenRGB`): updated to upstream on 2026-11-28,
    pushed to the owner's GitLab forks; backup branches `backup/master-before-update-2026-11-28`; not compiled.
 
-## After R56 - 2026-11-30 (pushed, not packaged)
+## Build GS-06-R57 - 2026-11-30 - CodeRabbit review of 372efed, Pause selected
+
+23/23 CTest. ZIP: CRC, every program file identical to the build, build ID. Not checked in the real app or on hardware.
+Fixed, each with a test that failed before: AiO photo (lost backslash; `/we4129` now makes that a build error), finished
+worker reaped by the one-second check, device numbers in "Assign to another device", reassign without a source, rotate
+grip radius, Strimers category, chips of unnumbered parts (full name), locked objects in Apply motion, Remove copies
+reads the files, save refuses more than 256 own definitions, folder move refuses IDs already defined there and keeps
+sources in use, sustained writer must be active in the last second, connection preparation on the scan worker.
+Pause selected (owner: the mouse lighting kept running): the service panel ignored a choice made in the Devices list and
+its hint vanished within a second; both fixed. That this was the owner's case is inferred, not proven.
+Without a test of their own: the worker's identity check reads Windows' list instead of enumerating HID devices; copies
+checked before the folder switch; rename before deleting a source; grips computed once per paint; capture-end time.
+Test robustness: eight CodeRabbit points. Not changed: presence list on the service thread (0.22 ms median, 1.3 ms max).
+
+## After R56 - 2026-11-30 (pushed, packaged in R57)
 
 First retry of a failing device after 1 s instead of 5 s (then 5 s, 15 s, 1 min, 5 min; owner decision, AK35I dropouts).
 Dropouts recorded on R55: 15:41:49, 15:54:55 and 16:02:56, each back after 5-7 s; reason unknown. The owner switched

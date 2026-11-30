@@ -5,6 +5,10 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_AUTOMOC ON)
+if(MSVC)
+    # A lost backslash in a string ("\d" for a digit) shipped in R54-R56; a warning in an incremental build log was missed.
+    add_compile_options(/we4129)
+endif()
 
 # 6.8 is the version local builds and CI use; older ones are not tested (CodeRabbit PR #10: 125 % icons on Qt 6.2).
 find_package(Qt6 6.8 REQUIRED COMPONENTS Core Widgets Test Svg Network)

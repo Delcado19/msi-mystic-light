@@ -81,7 +81,7 @@
 
 namespace {
 // R3: shared LED outputs and Header settings redesign. R4: aligned rows, Space panning, layers-only drawing options, logo right, auto-fit follows edits. R5: saved layouts no longer move the logo left; undistorted effect area covering all housings; numbered keys. R6: menu cleanup, one unit per wheel notch, trimmed larger logo. R7: audit fixes (PawnIO path, HID padding, Apex 3, service idle, resume reconnect, installer). R9: identify flash, shared-aware LED counts, LED column and component ranges. R10: service survives hung device opens, conflict dialog checks every discovered device. R11: UAC stop per process, outputs reinitialized after a conflict stop. R12: CodeRabbit review fixes (probe-gated opening, physical device match, installer results). R13: exited family members count as stopped. R14: scan deadline, stale writer filter. R15: 12 s scan deadline, stale scan results rejected. R16: gray stops take a hue, live drag output, menus only where they act, sorted effect library. R17: edits stream during a drag without a rescan, Tools hidden in Devices, effect categories as submenus. R18: canvas drags stream live, menus show only what acts in the current view. R19: no 5 s rescan while all outputs run, output stalls logged. R20: presence check off the output thread (150 ms LED freeze each second). R21: uninstaller backs up user files, never kills the editor. R22: tray icon and name, Layout menu without Add components. R23: product name Lighting Studio for settings and session data. R24: CodeRabbit fixes for PR #3, picker keeps the color on an outside click, Return applies.
-constexpr auto studioBuildId="GS-06-R56";
+constexpr auto studioBuildId="GS-06-R57";
 void setEffectControlRange(QDoubleSpinBox* field,double minimum,double maximum,double current)
 {
     // Keep legacy values visible without rewriting projects; sliders use only the practical range.
@@ -1155,7 +1155,8 @@ LightingWindow::LightingWindow(ComponentCatalog catalog,
     auto* applyMotion=new QPushButton("Apply motion to all visible objects");applyMotion->setObjectName("applyMotionToAll");motionControls->addWidget(applyMotion);
     connect(applyMotion,&QPushButton::clicked,this,[this]{
         const auto found=std::find_if(document_.state().layers.begin(),document_.state().layers.end(),[this](const auto& layer){return layer.id==selectedLayer_;});if(found==document_.state().layers.end())return;const auto source=*found;
-        document_.edit("Copy motion to visible layers",[=](auto& state){for(auto& layer:state.layers)if(layer.visible && !layer.container && layer.id!=source.id){layer.pulse=source.pulse;layer.breathe=source.breathe;layer.hueShift=source.hueShift;layer.cycleRate=source.cycleRate;layer.colorCycle=source.colorCycle;layer.colorCyclePositions=source.colorCyclePositions;
+        QSet<QUuid> locked;for(const auto& layer:document_.state().layers)if(layer.locked)locked.insert(layer.id); // CodeRabbit PR #10
+        document_.edit("Copy motion to visible layers",[=](auto& state){for(auto& layer:state.layers)if(layer.visible && !layer.container && layer.id!=source.id && !locked.contains(layer.id) && !locked.contains(layer.parentId)){layer.pulse=source.pulse;layer.breathe=source.breathe;layer.hueShift=source.hueShift;layer.cycleRate=source.cycleRate;layer.colorCycle=source.colorCycle;layer.colorCyclePositions=source.colorCyclePositions;
             // Chase hides the geometric motion; copying it would overwrite other objects with values nobody sees.
             if(source.effect==EffectKind::Chase || layer.effect==EffectKind::Chase)continue;
             layer.spin=source.spin;layer.driftX=source.driftX;layer.driftY=source.driftY;layer.zoom=source.zoom;layer.warp=source.warp;layer.warpY=source.warpY;layer.trails=source.trails;layer.patternSpeed=source.patternSpeed;}});
@@ -2023,8 +2024,8 @@ void LightingWindow::scanHeaders()
             if(missing.size()>1 || added.size()>1)
                 moved.append(profile.name+" was found at another connection. Choose Device actions > Assign to another device to keep its setup.");
             else {
-                document_.reassignDevice(*missing.cbegin(),*added.cbegin(),profile.id);
-                moved.append(profile.name+" was found at another USB port; its setup was kept.");
+                if(document_.reassignDevice(*missing.cbegin(),*added.cbegin(),profile.id))
+                    moved.append(profile.name+" was found at another USB port; its setup was kept.");
             }
         }
         for(const auto& candidate:discovered_) {
@@ -2223,6 +2224,18 @@ bool LightingWindow::setComponentFolder(const QString& folder)
     if(!files.isEmpty() && confirmMoveComponents && confirmMoveComponents(
             QString("Move %1 component file(s) from\n%2\nto\n%3?").arg(files.size()).arg(QDir::toNativeSeparators(old),QDir::toNativeSeparators(folder)))) {
         if(!QDir().mkpath(folder)) { statusBar()->showMessage("Could not create "+QDir::toNativeSeparators(folder),10000); return false; }
+        // An ID the destination already defines in another file would leave one of the two ignored (CodeRabbit PR #10).
+        QMultiHash<QString,QString> taken; // ID -> file names there
+        for(const auto& file:QDir(folder).entryInfoList({"*.json"},QDir::Files))
+            try { taken.insert(loadComponentDefinition(file.absoluteFilePath()).id,file.fileName()); } catch(const std::exception&) {}
+        QStringList clashes;
+        for(const auto& file:files)
+            try { for(const auto& name:taken.values(loadComponentDefinition(file.absoluteFilePath()).id)) if(name.compare(file.fileName(),Qt::CaseInsensitive)!=0) clashes.append(name); }
+            catch(const std::exception&) {}
+        if(!clashes.isEmpty()) {
+            statusBar()->showMessage("Folder not changed. The new folder already has a file for the same component: "+clashes.join(", "),20000);
+            return false;
+        }
         // Copy everything first; only a complete copy removes the sources and switches the folder, so the
         // active library is never missing a definition (CodeRabbit PR #10). An identical file already
         // there counts as copied.
@@ -2239,9 +2252,13 @@ bool LightingWindow::setComponentFolder(const QString& folder)
             else if(QFile::copy(file.absoluteFilePath(),target)) copied.append(target);
             else failed.append(file.fileName());
         }
+        // Another program, such as a sync client, can remove or change a copy meanwhile.
+        for(const auto& file:files)
+            if(!failed.contains(file.fileName()) && bytesOf(QDir(folder).filePath(file.fileName()))!=copiedBytes.value(file.absoluteFilePath())) failed.append(file.fileName());
         if(!failed.isEmpty()) {
-            for(const auto& target:copied) QFile::remove(target);
-            statusBar()->showMessage("Folder not changed. A different file with the same name is already there, or it is not writable: "+failed.join(", "),20000);
+            // Only our own copies; one another program has written to since is not ours to delete.
+            for(const auto& target:copied) if(sameBytes(QDir(old).filePath(QFileInfo(target).fileName()),target)) QFile::remove(target);
+            statusBar()->showMessage("Folder not changed. A different file with the same name is already there, it changed meanwhile, or the folder is not writable: "+failed.join(", "),20000);
             return false;
         }
         // Switch and store the new folder before removing the sources: a stop in between leaves duplicates,
@@ -2250,15 +2267,23 @@ bool LightingWindow::setComponentFolder(const QString& folder)
             statusBar()->showMessage("Folder not changed: the setting could not be saved. Your components are in both folders.",20000);
             return false;
         }
-        // A source changed since its copy (another program wrote it) stays where it is (CodeRabbit PR #10).
+        // A source stays where it is when it changed since its copy, when its copy is gone, or when another program
+        // holds it. Renamed before the comparison, so a version written meanwhile under the old name is never the one
+        // deleted (CodeRabbit PR #10). The switch above may have renamed the copies, so contents are compared.
+        QSet<QByteArray> arrived;
+        for(const auto& file:QDir(folder).entryInfoList({"*.json"},QDir::Files)) arrived.insert(bytesOf(file.absoluteFilePath()));
         QStringList changed;
         for(const auto& file:files) {
-            if(bytesOf(file.absoluteFilePath())==copiedBytes.value(file.absoluteFilePath())) QFile::remove(file.absoluteFilePath());
-            else changed.append(file.fileName());
+            const auto path=file.absoluteFilePath(),aside=path+".moving";
+            const auto bytes=copiedBytes.value(path);
+            if(!arrived.contains(bytes) || !QFile::rename(path,aside)) { changed.append(file.fileName()); continue; }
+            if(bytesOf(aside)==bytes && QFile::remove(aside)) continue;
+            if(QFileInfo::exists(aside)) QFile::rename(aside,path); // keeps ".moving" if a new file took the name
+            changed.append(file.fileName());
         }
         reportComponentIssues();
         if(!changed.isEmpty())
-            statusBar()->showMessage("Changed while moving, so kept in "+QDir::toNativeSeparators(old)+" as well: "+changed.join(", "),20000);
+            statusBar()->showMessage("Changed or in use while moving, so kept in "+QDir::toNativeSeparators(old)+" as well: "+changed.join(", "),20000);
         if(componentPage_) componentPage_->reloadLibrary();
         return true;
     }

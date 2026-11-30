@@ -130,6 +130,7 @@ public:
     // baseId), sorted. A copy the open document uses is left out while the document is unsaved: until it is
     // saved, the project still needs the file (plan 2026-11-28 Task 3).
     QStringList placementCopiesInLibrary() const;
+    QStringList placementCopies(const ComponentCatalog& library) const; // the same rule for any reading of the folder
     // Deletes the files of those copies (only IDs placementCopiesInLibrary() lists); the document keeps its own
     // definitions. Returns the number of files deleted.
     int removePlacementCopies(const QStringList& ids);
@@ -142,8 +143,8 @@ public:
     // A device that is gone for good: its assignments and everything attached to them, as one undo step.
     void removeDevice(const QString& endpoint, const QString& profileId);
     // Same product at another endpoint (other USB port, replaced unit): layout, order and clocks move over, whatever
-    // discovery had set up at the new endpoint is replaced (owner concept 2026-11-30).
-    void reassignDevice(const QString& endpoint, const QString& target, const QString& profileId);
+    // discovery had set up at the new endpoint is replaced (owner concept 2026-11-30). False: no such setup, nothing changed.
+    bool reassignDevice(const QString& endpoint, const QString& target, const QString& profileId);
     void removeComponents(const QSet<QUuid>& placements);
     void moveComponent(const QUuid& placement, ChannelAssignment destination);
     int availableAddresses(const ChannelAssignment& assignment) const;

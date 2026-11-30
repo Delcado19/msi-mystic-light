@@ -355,6 +355,9 @@ private slots:
     void disconnectedDevicesHidden();
     void portChangeKeepsSetup();
     void cornerCursorOnWideParts();
+    void rotateGripStartsWhereItsCursorShows();
+    void moveRefusesTakenComponentIds();
+    void libraryWritesCheckTheFilesThemselves();
     void moveToolGrabsParticles();
     void removeAbsentDevice();
     void hotplugRescansHardware();
@@ -480,6 +483,15 @@ void EditorTest::drawingAndAnimationRegressions()
     window.findChild<QDoubleSpinBox*>("driftX")->setValue(80);
     QCOMPARE(window.document().state().layers[0].driftX,0.0);window.findChild<QPushButton*>("applyMotionToAll")->click();
     QCOMPARE(window.document().state().layers[0].driftX,80.0); QCOMPARE(window.document().state().layers[1].driftX,80.0);
+    // A locked object, or one in a locked group, keeps its own (CodeRabbit PR #10).
+    {
+        const auto group=window.document().addEmptyLayer(); const auto inside=window.document().addLayer(EffectKind::Circle,group); const auto locked=window.document().addLayer(EffectKind::Circle);
+        window.document().edit("Lock",[&](LightingState& state){for(auto& l:state.layers) if(l.id==locked || l.id==group) l.locked=true;});
+        const auto drift=[&](const QUuid& id){for(const auto& l:window.document().state().layers) if(l.id==id) return l.driftX;return -1.;};
+        window.findChild<QPushButton*>("applyMotionToAll")->click();
+        QCOMPARE(drift(locked),0.0); QCOMPARE(drift(inside),0.0);
+        window.document().edit("Remove",[&](LightingState& state){state.layers.removeIf([&](const auto& l){return l.id==locked || l.id==inside || l.id==group;});});
+    }
     QVERIFY(!window.findChild<QCheckBox*>("enableColorCycle"));window.findChild<QDoubleSpinBox*>("cycleRate")->setValue(.25); QVERIFY(window.findChild<QPushButton*>("playPreview")->isChecked());
     window.findChild<QPushButton*>("applyMotionToAll")->click();
     for(const auto& source:window.document().state().layers) QVERIFY(source.cycleRate>0);
@@ -1383,7 +1395,15 @@ void EditorTest::layoutLabelsKeepScreenSize()
     // shown nowhere. They keep their size; the source carries its number, the sentence appears on hover.
     QCOMPARE(sharedColorChip(chainSharing({6,6},{1,1})[1],1,{"Fan #1","Fan #2"}),QString("= #1"));
     QCOMPARE(sharedColorChip(chainSharing({6,15},{1,1})[1],1,{"Fan #1","Strip"}),QString("1-6 = #1"));
-    QCOMPARE(sharedColorChip(chainSharing({6,15},{1,1})[1],1,{"Fan","Strip"}),QString("1-6"));
+    QCOMPARE(sharedColorChip(chainSharing({6,15},{1,1})[1],1,{"Fan","Strip"}),QString("1-6 = Fan")); // a unique part has no number (CodeRabbit PR #10)
+    {
+        auto parts=catalog(); auto fan=parts.first(); fan.id="test.fan"; fan.name="Test fan"; parts.insert(fan.id,fan);
+        LightingDocument mixed(parts,nullptr,{channelProfile()}); const auto source=mixed.addComponent("test.fan"),mirror=mixed.addComponent("test.strip");
+        ChannelAssignment chain;chain.profileId="test.device";chain.endpoint="test";chain.channelId="Direct";chain.software=true;chain.placements={source,mirror};chain.starts={{source,1},{mirror,1}};mixed.assignChannel(chain);
+        const auto name=[&](const QUuid& id){for(const auto& p:mixed.state().placements)if(p.id==id)return mixed.componentName(p);return QString();};
+        QVERIFY(!name(source).contains('#'));
+        QCOMPARE(mixed.sharedColorNotes(true).value(source),name(source)); QCOMPARE(mixed.sharedColorNotes(true).value(mirror),"= "+name(source));
+    }
     LightingDocument document(catalog(),nullptr,{channelProfile()});
     const auto first=document.addComponent("test.strip"),second=document.addComponent("test.strip");
     document.edit("Spread",[](auto& state){state.placements[0].origin={60,120};state.placements[1].origin={300,120};});
@@ -1465,6 +1485,12 @@ void EditorTest::aioCatalog()
     QCOMPARE(parts.value("lianli.galahad-ii-trinity-360").addresses(),20); QCOMPARE(parts.value("bequiet.light-loop-240").addresses(),16);
     // A cooler whose name states no size shows the drawing instead of a wrong photo.
     auto unknown=parts.value("nzxt.kraken-120"); unknown.name="NZXT Kraken"; QVERIFY(hardwarePreviewPhoto(unknown).isNull());
+    // The size is found by its digits (CodeRabbit PR #10: a lost backslash tested for the letter d instead).
+    unknown.name="AiO 1240"; QVERIFY(hardwarePreviewPhoto(unknown).isNull());
+    unknown.name="Liquid240"; QCOMPARE(hardwarePreviewPhoto(unknown).cacheKey(),two);
+    // A part filed under Strimers is drawn as a cable whatever its name (CodeRabbit PR #10).
+    ComponentDefinition extension; extension.id="custom.extension"; extension.name="ARGB power extension"; extension.category="Strimers"; extension.positions={{0,0},{1,0},{2,0}}; extension.mapping={0,1,2};
+    QCOMPARE(hardwareArtworkCategory(extension),QString("Cables")); QVERIFY(!hardwareHousingFixed(extension));
     // Saved projects keep resolving: the old IDs are still there.
     QCOMPARE(hardwareCategory(parts.value("hardware.b6a173c30d5c22e1")),QString("AiO"));
     HardwarePicker picker(parts,{},{});
@@ -2158,7 +2184,8 @@ void EditorTest::attachQuickCreate()
     window.show(); QVERIFY(QTest::qWaitForWindowExposed(&window));
     auto* tree=window.findChild<QTreeWidget*>("layoutComponents"); tree->setCurrentItem(tree->topLevelItem(0)->child(0));
     QTimer::singleShot(0,&window,[&] { // window as context: cancelled if the test returns early (CodeRabbit PR #10)
-        auto* dialog=dynamic_cast<HardwarePicker*>(QApplication::activeModalWidget()); if(!dialog) { rejectModal(); QVERIFY(dialog); }
+        const auto close=qScopeGuard(rejectModal); // also when a step below fails (CodeRabbit PR #10)
+        auto* dialog=dynamic_cast<HardwarePicker*>(QApplication::activeModalWidget()); QVERIFY(dialog);
         auto* list=dialog->findChild<QListWidget*>("hardwareProducts");
         dialog->findChild<QLineEdit*>("hardwareSearch")->setText("Edited bar");
         for(int i=0;i<list->count();++i) if(list->item(i)->text()=="+ Create \"Edited bar\"") list->setCurrentRow(i);
@@ -2173,7 +2200,8 @@ void EditorTest::attachQuickCreate()
     bool reopened=false; QString selected;
     QTimer::singleShot(0,&window,[&] {
         auto* dialog=dynamic_cast<HardwarePicker*>(QApplication::activeModalWidget()); reopened=dialog!=nullptr;
-        if(dialog) { try { selected=dialog->component().name; } catch(...) {} dialog->reject(); }
+        if(dialog) { try { selected=dialog->component().name; } catch(...) {} }
+        rejectModal();
     });
     save->click();
     QVERIFY(reopened); QCOMPARE(selected,QString("Edited bar"));
@@ -2189,7 +2217,8 @@ void EditorTest::attachQuickCreate()
     int offered=0;
     QTimer::singleShot(0,&window,[&] {
         auto* dialog=dynamic_cast<HardwarePicker*>(QApplication::activeModalWidget());
-        if(dialog) { dialog->selectComponent(held.id); try { offered=dialog->component().addresses(); } catch(...) {} dialog->reject(); }
+        if(dialog) { dialog->selectComponent(held.id); try { offered=dialog->component().addresses(); } catch(...) {} }
+        rejectModal();
     });
     window.findChild<QPushButton*>("addHeaderComponents")->click();
     QCOMPARE(offered,addresses);
@@ -2839,21 +2868,21 @@ void EditorTest::layoutShowsPhotos()
     }
     // Owner 2026-11-29: the one-LED Nanoleaf Panel profile drew its photo 1x1 grid unit small; a light
     // panel with a single address keeps a minimum size, like a one-zone graphics card.
-    int fixtures=0; // A renamed or removed product must fail here instead of checking nothing.
-    for(const auto& part:parts) if(part.name=="Nanoleaf Panel") { ++fixtures;
+    int panels=0,cases=0; // Each product by itself: a renamed or removed one must fail here instead of checking nothing.
+    for(const auto& part:parts) if(part.name=="Nanoleaf Panel") { ++panels;
         const auto body=hardwareBodyBounds(part);
         QVERIFY2(body.width()>=6 && body.height()>=6,qPrintable(QString("%1x%2").arg(body.width()).arg(body.height())));
         QCOMPARE(body.center(),part.positions.first());
     }
     // A case lights only its narrow front strip: the photo grows around it (as in Devices) instead of shrinking
     // into the strip's frame.
-    for(const auto& part:parts) if(part.name=="be quiet! Dark Base 701 Case") { ++fixtures;
+    for(const auto& part:parts) if(part.name=="be quiet! Dark Base 701 Case") { ++cases;
         const auto image=render(part,true); const auto body=hardwareBodyBounds(part);
         const double bodyWidth=body.width()*200/std::max({.01,body.width(),body.height()});
         int left=240,right=-1; for(int y=0;y<240;++y) for(int x=0;x<240;++x) if(qAlpha(image.pixel(x,y))>32) { left=std::min(left,x); right=std::max(right,x); }
         QVERIFY2(right-left>3*bodyWidth,qPrintable(QString("ink %1 px, body %2 px").arg(right-left).arg(bodyWidth)));
     }
-    QCOMPARE(fixtures,2);
+    QCOMPARE(panels,1); QCOMPARE(cases,1);
 }
 
 void EditorTest::centeredPatternsWrapWhileMoving()
@@ -3900,8 +3929,11 @@ void EditorTest::explicitDiscovery()
     tree->setCurrentItem(tree->topLevelItem(0)->child(0));
     auto attach=[&](const QString& query,int quantity) {
         bool attached=false;
-        QTimer::singleShot(0,[&] {
-            auto* dialog=dynamic_cast<HardwarePicker*>(QApplication::activeModalWidget()); if(!dialog) { rejectModal(); QVERIFY(dialog); }
+        // Owned by this attempt: cancelled if the click opens nothing, and the dialog is closed when a step fails.
+        QTimer discover; discover.setSingleShot(true);
+        connect(&discover,&QTimer::timeout,&window,[&] {
+            const auto close=qScopeGuard(rejectModal);
+            auto* dialog=dynamic_cast<HardwarePicker*>(QApplication::activeModalWidget()); QVERIFY(dialog);
             dialog->findChild<QLineEdit*>("hardwareSearch")->setText(query);
             dialog->findChild<QSpinBox*>("hardwareQuantity")->setValue(64);
             auto* ok=dialog->findChild<QPushButton*>("confirmAddHardware"); QVERIFY(!ok->isEnabled());
@@ -3912,7 +3944,7 @@ void EditorTest::explicitDiscovery()
             }
             ok->click(); attached=dialog->result()==QDialog::Accepted;
         });
-        window.findChild<QPushButton*>("addHeaderComponents")->click(); QVERIFY(attached);
+        discover.start(0); window.findChild<QPushButton*>("addHeaderComponents")->click(); QVERIFY(attached);
     };
     attach("Generic fan / 8",2); attach("Generic strip / 8",1);
     QCOMPARE(window.document().state().placements.size(),3); QCOMPARE(window.document().state().assignments.size(),1);
@@ -4382,6 +4414,69 @@ void EditorTest::cornerCursorOnWideParts()
     }
     document.history()->setClean();
 }
+void EditorTest::rotateGripStartsWhereItsCursorShows()
+{
+    // CodeRabbit PR #10: the rotate cursor appeared within 12 px of the grip, the press needed 10 px.
+    LightingDocument document(catalog()); const auto layer=document.addLayer(EffectKind::Rectangle);
+    document.edit("Frame",[](auto& state){auto& l=state.layers[0];l.center={320,220};l.extent={200,120};});
+    LightingCanvas canvas(document,LightingCanvas::Context::Effects); canvas.resize(1000,700); canvas.show(); QVERIFY(QTest::qWaitForWindowExposed(&canvas));
+    canvas.fitToView(); canvas.select(layer); canvas.repaint();
+    const auto top=canvas.viewportPoint({320,160}); const auto grip=top-QPointF(0,24); // 24 px above the frame
+    const auto press=(grip-QPointF(0,11)).toPoint();
+    QMouseEvent move(QEvent::MouseMove,press,canvas.mapToGlobal(press),Qt::NoButton,Qt::NoButton,Qt::NoModifier); QApplication::sendEvent(&canvas,&move);
+    QVERIFY(canvas.cursor().shape()==Qt::BitmapCursor || canvas.cursor().shape()==Qt::CustomCursor); // the rotate cursor
+    QTest::mousePress(&canvas,Qt::LeftButton,Qt::AltModifier,press); QTest::mouseMove(&canvas,press+QPoint(40,20)); QTest::mouseMove(&canvas,press+QPoint(80,40));
+    QTest::mouseRelease(&canvas,Qt::LeftButton,Qt::AltModifier,press+QPoint(80,40));
+    QVERIFY(qAbs(document.state().layers[0].rotation)>5);
+    document.history()->setClean();
+}
+void EditorTest::moveRefusesTakenComponentIds()
+{
+    QSettings().remove("components/userFolder");
+    const auto cleanup=qScopeGuard([]{QSettings().remove("components/userFolder");});
+    QTemporaryDir temporary; QVERIFY(temporary.isValid());
+    const auto source=temporary.filePath("Source"), target=temporary.filePath("Target");
+    QVERIFY(QDir().mkpath(source)); QVERIFY(QDir().mkpath(target));
+    auto a=catalog().first(); a.id="custom.a"; a.name="Alpha"; writeComponentFile(source,a);
+    // CodeRabbit PR #10: the ID is already defined there by a file of another name, so one of the two would be ignored.
+    auto taken=a; taken.name="Someone else's"; taken.positions[0]={0,9};
+    { QFile out(target+"/0 other.json"); QVERIFY(out.open(QIODevice::WriteOnly)); out.write(QJsonDocument(taken.toJson()).toJson()); }
+    LightingWindow window(catalog(),[]{return QVector<ProfileCandidate>{};},nullptr,{},false,source);
+    window.confirmMoveComponents=[](const QString&){return true;};
+    QVERIFY(!window.setComponentFolder(target));
+    QCOMPARE(window.componentFolder(),source); QVERIFY(!componentFilePath(source,"custom.a").isEmpty());
+    QCOMPARE(QDir(target).entryList({"*.json"},QDir::Files),QStringList{"0 other.json"});
+    QVERIFY2(window.statusBar()->currentMessage().contains("0 other.json"),qPrintable(window.statusBar()->currentMessage()));
+    QVERIFY(QFile::remove(target+"/0 other.json"));
+    // Another program holds a source open: the move succeeds, the file stays and is named.
+    QFile held(componentFilePath(source,"custom.a")); const auto heldName=QFileInfo(held.fileName()).fileName(); QVERIFY(held.open(QIODevice::ReadOnly));
+    QVERIFY(window.setComponentFolder(target));
+    QVERIFY(QFileInfo::exists(held.fileName())); QVERIFY(window.document().customComponents().contains("custom.a"));
+    QVERIFY2(window.statusBar()->currentMessage().contains(heldName),qPrintable(window.statusBar()->currentMessage()));
+    held.close(); QCOMPARE(QDir(source).entryList(QDir::Files),QStringList{heldName}); // nothing half-moved left behind
+}
+void EditorTest::libraryWritesCheckTheFilesThemselves()
+{
+    QTemporaryDir temporary; QVERIFY(temporary.isValid());
+    // CodeRabbit PR #10: "Remove copies..." trusted the cache, which a rewrite of equal size and time does not refresh.
+    const auto library=temporary.filePath("Lib"); QVERIFY(QDir().mkpath(library));
+    auto copy=catalog().first(); copy.id="custom.copy"; copy.name="Copy"; copy.baseId="test.strip"; const auto path=writeComponentFile(library,copy);
+    LightingDocument document(catalog(),nullptr,{},library);
+    QCOMPARE(document.placementCopiesInLibrary(),QStringList{"custom.copy"});
+    QFile file(path); QVERIFY(file.open(QIODevice::ReadWrite)); const auto time=file.fileTime(QFileDevice::FileModificationTime); const auto size=file.size();
+    auto product=copy; product.baseId.clear(); auto bytes=QJsonDocument(product.toJson()).toJson(); QVERIFY(bytes.size()<size); bytes+=QByteArray(size-bytes.size(),'\n');
+    QVERIFY(file.resize(0)); QVERIFY(file.seek(0)); QCOMPARE(file.write(bytes),size); QVERIFY(file.flush()); QVERIFY(file.setFileTime(time,QFileDevice::FileModificationTime)); file.close();
+    QCOMPARE(document.removePlacementCopies({"custom.copy"}),0); QVERIFY(QFileInfo::exists(path));
+    // CodeRabbit PR #10: 256 own parts plus a changed built-in saved fine but could not be opened again.
+    LightingDocument full(catalog()); auto own=catalog().first();
+    for(int i=0;i<256;++i) { own.id=QString("custom.own%1").arg(i); own.name=own.id; full.defineComponent(own); }
+    const auto project=temporary.filePath("full.lighting.json"); full.save(project);
+    { LightingDocument reopened(catalog()); reopened.load(project); QCOMPARE(reopened.customComponents().size(),256); }
+    QFile before(project); QVERIFY(before.open(QIODevice::ReadOnly)); const auto saved=before.readAll(); before.close();
+    auto changed=catalog().first(); changed.positions[0]+=QPointF(0,5); full.defineComponent(changed,true);
+    QVERIFY_EXCEPTION_THROWN(full.save(project),std::invalid_argument);
+    QVERIFY(before.open(QIODevice::ReadOnly)); QCOMPARE(before.readAll(),saved);
+}
 void EditorTest::moveToolGrabsParticles()
 {
     // Between its particles a particle effect could not be dragged: the press started a selection rectangle.
@@ -4443,6 +4538,10 @@ try {
     QCOMPARE(document.state().assignments[0].placements,(QVector<QUuid>{b,a}));QCOMPARE(document.state().placements.size(),2);
     QCOMPARE(document.state().layers[0].channelTargets.size(),1);
     document.history()->undo();QCOMPARE(document.state().assignments.size(),2);
+    // Nothing to hand on: the target keeps its setup and no undo step appears (CodeRabbit PR #10).
+    const int steps=document.history()->index();
+    QVERIFY(!document.reassignDevice("gone","new","test.device"));
+    QCOMPARE(document.state().assignments.size(),2);QCOMPARE(document.state().placements.size(),3);QCOMPARE(document.history()->index(),steps);
     document.removeDevice("old","test.device");
     QCOMPARE(document.state().assignments.size(),1);QCOMPARE(document.state().placements.size(),1);QCOMPARE(document.state().placements[0].id,c);
     QVERIFY(document.state().layers[0].channelTargets.isEmpty());

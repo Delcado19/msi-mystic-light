@@ -132,7 +132,9 @@ QVector<OutputConnection> authorizeHardwareOutput(QWidget* parent,const QVector<
             ModuleRegistry modules; loadModules(modules,moduleDirectory);
             // Recheck both serialization and live descriptors before opening hardware.
             if(previewOutputReports(modules,proof)!=proof.reports) throw std::runtime_error("Driver reports changed during connection preparation");
-            if(!verified(proof)) throw std::runtime_error("Configured endpoint disappeared or changed identity");
+            // Enumerated moments ago by the authorization; Windows' device list answers without opening any device, so a
+            // hanging one cannot stall this worker here (CodeRabbit PR #10). RAM and GPU have no such list.
+            if(!(proof.identity.transport=="hid" ? present(proof) : verified(proof))) throw std::runtime_error("Configured endpoint disappeared or changed identity");
             std::unique_ptr<IHidDevice> transport;
             if(proof.identity.transport!="hid") transport=openAuxiliaryTransport(proof.identity);
             else if(!proof.controlIdentity.path.isEmpty()) {

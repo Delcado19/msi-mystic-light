@@ -436,9 +436,13 @@ QVector<QUuid> LightingDocument::componentUsers(const QString& id) const
 
 QStringList LightingDocument::placementCopiesInLibrary() const
 {
-    if (libraryPath_.isEmpty()) return {};
+    return libraryPath_.isEmpty() ? QStringList{} : placementCopies(readLibrary(libraryPath_, initialCatalog_));
+}
+
+QStringList LightingDocument::placementCopies(const ComponentCatalog& library) const
+{
     QStringList ids;
-    for (const auto& definition : readLibrary(libraryPath_, initialCatalog_))
+    for (const auto& definition : library)
         if (isPlacementCopy(definition) && (history_.isClean() || componentUsers(definition.id).isEmpty())) ids.append(definition.id);
     ids.sort();
     return ids;
@@ -449,8 +453,9 @@ int LightingDocument::removePlacementCopies(const QStringList& ids)
     if (libraryPath_.isEmpty()) return 0;
     QLockFile lock(libraryLock(libraryPath_));
     if (!lock.tryLock()) throw std::runtime_error(lockFailure(lock));
-    // Checked under the lock, so a writer cannot swap a product in under a listed ID (CodeRabbit PR #10).
-    const auto allowed = placementCopiesInLibrary();
+    // Checked under the lock, so a writer cannot swap a product in under a listed ID (CodeRabbit PR #10). Read without
+    // the cache: a rewrite that keeps size and time, as sync tools do, leaves its key unchanged.
+    const auto allowed = placementCopies(readComponentFolder(libraryPath_, initialCatalog_).components);
     int removed = 0;
     for (const auto& id : ids) if (allowed.contains(id) && removeComponentFile(libraryPath_, id)) ++removed;
     return removed;
@@ -555,14 +560,18 @@ void LightingDocument::removeDevice(const QString& endpoint, const QString& prof
     edit("Remove device", [&](LightingState& state) { eraseDevice(state, endpoint, profileId); });
 }
 
-void LightingDocument::reassignDevice(const QString& endpoint, const QString& target, const QString& profileId)
+bool LightingDocument::reassignDevice(const QString& endpoint, const QString& target, const QString& profileId)
 {
-    if (endpoint == target) return;
+    // The device can come back while the menu is open; without a source there is nothing to replace the target with.
+    const bool found = std::any_of(state_.assignments.cbegin(), state_.assignments.cend(),
+        [&](const auto& assignment) { return assignment.endpoint == endpoint && assignment.profileId == profileId; });
+    if (endpoint == target || !found) return false;
     edit("Assign to another device", [&](LightingState& state) {
         eraseDevice(state, target, profileId);
         for (auto& assignment : state.assignments)
             if (assignment.endpoint == endpoint && assignment.profileId == profileId) assignment.endpoint = target;
     });
+    return true;
 }
 
 void LightingDocument::removeComponents(const QSet<QUuid>& ids)
@@ -911,7 +920,7 @@ QMap<QUuid, QString> LightingDocument::sharedColorNotes(bool chips) const
         for (int item = 0; item < sharing.size(); ++item)
             for (const auto& run : sharing[item])
                 if (run.source != item && !result.contains(assignment.placements[run.source]))
-                    result.insert(assignment.placements[run.source], chips ? componentNumber(names[run.source]) : QString("Color source"));
+                    result.insert(assignment.placements[run.source], chips ? componentMark(names[run.source]) : QString("Color source"));
     }
     return result;
 }
@@ -983,6 +992,9 @@ void LightingDocument::save(const QString& fileName, bool markClean, const Light
                     library.value(definition.id).toJson() != definition.toJson())
                     components.append(definition.toJson());
         }
+        // load() rejects more; refuse before the existing file is replaced (CodeRabbit PR #10: 256 own parts plus a
+        // changed built-in saved fine but could not be opened again).
+        if (components.size() > 256) throw std::invalid_argument("A project file holds at most 256 components of its own. Remove one in the Component Editor before saving");
     }
     for (const auto& layer : saved.layers) {
         QByteArray png;

@@ -29,6 +29,7 @@ struct EndpointCheck {
 // controllers are told apart (CodeRabbit review 2026-11-16). lastSeen: FILETIME of the last write,
 // so a PID reused after the writer exited is not mistaken for the writer.
 struct UsbWrite { quint32 pid = 0; QString device; int interfaceNumber = -1; int count = 0; QString instance; quint64 lastSeen = 0;
+    int silentMs = 0; // From the last write to the end of the capture.
     QSet<quint64> seconds; }; // Distinct clock seconds with a write: tells a stream from a burst.
 // "\\?\USB#VID_0DB0&PID_0076#ABC#{guid}" -> "USB\VID_0DB0&PID_0076\ABC" (device instance ID).
 QString deviceInstanceFromPath(const QString& interfacePath);
@@ -44,11 +45,11 @@ QString usbDeviceId(const QString& path);
 bool writeTargets(const QString& endpoint, const QString& device, int interfaceNumber);
 // Whether `writes` lighting reports in one capture of `milliseconds` amount to a competing effect stream
 // (>= 2 per second, spread over all but one second of the capture: a burst that has ended, even with a
-// straggler, is none - CodeRabbit PR #10). A stream that starts later in the capture is caught by the next
+// straggler, is none; nor is one silent for the last second - CodeRabbit PR #10). A stream that starts later in the capture is caught by the next
 // one, like a program started after it. Sporadic writers (a suite refreshing a static colour, a burst on resume) are
 // overwritten by our next frame and must not block output (USB captures 2026-11-26).
 // shortcut: threshold derived from Synapse 4 only; re-measure if another suite slips through or is blocked.
-bool sustainedWriter(int writes, int activeSeconds, int milliseconds);
+bool sustainedWriter(int writes, int activeSeconds, int milliseconds, int silentMs);
 // Endpoints with a scheme (pawnio://, nvapi://) are not device files and cannot be probed.
 QStringList probeableEndpoints(const QStringList& endpoints);
 
