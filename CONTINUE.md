@@ -63,7 +63,8 @@ Open, in the owner's priority order:
 ## Build GS-06-R55 - 2026-11-30 - unreachable devices, canvas review, Basilisk unchanged frames
 
 23/23 CTest. ZIP checked: 307 files, CRC, build id, both executables and all six modules equal the tested build. Not
-checked in the real app or on hardware.
+checked in the real app or on hardware before delivery. Owner on R55 (2026-11-30): plugging and unplugging works, the new frames are better.
+Read-only check at 15:15 with the Vulcan unplugged: state Not connected, no scan bursts in 6 s.
 
 Owner GO for the concept (four states, docs/WINDOWS_SERVICE.md) and the canvas review. Built: service states and
 targeted retries, Not connected section, Device actions, port change keeps the setup, Basilisk skips unchanged frames,
@@ -71,9 +72,10 @@ Layout selection/labels/photos; the status pill is red only with errors. Custom 
 apply the frame; an animated effect therefore still sends about as many reports as before.
 
 Scroll wheel experiment (owner GO): the Basilisk output is paused in the running R53 service since 13:55:59
-(`channels` command, stored in playback.json). Do not resume it before the owner reports. The continuous rescan is not
-the cause of the failure at 13:30 (it was not running from 13:30:53 on; the minutes before were not measured). Still
-paused at 14:37, no new Synapse collision (239). R55 is no proven fix for the wheel. After installing R55, check that
+(`channels` command, stored in playback.json). The continuous rescan is not
+the cause of the failure at 13:30 (it was not running from 13:30:53 on; the minutes before were not measured). Paused
+until 15:15:35, then resumed on the owner's request; collisions unchanged (239). Whether the wheel failed while paused is
+not reported yet, so the experiment has no result. R55 is no proven fix for the wheel. After installing R55, check that
 the Basilisk still reports Paused (it is stored in playback.json).
 
 Known limits: port change is followed by the editor only, and an identical device that is plugged in but not in the
