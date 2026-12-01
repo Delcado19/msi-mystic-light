@@ -241,7 +241,7 @@ void HardwarePicker::quickCreate()
         if(!saveComponent) throw std::invalid_argument("Saving components is not available here.");
         // Same shapes the Component Editor's shape buttons use: fans and rings as a circle, the rest as a line.
         ComponentDraft draft; draft.name=quickName_->text().trimmed(); draft.manufacturer=quickManufacturer_->currentText().trimmed();
-        const auto shape=quickType_=="Fans" ? DraftShape::Fan : quickType_=="Ring" ? DraftShape::Ring : DraftShape::Strip;
+        const auto shape=quickType_=="Fans" || quickType_=="Ring" ? DraftShape::Ring : DraftShape::Strip;
         draft=withShape(draft,shape,quickAddresses_->value());
         draft.category=quickType_=="Ring" ? QString("Other") : quickType_;
         draft.id="custom.new"; // saveComponent assigns the real ID

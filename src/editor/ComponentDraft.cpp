@@ -85,7 +85,7 @@ ComponentDraft withShape(ComponentDraft draft, DraftShape shape, int count, int 
     requireUnlocked(draft);
     count = std::max(1, count);
     draft.positions.clear(); draft.mapping.clear(); draft.layers.clear();
-    // Matrix, L and U use one component unit between neighbours; ring/fan keep the hardware picker
+    // Matrix, Frame, L and U use one component unit between neighbours; the ring keeps the hardware picker
     // template (radius 1.3); a strip grows by one fixed tile per LED (plan 2026-11-27 Task 8).
     columns = columns > 0 ? std::min(columns, count) : int(std::ceil(std::sqrt(double(count))));
     const int length = count - 1;
@@ -93,7 +93,7 @@ ComponentDraft withShape(ComponentDraft draft, DraftShape shape, int count, int 
     for (int i = 0; i < count; ++i) {
         QPointF point;
         switch (shape) {
-        case DraftShape::Ring: case DraftShape::Fan: {
+        case DraftShape::Ring: {
             const double angle = circle * i / count;
             point = {1.3 + 1.3 * std::cos(angle), 1.3 + 1.3 * std::sin(angle)};
             break;
@@ -103,6 +103,14 @@ ComponentDraft withShape(ComponentDraft draft, DraftShape shape, int count, int 
             // Zigzag: odd rows run back, so consecutive addresses stay neighbours (owner 2026-11-29).
             const int row = i / columns, column = i % columns;
             point = {double(row % 2 ? columns - 1 - column : column), double(row)};
+            break;
+        }
+        case DraftShape::Frame: {
+            // Around a square, clockwise from the top left; a count not divisible by four leaves corners between LEDs.
+            const double side = count / 4.0;
+            const double along = i - 4 * i / count * side;
+            const QPointF sides[]{{along, 0}, {side, along}, {side - along, side}, {0, side - along}};
+            point = sides[4 * i / count];
             break;
         }
         case DraftShape::LShape:
@@ -116,7 +124,6 @@ ComponentDraft withShape(ComponentDraft draft, DraftShape shape, int count, int 
         }
         draft.positions.append(point); draft.mapping.append(i);
     }
-    if (shape == DraftShape::Fan) draft.category = "Fans";
     if (shape == DraftShape::Strip) draft.category = "Strips";
     return draft;
 }
@@ -177,8 +184,7 @@ bool hasShape(const ComponentDraft& draft, DraftShape shape)
 
 std::optional<DraftShape> detectedShape(const ComponentDraft& draft)
 {
-    const auto circleShape = draft.category == "Fans" ? DraftShape::Fan : DraftShape::Ring;
-    for (const auto shape : {DraftShape::Strip, DraftShape::Matrix, circleShape, DraftShape::LShape, DraftShape::UShape})
+    for (const auto shape : {DraftShape::Strip, DraftShape::Matrix, DraftShape::Ring, DraftShape::Frame, DraftShape::LShape, DraftShape::UShape})
         if (hasShape(draft, shape)) return shape;
     return std::nullopt;
 }

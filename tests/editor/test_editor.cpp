@@ -1860,7 +1860,19 @@ void EditorTest::componentDraftOperations()
     QCOMPARE(ring.positions.size(),12);
     for(const auto& p:ring.positions) QVERIFY(qAbs(QLineF(p,QPointF(1.3,1.3)).length()-1.3)<1e-9);
     QCOMPARE(ring.mapping,(QVector<int>{0,1,2,3,4,5,6,7,8,9,10,11}));
-    QCOMPARE(withShape(empty,DraftShape::Fan,12).category,QString("Fans"));
+    QCOMPARE(withShape(empty,DraftShape::Ring,12).category,QString()); // only the Category field makes a part a fan
+    // Frame (owner request 2026-12-01, replaces Fan): once around a square from the top-left corner, clockwise, every
+    // LED one unit further along the edge. 16 LEDs: five on each side, the corners shared.
+    const auto frame=withShape(empty,DraftShape::Frame,16).positions;
+    QCOMPARE(frame[0],QPointF(0,0)); QCOMPARE(frame[4],QPointF(4,0)); QCOMPARE(frame[8],QPointF(4,4)); QCOMPARE(frame[12],QPointF(0,4)); QCOMPARE(frame[15],QPointF(0,1));
+    for(const int n:{1,2,3,5,14,17,1024}) {
+        const double side=n/4.0; const auto points=withShape(empty,DraftShape::Frame,n).positions; QCOMPARE(points.size(),n);
+        for(int i=0;i<n;++i) {
+            const auto p=points[i]; double along=-1; // how far along the edge it lies
+            if(p.y()==0) along=p.x(); else if(p.x()==side) along=side+p.y(); else if(p.y()==side) along=3*side-p.x(); else if(p.x()==0) along=4*side-p.y();
+            QVERIFY2(qAbs(along-i)<1e-9,qPrintable(QString("%1 of %2: %3,%4").arg(i).arg(n).arg(p.x()).arg(p.y())));
+        }
+    }
     const auto strip=withShape(empty,DraftShape::Strip,16);
     for(int i=1;i<16;++i) {QCOMPARE(strip.positions[i].y(),strip.positions[0].y());QVERIFY(strip.positions[i].x()>strip.positions[i-1].x());}
     ComponentDraft matrix=empty; matrix.positions={{0,0},{1,0},{2,0},{0,1},{1,1},{2,1}}; matrix.mapping={5,4,3,2,1,0};
@@ -1875,7 +1887,7 @@ void EditorTest::componentDraftOperations()
         ComponentDraft fixed=empty; fixed.nonPhysicalSlots={3};
         for(int i=0;i<n;++i){fixed.positions.append({double(i),0.0});fixed.mapping.append(n-1-i);fixed.layers.append(i%2);}
         QVERIFY(draftLocksCount(fixed));
-        for(const auto shape:{DraftShape::Matrix,DraftShape::Strip,DraftShape::Ring,DraftShape::Fan,DraftShape::LShape,DraftShape::UShape}) {
+        for(const auto shape:{DraftShape::Matrix,DraftShape::Strip,DraftShape::Ring,DraftShape::Frame,DraftShape::LShape,DraftShape::UShape}) {
             const auto reshaped=withReshaped(fixed,shape);
             QCOMPARE(reshaped.positions.size(),n);QCOMPARE(reshaped.mapping,fixed.mapping);
             QCOMPARE(reshaped.layers,fixed.layers);QCOMPARE(reshaped.nonPhysicalSlots,fixed.nonPhysicalSlots);
@@ -2129,7 +2141,7 @@ void EditorTest::componentFolderSetup()
     auto* page=window.findChild<ComponentEditorPage*>("componentEditorPage"); QVERIFY(page);
     auto* message=page->findChild<QLabel*>("componentMessage");
     page->findChild<QPushButton*>("componentNew")->click();
-    page->findChild<QPushButton*>("componentShapeFan")->click();
+    page->findChild<QPushButton*>("componentShapeRing")->click();
     page->findChild<QPushButton*>("componentSave")->click();
     QCOMPARE(prompts,1);
     QCOMPARE(suggested,QDir(QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation)).filePath("Lighting Studio/Components"));
@@ -2377,7 +2389,7 @@ void EditorTest::bentStripsStayStrips()
     // Owner report 2026-12-01: another shape for a strip showed an SVG drawing. The NV5 strip (PSU shrouds) became the
     // generic symbol; a part of the Strips category became one strip stretched over the whole area in Layout and Devices.
     const auto parts=shippedCatalog();
-    for(const auto* id:{"phanteks.nv5mk2.internal-strip","generic.strip.8"}) for(const auto shape:{DraftShape::LShape,DraftShape::UShape,DraftShape::Ring,DraftShape::Matrix}) {
+    for(const auto* id:{"phanteks.nv5mk2.internal-strip","generic.strip.8"}) for(const auto shape:{DraftShape::LShape,DraftShape::UShape,DraftShape::Ring,DraftShape::Frame,DraftShape::Matrix}) {
         const auto part=withReshaped(ComponentDraft::fromDefinition(parts.value(id)),shape).toDefinitionUnchecked(); QVERIFY(part.positions.size()>=8);
         const auto name=QString("%1 %2").arg(id).arg(int(shape)); const auto body=hardwareBodyBounds(part);
         QVERIFY2(hardwareArtworkCategory(part)=="Strips",qPrintable(name)); QVERIFY2(!hardwareHousingFixed(part),qPrintable(name));
@@ -2432,7 +2444,7 @@ void EditorTest::componentEditorCleanup()
     QTRY_VERIFY(!play->isVisible());
     QVERIFY(window.findChild<QToolButton*>("alignSelection")->isEnabled());
     page->findChild<QPushButton*>("componentNew")->click();
-    page->findChild<QPushButton*>("componentShapeFan")->click();
+    page->findChild<QPushButton*>("componentShapeRing")->click();
     auto* editorCanvas=page->findChild<ComponentCanvas*>(); editorCanvas->selectRows({0,1,2});
     const auto before=page->draft().positions;
     const int undo=page->undoStack()->count();
@@ -2570,7 +2582,7 @@ void EditorTest::undoKeepsIdAndShapeCountFollows()
     ComponentEditorPage page(document,catalog()); page.openLibrary();
     auto* message=page.findChild<QLabel*>("componentMessage");
     page.findChild<QPushButton*>("componentNew")->click();
-    page.findChild<QPushButton*>("componentShapeFan")->click();
+    page.findChild<QPushButton*>("componentShapeRing")->click();
     auto* name=page.findChild<QLineEdit*>("componentName"); name->setText("Renamed"); emit name->editingFinished();
     page.findChild<QPushButton*>("componentSave")->click();
     const auto saved=document.customComponents(); QCOMPARE(saved.size(),1);
@@ -2910,7 +2922,7 @@ void EditorTest::toolIconsAreVector()
     const QStringList names{"add","add-effect","brush","crop","delete","duplicate","ellipse","eraser","eye","eye-off","fill","fit",
         "fullscreen","gradient","grid","help","layer-back","layer-front","layers","line","mirror-h","mirror-v","move","open","pan",
         "particles","path","pencil","pipette","preview-play","preview-stop","rectangle","redo","rotate","save","save-as","search",
-        "select","shape-fan","shape-lshape","shape-matrix","shape-ring","shape-strip","shape-ushape","shapes","sources","undo","wire",
+        "select","shape-frame","shape-lshape","shape-matrix","shape-ring","shape-strip","shape-ushape","shapes","sources","undo","wire",
         "zoom-in","zoom-out"};
     studioToolIcon("add"); // registers the icon resources of the static editor library
     for (const auto& name : names) QVERIFY2(QFile::exists(":/icons/" + (name == "mirror-v" ? QString("mirror-h") : name) + ".svg"), qPrintable(name));
@@ -3783,7 +3795,7 @@ void EditorTest::componentEditor()
     ComponentEditorPage page(document,document.installedCatalog());
     page.resize(1500,860); page.openLibrary("custom.fan"); page.show(); QVERIFY(QTest::qWaitForWindowExposed(&page));
     page.findChild<QSpinBox*>("componentShapeCount")->setValue(12);
-    page.findChild<QPushButton*>("componentShapeFan")->click();
+    page.findChild<QPushButton*>("componentShapeRing")->click();
     QCOMPARE(page.draft().positions.size(),12);
     QVERIFY(page.grab().save(artifactDirectory()+"/component-editor.png"));
     page.findChild<QToolButton*>("componentToolWire")->click();
@@ -8330,7 +8342,7 @@ void EditorTest::matrixRowsAndColumns()
     page.resize(1450,900); QCoreApplication::processEvents();
     QVERIFY(page.grab().save(artifactDirectory()+"/r54-matrix-sliders.png"));
     // Detection on saved parts: every shape is found again, moved LEDs have none.
-    for(const auto shape:{DraftShape::Matrix,DraftShape::Strip,DraftShape::Ring,DraftShape::Fan,DraftShape::LShape,DraftShape::UShape})
+    for(const auto shape:{DraftShape::Matrix,DraftShape::Strip,DraftShape::Ring,DraftShape::Frame,DraftShape::LShape,DraftShape::UShape})
         QVERIFY(detectedShape(withShape(empty,shape,24,5))==shape);
     auto moved=withShape(empty,DraftShape::Matrix,24,5); moved.positions[3].ry()+=.5;
     QVERIFY(!detectedShape(moved));

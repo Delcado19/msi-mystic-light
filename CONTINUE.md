@@ -84,7 +84,7 @@ Branch `feat/lighting-studio-ux-redesign`, PR #10 (draft). GitHub
 holds the branch up to `bd4936c`; later commits are local. PR title and text describe R58;
 all CodeRabbit threads are closed. Working tree clean except the owner's untracked
 `scripts/boot_cpu_trace.ps1` (never commit it). Build: `build\r36-build.cmd`; tests: `build\r36-ctest.cmd` (23 tests,
-all green for R61). Last ZIP: `Downloads\LightingStudio-local-r64.zip` (GS-06-R64). R64: a reshaped strip (NV5, category PSU shrouds) showed the generic SVG symbol, bent Strips a stretched SVG; both use the strip tiles now (`bentStripsStayStrips`; not seen in the owner\'s editor).
+all green for R61). Last ZIP: `Downloads\LightingStudio-local-r65.zip` (GS-06-R65). R65: shape Frame replaces Fan (same points as Ring), owner request. R64: a reshaped strip (NV5, category PSU shrouds) showed the generic SVG symbol, bent Strips a stretched SVG; both use the strip tiles now (`bentStripsStayStrips`; not seen in the owner\'s editor).
 The installer deletes the modules folder before copying, so module interface 1.1 cannot meet an old DLL.
 
 Done 2026-11-28 (details in the sections below and in `git log`):

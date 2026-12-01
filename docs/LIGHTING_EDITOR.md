@@ -600,7 +600,8 @@ workspaces or closing the window.
   Rotate 90° (R), Delete (Del), grid (G), wire path (P), zoom (+ / - / 0), Help (?).
   Ctrl+Z / Ctrl+Y undo and redo every finished gesture; Ctrl+A selects all.
 - **Properties** (right): Device (name, manufacturer, category, ID), Shape
-  (Matrix, Strip, Ring, Fan, L-Shape, U-Shape; the LEDs field opens at the part's own
+  (Matrix, Strip, Ring, Frame, L-Shape, U-Shape; Frame goes once around a square, clockwise from the top left, and
+  replaced Fan, which placed the LEDs like Ring (owner request 2026-12-01; the Category field makes a part a fan); the LEDs field opens at the part's own
   count, which arranges the existing LEDs and keeps their wiring; another count replaces
   all LEDs; the highlighted button is the part's current shape, none when its LEDs follow no
   shape; **Rows** and **Columns** (slider and number) appear for Matrix only and follow each
