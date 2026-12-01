@@ -620,9 +620,11 @@ static QImage renderClippedBaseEffect(const EffectLayer& layer, double seconds, 
         path = horizontal.united(vertical); break;
     }
     case EffectKind::Moon: {
-        QPainterPath disc, cutout;
-        disc.addEllipse(QRectF(-0.5, -0.5, 1, 1)); cutout.addEllipse(QRectF(-0.15, -0.6, 1, 1));
-        path = disc.subtracted(cutout); break;
+        // Half a circle and, as the terminator, half an ellipse of .65 its width (measured in a photo); lit on the left
+        // like the waning moon, the crescent in the middle of the frame.
+        path.moveTo(0.25, -0.5);
+        path.arcTo(QRectF(-0.25, -0.5, 1, 1), 90, 180);
+        path.arcTo(QRectF(-0.075, -0.5, 0.65, 1), 270, -180); path.closeSubpath(); break;
     }
     default: throw std::invalid_argument("Effect is not a shape");
     }

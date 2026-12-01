@@ -206,6 +206,7 @@ turns yellow, so that red has one meaning.
 Also waiting: rotate cursor, its arrow head at the bottom is not clear enough (owner, low priority); Layout artwork at 40 %
 brightness instead of 60 %, now with the LED strip (built, editor and output_ui suites green, not packaged; owner 18:55). Measured in the owner's R58 screenshot: keyboard, fan and mouse photos have 0.54-0.64 of the photo's
 brightness, so the 60 % are applied; the strip was not dimmed.
+Built after R65, not packaged: Moon has the form of a real moon photo (terminator half an ellipse) in the middle of its frame (owner 2026-12-01).
 Undecided: Devices page rebuild (one list, one action bar), one name per device, recognizable disabled menu entries,
 stopping a single device, output states in the portable editor's Devices list.
 

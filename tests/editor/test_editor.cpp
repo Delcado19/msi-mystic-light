@@ -280,6 +280,7 @@ private slots:
     void attachComponentDialog();
     void attachQuickCreate();
     void stripFixedTiles();
+    void moonIsCentred();
     void bentStripsStayStrips();
     void componentEditorCleanup();
     void libraryReviewFixes();
@@ -2382,6 +2383,23 @@ void EditorTest::stripFixedTiles()
     QTest::mouseClick(canvas.viewport(),Qt::LeftButton,Qt::NoModifier,canvas.mapFromScene(QPointF(2*kStripTile,1.5)*ComponentCanvas::unit));
     QCOMPARE(draft.positions.size(),17);
     QVERIFY(QLineF(draft.positions.last(),QPointF(16*kStripTile,0)).length()<1e-9);
+}
+
+void EditorTest::moonIsCentred()
+{
+    // Owner report 2026-12-01: the crescent hung in the left of its frame with two different horns. Measured in a
+    // reference photo: half a circle outside, half an ellipse with .65 of its width inside, horns at the poles.
+    auto moon=layer(Qt::white); moon.effect=EffectKind::Moon; moon.center={320,200}; moon.extent={300,300};
+    LightingState state; state.layers={moon}; const auto image=LightingDocument::render(state,0); QVERIFY(image.save(artifactDirectory()+"/moon.png"));
+    int left=640,right=-1,top=400,bottom=-1;
+    for(int y=0;y<400;++y) for(int x=0;x<640;++x) {
+        QVERIFY(qAbs(qGray(image.pixel(x,y))-qGray(image.pixel(x,399-y)))<=8); // upper and lower horn alike
+        if(qGray(image.pixel(x,y))>5) {left=std::min(left,x); right=std::max(right,x); top=std::min(top,y); bottom=std::max(bottom,y); } // the horns end thinner than a pixel
+    }
+    QVERIFY2(qAbs(left+right-639)<=4 && qAbs(top+bottom-399)<=2,qPrintable(QString("%1-%2 %3-%4").arg(left).arg(right).arg(top).arg(bottom)));
+    QVERIFY2(qAbs(right-left-150)<=3 && bottom-top>285,qPrintable(QString("%1x%2").arg(right-left).arg(bottom-top)));
+    const auto lit=[&](int y) { int count=0; for(int x=0;x<640;++x) count+=qGray(image.pixel(x,y))>127; return count; };
+    QVERIFY2(qAbs(lit(200)-52)<=2 && qAbs(lit(110)-42)<=2,qPrintable(QString("%1 %2").arg(lit(200)).arg(lit(110))));
 }
 
 void EditorTest::bentStripsStayStrips()
