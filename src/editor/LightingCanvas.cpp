@@ -483,6 +483,8 @@ void LightingCanvas::paintCanvas(QPainter& painter, Part part)
             painter.setPen(QPen(QColor("#a9c2ff"), 1 / zoom_));
             painter.drawLine(start_, last_);
         }
+        // Frames and handles of an effect larger than the canvas reach beyond it (owner request 2026-12-01).
+        painter.setClipRect(QRectF(canvasPoint(contentRect().topLeft()),canvasPoint(contentRect().bottomRight())));
         if(!maskTarget_ && selections().size()<=1 && (drawingTool_==Tool::Gradient || drawingTool_==Tool::Move)) for(const auto& stored:document_.state().layers) if(stored.id==selected_ && ((isGradient(stored.effect) && (drawingTool_==Tool::Gradient || !isPattern(stored.effect))) || stored.gradientFill)) {
             const auto& layer=workingEffect_ ? *workingEffect_ : stored;
             const auto endpoints=gradientEndpoints(layer,seconds_); const auto a=endpoints.first,b=endpoints.second;

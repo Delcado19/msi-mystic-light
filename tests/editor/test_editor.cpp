@@ -281,6 +281,7 @@ private slots:
     void attachQuickCreate();
     void stripFixedTiles();
     void moonIsCentred();
+    void gripsBeyondTheCanvas();
     void bentStripsStayStrips();
     void componentEditorCleanup();
     void libraryReviewFixes();
@@ -2400,6 +2401,24 @@ void EditorTest::moonIsCentred()
     QVERIFY2(qAbs(right-left-150)<=3 && bottom-top>285,qPrintable(QString("%1x%2").arg(right-left).arg(bottom-top)));
     const auto lit=[&](int y) { int count=0; for(int x=0;x<640;++x) count+=qGray(image.pixel(x,y))>127; return count; };
     QVERIFY2(qAbs(lit(200)-52)<=2 && qAbs(lit(110)-42)<=2,qPrintable(QString("%1 %2").arg(lit(200)).arg(lit(110))));
+}
+
+void EditorTest::gripsBeyondTheCanvas()
+{
+    // Owner request 2026-12-01: the handles of an effect larger than the canvas were cut off at its edge.
+    LightingDocument document(catalog()); const auto id=document.addLayer(EffectKind::Plasma);
+    document.edit("size",[](auto& s){s.layers[0].center={320,200};s.layers[0].extent={900,560};});
+    LightingCanvas canvas(document,LightingCanvas::Context::Effects); canvas.resize(1000,720); canvas.show(); QVERIFY(QTest::qWaitForWindowExposed(&canvas));
+    canvas.fitToView(); canvas.zoomBy(.6); QCoreApplication::processEvents();
+    canvas.select({}); const auto without=canvas.grab().toImage();
+    canvas.select(id); const auto with=canvas.grab().toImage();
+    const auto differs=[&](QPointF world) { const auto p=(canvas.viewportPoint(world)*with.devicePixelRatio()).toPoint(); int n=0; for(int y=-6;y<=6;++y) for(int x=-6;x<=6;++x) n+=with.pixel(p+QPoint(x,y))!=without.pixel(p+QPoint(x,y)); return n; };
+    for(const QPointF corner:{QPointF(-130,-80),QPointF(770,-80),QPointF(770,480),QPointF(-130,480)}) QVERIFY2(differs(corner)>30,qPrintable(QString("%1,%2: %3").arg(corner.x()).arg(corner.y()).arg(differs(corner))));
+    QVERIFY(differs({320,-80})>0 && differs({-130,200})>0); // frame and rotation line
+    QCOMPARE(differs({-220,200}),0); // nothing else out there
+    const auto corner=canvas.viewportPoint({770,480}).toPoint();
+    QTest::mousePress(&canvas,Qt::LeftButton,Qt::NoModifier,corner); QTest::mouseMove(&canvas,corner-QPoint(40,25)); QTest::mouseRelease(&canvas,Qt::LeftButton,Qt::NoModifier,corner-QPoint(40,25));
+    QVERIFY2(document.state().layers[0].extent.width()<880,qPrintable(QString::number(document.state().layers[0].extent.width())));
 }
 
 void EditorTest::bentStripsStayStrips()
