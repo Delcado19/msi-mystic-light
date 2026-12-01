@@ -43,7 +43,8 @@ private slots:
     void initTestCase()
     {
 #ifdef Q_OS_WIN
-        QRhiD3D11InitParams params; rhi_.reset(QRhi::create(QRhi::D3D11,&params,QRhi::PreferSoftwareRenderer));
+        QRhiD3D11InitParams params; // GPU_TEST_HARDWARE=1 uses a real card, QT_D3D_ADAPTER_INDEX selects which one.
+        rhi_.reset(QRhi::create(QRhi::D3D11,&params,qEnvironmentVariableIsSet("GPU_TEST_HARDWARE") ? QRhi::Flags{} : QRhi::PreferSoftwareRenderer));
 #endif
         if(!rhi_) QSKIP("no software QRhi device on this system");
         qInfo("device: %s",rhi_->driverInfo().deviceName.constData());
