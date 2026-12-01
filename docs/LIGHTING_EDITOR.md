@@ -274,7 +274,8 @@ projects without the setting load with the option off.
 ## Effects and direct tools
 
 Available sources: Static Color; Linear, Radial and Conical Gradient; Stripes;
-Waves; Circle, Ring, Star, Heart, Triangle, Hexagon, Diamond, Cross, Moon;
+Waves; Circle, Ring, Star, Heart, Triangle, Hexagon, Diamond, Cross, Moon (a crescent measured in a photo:
+half a circle and half an ellipse, lit on the left, in the middle of its frame; 2026-12-01);
 Image; Particle Rain, Particle Orbit, Fireflies and Particle Burst;
 Gradient Pinwheel, Spiral, Visor, Sine Wave, DNA, Pixel Fill, Voronoi, Fireplace,
 Radar, Fireworks, Plasma and Ripples. Multizone is a four-source editor template.
@@ -339,7 +340,8 @@ Select Move, then drag inside the selected source's yellow frame to
 move it. Dragging one of the four corner grips keeps the opposite corner fixed and the aspect
 ratio unchanged; hold Shift to change width and height freely, Alt to resize about the center
 (both together combine). The modifier is read while dragging. The external circular grip
-rotates. Direct gestures pause/reset the preview clock before editing. Numeric
+rotates. Frames and grips of a source larger than the canvas reach beyond it (owner request
+2026-12-01); zoom out when a corner lies outside the window. Direct gestures pause/reset the preview clock before editing. Numeric
 center, width, height and rotation provide keyboard-accessible alternatives.
 Positive rotation is clockwise. Static Color covers the canvas and has no
 spatial handles. Effect geometry does not move Layout components. Escape/tab
@@ -416,6 +418,15 @@ The speed value advances normalized path phase by speed/200 cycles per second.
 The seed and absolute time determine every frame, independently of playback
 history. Changing a seed changes the pattern. Particles have no hardware I/O.
 
+**Glow** (0..60 canvas pixels, slider to 40; Rain, Orbit, Fireflies, Burst and Starfield) turns each particle
+into a soft light with a tail: lights add up, the palette runs along a particle's life or path, and an LED
+brightens and fades instead of being hit for one or two frames (owner request 2026-12-01). Measured with three
+simulated 16-LED fans for a minute at 30 frames, default values: an LED was lit 0.7 to 2.5 % of the time without
+and 36 to 92 % with glow. New sources start with 16 and their own palette; sources saved before keep 0, the hard
+dots. Fireworks and Lightning draw their own glow. The LEDs are computed from the formula alone (500 LEDs 0.1 ms
+instead of 0.7 to 1.1 ms); the GPU preview shows a picture of half the resolution from the processor (1.8 to
+4.4 ms of processor time a frame, hard dots 0.6 to 1.1; trails take seven such pictures). Simulated only, no fan was watched.
+
 The test suite logs the mean composed frame time for a 400-particle layer with
 seven trail samples. This is a local performance measurement, not a 30 fps
 promise for 64 simultaneously animated layers. Playback skips stale time steps
@@ -460,7 +471,8 @@ objects copies only intensity and color animation when Chase is the source or th
 ## Project files and boundaries
 
 Current `.lighting.json` files use schema 25 for component references and
-schema 26 when a Chase source is present. Project files store placement IDs,
+schema 26 when a Chase source is present, 27 when a source has particle glow (an older
+editor or service rejects that file instead of showing hard dots). Project files store placement IDs,
 component references, transforms, wiring and effects including PNG masks and
 images. Opening earlier layouts migrates embedded component definitions into the
 user library. Identical definitions are reused. ID collisions preserve both

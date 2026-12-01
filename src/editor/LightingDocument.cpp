@@ -241,6 +241,14 @@ static EffectLayer makeSource(EffectKind effect,const QUuid& parent={})
     if(effect==EffectKind::Lightning) {layer.color=QColor("#7e9dff");layer.secondaryColor=Qt::white;}
     if(effect==EffectKind::Starfield) {layer.color=QColor("#e5f0ff");layer.secondaryColor=QColor("#6b8fd9");}
     if(effect==EffectKind::Fireworks) {layer.color=QColor("#ffd36b");layer.secondaryColor=QColor("#ff4f70");}
+    if(canGlow(effect)) {
+        layer.particleGlow=newParticleGlow;
+        layer.gradientColors=effect==EffectKind::Starfield ? QVector<QColor>{QColor("#0818a0"),QColor("#5a1cff"),QColor("#d02cff"),QColor("#20d0ff"),QColor("#ffffff")}
+            : effect==EffectKind::Rain ? QVector<QColor>{QColor("#1b3cff"),QColor("#20d0ff"),QColor("#b8fff2")}
+            : effect==EffectKind::Orbit ? QVector<QColor>{QColor("#ff2f6e"),QColor("#ff9a3c"),QColor("#8a3cff")}
+            : effect==EffectKind::Fireflies ? QVector<QColor>{QColor("#37ff7a"),QColor("#d8ff3c"),QColor("#ffc23c")}
+            : QVector<QColor>{QColor("#ffffff"),QColor("#ffe078"),QColor("#ff5a2c"),QColor("#a01cff")};
+    }
     layer.mask = LightingDocument::whiteMask();
     return layer;
 }
@@ -1020,6 +1028,9 @@ void LightingDocument::save(const QString& fileName, bool markClean, const Light
     validateChannelAssignments(saved, profiles_);
     for (const auto& assignment : saved.assignments) assignments.append(channelAssignmentJson(assignment));
     const bool chase = std::any_of(saved.layers.cbegin(),saved.layers.cend(),[](const auto& layer) { return layer.effect==EffectKind::Chase; });
+    // Version 27 adds glowing particles; an older service must reject them rather than show hard dots.
+    const bool glow = std::any_of(saved.layers.cbegin(),saved.layers.cend(),[](const auto& layer) { return layer.particleGlow>0; });
+    const int schema = glow ? 27 : chase ? 26 : 0; // 0: no parameter newer than 22
     // The older full-catalog format embeds the shipped parts too; past 256 entries load() rejects it, so such a
     // project uses the reference format (CodeRabbit PR #10: 213 shipped + 50 own parts could not be reopened).
     const bool references = !libraryPath_.isEmpty() || playbackDefinitions || chase || saved.components.size() > 256;
@@ -1066,7 +1077,7 @@ void LightingDocument::save(const QString& fileName, bool markClean, const Light
             if (!layer.image.save(&imageBuffer, "PNG")) throw std::runtime_error("Could not encode image");
         }
         QJsonObject advanced;
-        for (const auto& parameter : advancedParameters()) if (chase || parameter.schemaVersion<26) advanced.insert(parameter.id, layer.*(parameter.member));
+        for (const auto& parameter : advancedParameters()) if (parameter.schemaVersion<26 || (parameter.schemaVersion<=schema && schema>=26)) advanced.insert(parameter.id, layer.*(parameter.member));
         QJsonArray cycle;
         for (const auto& color : layer.colorCycle) cycle.append(color.name(QColor::HexArgb));
         QJsonArray cyclePositions; for(double position:layer.colorCyclePositions) cyclePositions.append(position);
@@ -1107,7 +1118,7 @@ void LightingDocument::save(const QString& fileName, bool markClean, const Light
     // Version 24 adds opt-in frame clipping (PR #9 review); older hosts must reject rather than render unclipped.
     const bool clipped = std::any_of(saved.layers.cbegin(), saved.layers.cend(), [](const auto& layer) { return layer.clipToFrame; });
     // Schema 25 resolves component IDs from built-ins and the user's separate library.
-    QJsonObject project{{"schemaVersion", chase ? 26 : references ? 25 : clipped ? 24 : sharedPositions ? 23 : 22}, {"width", 640}, {"height", 400},
+    QJsonObject project{{"schemaVersion", schema>=26 ? schema : references ? 25 : clipped ? 24 : sharedPositions ? 23 : 22}, {"width", 640}, {"height", 400},
         {"layers", layers}, {"placements", placements}, {"assignments", assignments}};
     if (!references || !components.isEmpty()) project.insert("components", components);
     const auto bytes = QJsonDocument(project).toJson();
@@ -1130,7 +1141,7 @@ void LightingDocument::load(const QString& fileName, const QJsonArray& playbackD
     const auto root = parsed.object();
     const double schema = root.value("schemaVersion").toDouble(-1);
     if (error.error != QJsonParseError::NoError || !parsed.isObject() ||
-        (schema != 1 && schema != 2 && schema != 3 && schema != 4 && schema != 5 && schema != 6 && schema != 7 && schema != 8 && schema != 9 && schema != 10 && schema != 11 && schema != 12 && schema != 13 && schema != 14 && schema != 15 && schema != 16 && schema != 17 && schema != 18 && schema != 19 && schema != 20 && schema != 21 && schema != 22 && schema != 23 && schema != 24 && schema != 25 && schema != 26) || root.value("width").toDouble(-1) != 640 ||
+        (schema != 1 && schema != 2 && schema != 3 && schema != 4 && schema != 5 && schema != 6 && schema != 7 && schema != 8 && schema != 9 && schema != 10 && schema != 11 && schema != 12 && schema != 13 && schema != 14 && schema != 15 && schema != 16 && schema != 17 && schema != 18 && schema != 19 && schema != 20 && schema != 21 && schema != 22 && schema != 23 && schema != 24 && schema != 25 && schema != 26 && schema != 27) || root.value("width").toDouble(-1) != 640 ||
         root.value("height").toDouble(-1) != 400 || !root.value("layers").isArray() || !root.value("placements").isArray())
         throw std::invalid_argument("Invalid lighting document header");
     const auto layerArray = root.value("layers").toArray();

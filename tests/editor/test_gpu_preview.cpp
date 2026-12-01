@@ -111,6 +111,7 @@ private slots:
             add("warp and intensity",[](auto& l){l.warp=24;l.warpY=13;l.pulse=.7;l.breathe=.3;l.transparency=20;l.blend=LayerBlend::Screen;});
             add("linked mask with warp",[&](auto& l){l.mask=painted.mask;l.maskLinked=true;l.spin=20;l.warp=18;});
             add("trails",[](auto& l){l.trails=1.2;l.spin=40;});
+            if(canGlow(kind)) { add("glow",[](auto& l){l.particleGlow=newParticleGlow;}); add("glow across the edge",[](auto& l){l.particleGlow=10;l.center={40,390};l.rotation=25;l.warp=12;}); }
             add("color animation",[](auto& l){l.cycleRate=.4;l.hueShift=70;});
         }
         auto wrapped=layer(EffectKind::Plasma); wrapped.clipToFrame=true; wrapped.center={5,5}; wrapped.extent={300,200}; row("clip to frame across the edge",{layer(EffectKind::Waves),wrapped},2);

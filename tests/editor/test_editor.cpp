@@ -281,6 +281,7 @@ private slots:
     void attachQuickCreate();
     void stripFixedTiles();
     void moonIsCentred();
+    void glowingParticles();
     void gripsBeyondTheCanvas();
     void bentStripsStayStrips();
     void componentEditorCleanup();
@@ -2419,6 +2420,60 @@ void EditorTest::gripsBeyondTheCanvas()
     const auto corner=canvas.viewportPoint({770,480}).toPoint();
     QTest::mousePress(&canvas,Qt::LeftButton,Qt::NoModifier,corner); QTest::mouseMove(&canvas,corner-QPoint(40,25)); QTest::mouseRelease(&canvas,Qt::LeftButton,Qt::NoModifier,corner-QPoint(40,25));
     QVERIFY2(document.state().layers[0].extent.width()<880,qPrintable(QString::number(document.state().layers[0].extent.width())));
+}
+
+void EditorTest::glowingParticles()
+{
+    // Owner request 2026-12-01: hard particles hit an LED for one or two frames and looked like gray flicker. Glow is on for
+    // new sources and off in older projects.
+    QCOMPARE(EffectLayer{}.particleGlow,0.0);
+    QVector<QPoint> leds; for(const QPoint center:{QPoint(130,110),QPoint(320,235),QPoint(520,130)})
+        for(int i=0;i<16;++i) leds.append(center+QPoint(qRound(26*std::cos(i*.3926990817)),qRound(26*std::sin(i*.3926990817))));
+    leds.append({-1,-1});
+    QTemporaryDir dir;
+    for(const auto kind:{EffectKind::Rain,EffectKind::Orbit,EffectKind::Fireflies,EffectKind::Burst,EffectKind::Starfield}) {
+        const auto name=effectDefinition(kind).label;
+        auto source=LightingDocument::effectDefaults(kind); source.extent={640,400}; QCOMPARE(source.particleGlow,newParticleGlow);
+        auto hard=source; hard.particleGlow=0;
+        int jumps[2]{},lit[2]{}; QVector<QRgb> before[2];
+        for(int frame=0;frame<300;++frame) for(int glow=0;glow<2;++glow) {
+            const auto atlas=renderEffectPoints(glow ? source : hard,leds,5+frame/30.0); QVector<QRgb> now(leds.size());
+            for(int i=0;i<leds.size();++i) {
+                now[i]=reinterpret_cast<const QRgb*>(atlas.constScanLine(0))[i]; const int brightest=std::max({qRed(now[i]),qGreen(now[i]),qBlue(now[i])});
+                QVERIFY(brightest<=qAlpha(now[i])); // premultiplied
+                lit[glow]+=brightest>8;
+                if(frame) jumps[glow]+=std::max({qAbs(qRed(now[i])-qRed(before[glow][i])),qAbs(qGreen(now[i])-qGreen(before[glow][i])),qAbs(qBlue(now[i])-qBlue(before[glow][i]))})>85;
+            }
+            QCOMPARE(now.last(),0u); before[glow]=now;
+        }
+        QVERIFY2(lit[1]>5*lit[0] && jumps[1]*5<jumps[0],qPrintable(QString("%1: lit %2 -> %3, jumps %4 -> %5").arg(name).arg(lit[0]).arg(lit[1]).arg(jumps[0]).arg(jumps[1])));
+        // LEDs read what the picture shows, also across the edge, turned and distorted; the frame is reproducible.
+        auto moved=source; moved.center={30,390}; moved.rotation=25; moved.extent={300,200};
+        auto distorted=source; distorted.warp=20; distorted.warpY=9; distorted.trails=.3;
+        for(const auto& layer:{source,moved,distorted}) {
+            const auto picture=renderEffect(layer,3.7),atlas=renderEffectPoints(layer,leds,3.7); QCOMPARE(picture,renderEffect(layer,3.7));
+            for(int i=0;i+1<leds.size();++i) QCOMPARE(reinterpret_cast<const QRgb*>(atlas.constScanLine(0))[i],reinterpret_cast<const QRgb*>(picture.constScanLine(leds[i].y()))[leds[i].x()]);
+        }
+        auto frozen=source; frozen.particleSpeed=0; QCOMPARE(renderEffect(frozen,0),renderEffect(frozen,10));
+        auto clear=source; for(auto& color:clear.gradientColors) color.setAlpha(0); QImage empty(640,400,QImage::Format_ARGB32_Premultiplied); empty.fill(Qt::transparent); QCOMPARE(renderEffect(clear,3.7),empty);
+        // Project file: 27 with glow (no Chase in it), as before without; an older number with glow keeps the hard dots.
+        LightingDocument document(catalog()); document.addLayer(kind); const auto path=dir.filePath(effectDefinition(kind).id+".json"); document.save(path);
+        const auto read=[&] { QFile file(path); if(!file.open(QIODevice::ReadOnly)) return QJsonObject{}; return QJsonDocument::fromJson(file.readAll()).object(); };
+        auto json=read(); QCOMPARE(json.value("schemaVersion").toInt(),27);
+        LightingDocument loaded(catalog()); loaded.load(path); QCOMPARE(loaded.state().layers[0].particleGlow,newParticleGlow); QCOMPARE(loaded.render(2),document.render(2));
+        auto layers=json.value("layers").toArray(); auto first=layers[0].toObject(); auto advanced=first.value("advanced").toObject(); advanced.remove("particleGlow"); first["advanced"]=advanced; layers[0]=first; json["layers"]=layers;
+        { QFile file(path); QVERIFY(file.open(QIODevice::WriteOnly)); file.write(QJsonDocument(json).toJson()); }
+        QVERIFY_EXCEPTION_THROWN(loaded.load(path),std::invalid_argument); // 27 without its parameter
+        document.edit("off",[](auto& s){s.layers[0].particleGlow=0;}); document.save(path); QCOMPARE(read().value("schemaVersion").toInt(),22);
+        LightingDocument old(catalog()); old.load(path); QCOMPARE(old.state().layers[0].particleGlow,0.0);
+    }
+    for(const auto kind:{EffectKind::Fireworks,EffectKind::Lightning}) { auto source=LightingDocument::effectDefaults(kind); QCOMPARE(source.particleGlow,0.0); const auto plain=renderEffect(source,.1); source.particleGlow=20; QCOMPARE(renderEffect(source,.1),plain); }
+    auto invalid=LightingDocument::effectDefaults(EffectKind::Rain); invalid.particleGlow=61; QVERIFY_EXCEPTION_THROWN(validateEffect(invalid),std::invalid_argument);
+    LightingWindow window(catalog(),[]{return QVector<ProfileCandidate>{};}); window.resize(1440,960); addEffect(window,EffectKind::Starfield); window.show(); QVERIFY(QTest::qWaitForWindowExposed(&window));
+    auto* glow=window.findChild<QDoubleSpinBox*>("particleGlow"); QVERIFY(glow->isVisible()); QCOMPARE(glow->value(),newParticleGlow);
+    glow->setValue(8); QCOMPARE(window.document().state().layers[0].particleGlow,8.0);
+    addEffect(window,EffectKind::Fireworks); QVERIFY(!glow->isVisible());
+    window.document().history()->setClean();
 }
 
 void EditorTest::bentStripsStayStrips()
@@ -5060,7 +5115,7 @@ void EditorTest::effectPersistenceAndLegacy()
     for (const auto& definition : effectDefinitions()) if(definition.kind!=EffectKind::Paint && definition.kind!=EffectKind::Rectangle && definition.kind!=EffectKind::Chase && !isPattern(definition.kind)) document.addLayer(definition.kind);
     document.edit("Set gradient colors", [](LightingState& state) {
         state.layers[1].color = Qt::red; state.layers[1].secondaryColor = Qt::blue;
-        for (auto& layer : state.layers) if (isParticle(layer.effect)) layer.visible = false;
+        for (auto& layer : state.layers) if (isParticle(layer.effect)) { layer.visible = false; layer.particleGlow = 0; } // glow needs schema 27
         state.layers[1].rotation = 35; state.layers[1].center = {200, 100};
     });
     document.save(path);

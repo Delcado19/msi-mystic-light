@@ -38,6 +38,7 @@ struct EffectLayer {
     double driftX = 0, driftY = 0, zoom = 0, warp = 0, breathe = 0, trails = 0, cycleRate = 0;
     double warpY = 0; // Vertical displacement; zero disables this axis independently.
     double particleCount = 80, particleSeed = 1, particleSpeed = 60, particleSize = 3;
+    double particleGlow = 0; // Schema 27: soft light around each particle, canvas pixels; zero keeps the hard dots of older projects.
     QVector<QColor> colorCycle{Qt::red, Qt::green, Qt::blue};
     QVector<double> colorCyclePositions; // Empty preserves evenly spaced timing from schemas 1..14.
     double patternSpeed=.25, patternWidth=.08, patternAmplitude=.25;

@@ -83,7 +83,7 @@
 
 namespace {
 // R3: shared LED outputs and Header settings redesign. R4: aligned rows, Space panning, layers-only drawing options, logo right, auto-fit follows edits. R5: saved layouts no longer move the logo left; undistorted effect area covering all housings; numbered keys. R6: menu cleanup, one unit per wheel notch, trimmed larger logo. R7: audit fixes (PawnIO path, HID padding, Apex 3, service idle, resume reconnect, installer). R9: identify flash, shared-aware LED counts, LED column and component ranges. R10: service survives hung device opens, conflict dialog checks every discovered device. R11: UAC stop per process, outputs reinitialized after a conflict stop. R12: CodeRabbit review fixes (probe-gated opening, physical device match, installer results). R13: exited family members count as stopped. R14: scan deadline, stale writer filter. R15: 12 s scan deadline, stale scan results rejected. R16: gray stops take a hue, live drag output, menus only where they act, sorted effect library. R17: edits stream during a drag without a rescan, Tools hidden in Devices, effect categories as submenus. R18: canvas drags stream live, menus show only what acts in the current view. R19: no 5 s rescan while all outputs run, output stalls logged. R20: presence check off the output thread (150 ms LED freeze each second). R21: uninstaller backs up user files, never kills the editor. R22: tray icon and name, Layout menu without Add components. R23: product name Lighting Studio for settings and session data. R24: CodeRabbit fixes for PR #3, picker keeps the color on an outside click, Return applies.
-constexpr auto studioBuildId="GS-06-R66";
+constexpr auto studioBuildId="GS-06-R67";
 void setEffectControlRange(QDoubleSpinBox* field,double minimum,double maximum,double current)
 {
     // Keep legacy values visible without rewriting projects; sliders use only the practical range.
@@ -108,6 +108,7 @@ QPair<double,double> practicalEffectRange(const EffectParameter& parameter,Effec
     if(id=="breathe" || id=="cycleRate" || id=="trails") return {0,1};
     if(id=="particleCount" || id=="particleSpeed") return {parameter.minimum,200};
     if(id=="particleSize") return {1,20};
+    if(id=="particleGlow") return {0,40};
     return {parameter.minimum,parameter.maximum};
 }
 class PreviewDivider final : public QSplitterHandle {
@@ -1202,9 +1203,9 @@ LightingWindow::LightingWindow(ComponentCatalog catalog,
          value->setKeyboardTracking(false); advanced_.append(value);
         const auto id=parameter.id;value->setProperty("defaultValue",EffectLayer{}.*parameter.member);
         value->setDisplayUnit(id=="trails" ? 1000 : id=="breathe" || id=="cycleRate" || id=="patternSpeed" ? 60 : id=="particleSpeed" ? .3 : 1,
-            id=="trails" ? " ms" : id=="breathe" || id=="cycleRate" || id=="particleSpeed" || id=="patternSpeed" ? " /min" : id=="driftX" || id=="driftY" ? " px/s" : id=="zoom" ? " %" : id=="warp" || id=="particleSize" ? " px" : "");
+            id=="trails" ? " ms" : id=="breathe" || id=="cycleRate" || id=="particleSpeed" || id=="patternSpeed" ? " /min" : id=="driftX" || id=="driftY" ? " px/s" : id=="zoom" ? " %" : id=="warp" || id=="particleSize" || id=="particleGlow" ? " px" : "");
         if(parameter.id=="breathe" || parameter.id=="cycleRate")value->setProperty("slowRange",true);
-        const bool primary=parameter.id=="particleCount" || parameter.id=="particleSpeed" || parameter.id=="particleSize";
+        const bool primary=parameter.id=="particleCount" || parameter.id=="particleSpeed" || parameter.id=="particleSize" || parameter.id=="particleGlow";
         if (id.startsWith("chase")) {
             value->setDecimals(id=="chaseSpeed" ? 1 : 0);
             if (id=="chaseReverse") {
@@ -2948,7 +2949,7 @@ void LightingWindow::refreshProperties()
                 if(auto* field=qobject_cast<QWidget*>(advanced_[i]->property("visibilityContainer").value<QObject*>())) {field->setToolTip(help);for(auto* slider:field->findChildren<QSlider*>())slider->setToolTip(help);}
                 if(auto* labelWidget=qobject_cast<QLabel*>(advanced_[i]->property("parameterLabel").value<QObject*>())) {labelWidget->setText(label);labelWidget->setToolTip(help);}
             }
-            advanced_[i]->setProperty("defaultValue",id=="patternSpeed" ? defaults.patternSpeed : id=="particleCount" ? defaults.particleCount : id=="patternSites" ? defaults.patternSites : EffectLayer{}.*(parameters[i].member));
+            advanced_[i]->setProperty("defaultValue",id=="patternSpeed" ? defaults.patternSpeed : id=="particleCount" ? defaults.particleCount : id=="patternSites" ? defaults.patternSites : id=="particleGlow" && canGlow(selected->effect) ? newParticleGlow : EffectLayer{}.*(parameters[i].member));
             if(id=="particleCount" || id=="particleSpeed" || id=="particleSize") {
                 const QString label=selected->effect==EffectKind::Lightning ? (id=="particleCount" ? "Bolt count" : id=="particleSpeed" ? "Flash rate" : "Bolt width") : parameters[i].label;
                 if(auto* widget=qobject_cast<QLabel*>(advanced_[i]->property("parameterLabel").value<QObject*>()))widget->setText(label);
@@ -2960,7 +2961,7 @@ void LightingWindow::refreshProperties()
                 if(auto* label=qobject_cast<QLabel*>(advanced_[i]->property("parameterLabel").value<QObject*>())){label->setText(text);label->setToolTip(help);}
                 if(auto* field=qobject_cast<QWidget*>(advanced_[i]->property("visibilityContainer").value<QObject*>())){field->setToolTip(help);for(auto* slider:field->findChildren<QSlider*>())slider->setToolTip(help);}
             }
-            bool show = !particle || isParticle(selected->effect);
+            bool show = !particle || (id=="particleGlow" ? canGlow(selected->effect) : isParticle(selected->effect));
             if(id.startsWith("pattern") || id=="fillOrder") {
                 const bool wave=selected->effect==EffectKind::SineWave || selected->effect==EffectKind::Dna;
                 const bool voronoi=selected->effect==EffectKind::Voronoi,fire=selected->effect==EffectKind::Fireplace;

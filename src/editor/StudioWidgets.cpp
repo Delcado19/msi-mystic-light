@@ -509,6 +509,7 @@ void installParameterTooltips(QWidget* root)
         {"particleCount","Number of particles. The editor uses 1 to 200; older projects retain their saved count. More particles require more rendering time."},
         {"particleSeed","Random pattern seed. The same seed and time reproduce the same particle arrangement."},
         {"particleSpeed","Particle movement speed. Zero freezes movement within the effect."},
+        {"particleGlow","Soft light around each particle and its tail, in canvas pixels. About the distance between LEDs or more gives flowing colors; zero draws hard dots."},
         {"particleSize","Particle radius in canvas pixels before effect rotation and scaling."},
         {"previewTime","Absolute preview time in seconds. Editing time pauses playback; it does not change the saved effect."},
         {"effectRepetitions","Number of repeated stripes or waves across the effect width."},
