@@ -81,6 +81,7 @@
 #include <QGraphicsSimpleTextItem>
 #include <QGraphicsScene>
 #include <QtTest>
+#include <QLibrary>
 #include <QScopeGuard>
 #include <stdexcept>
 
@@ -4515,6 +4516,14 @@ void EditorTest::devicesPreviewNeedsNoCanvas()
 void EditorTest::previewRunsAtThirtyFrames()
 {
     // R60 rendered up to 60 frames a second on several threads, 229-247 % of a core; LEDs get at most 30.
+#ifdef Q_OS_WIN
+    // Windows 11 gives a process without a visible window only its 15.6 ms timer tick, so the 16 ms timer of a drag ran at 36
+    // frames. Offscreen there is no visible window: opt out (PROCESS_POWER_THROTTLING_IGNORE_TIMER_RESOLUTION off).
+    using SetInformation=int(__stdcall*)(void*,int,void*,unsigned long);
+    quint32 throttling[3]{1,4,0}; // version, control mask, state mask
+    if(const auto set=reinterpret_cast<SetInformation>(QLibrary::resolve("kernel32","SetProcessInformation")))
+        set(reinterpret_cast<void*>(qintptr(-1)),4,throttling,sizeof(throttling)); // this process, ProcessPowerThrottling
+#endif
     LightingWindow window(catalog(),[]{return QVector<ProfileCandidate>{};},nullptr,{channelProfile()});
     window.show(); QVERIFY(QTest::qWaitForWindowExposed(&window)); window.document().addLayer(EffectKind::Circle);
     window.findChild<QAction*>("workspaceEffects")->trigger(); auto* play=window.findChild<QPushButton*>("playPreview"); play->setChecked(false);
