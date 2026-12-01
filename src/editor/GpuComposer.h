@@ -13,8 +13,8 @@ class QRhiTexture;
 class QRhiResourceUpdateBatch;
 class QRhiShaderResourceBindings;
 
-// The visible layers as GPU parameters, or nothing when any of them needs the CPU renderer. The whole frame then falls
-// back, so a picture never mixes both (stage 1, owner decision 2026-12-01: Pinwheel, Lava Lamp, several layers, warp).
+// The visible layers as GPU steps, or nothing when any of them needs the CPU renderer (shapes, particles, images) or there
+// are too many steps or masks. The whole frame then falls back, so a picture never mixes both.
 std::optional<QVector<GpuEffect>> gpuLayers(const LightingState& state, double seconds);
 
 // One LED in logical pixels of the surface. The size is half its extent; the corner radius makes it a circle or a key.
@@ -40,10 +40,11 @@ public:
     void release();
 private:
     QRhi* rhi_ = nullptr;
-    int stride_ = 0, samples_ = 0, count_ = 0, leds_ = 0, ledCapacity_ = 0;
+    int samples_ = 0, leds_ = 0, ledCapacity_ = 0;
     qint64 numbersKey_ = 0;
-    std::unique_ptr<QRhiTexture> picture_, numbers_;
-    std::unique_ptr<QRhiSampler> sampler_;
+    QVector<qint64> maskKeys_;
+    std::unique_ptr<QRhiTexture> picture_, numbers_, masks_;
+    std::unique_ptr<QRhiSampler> sampler_, maskSampler_;
     std::unique_ptr<QRhiBuffer> ledView_, ledInstances_;
     std::unique_ptr<QRhiShaderResourceBindings> ledBindings_;
     std::unique_ptr<QRhiGraphicsPipeline> ledPipeline_;

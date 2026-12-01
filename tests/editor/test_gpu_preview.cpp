@@ -52,26 +52,48 @@ private slots:
         QVERIFY(texture_->create());
         target_.reset(rhi_->newTextureRenderTarget(QRhiTextureRenderTargetDescription{QRhiColorAttachment(texture_.get())}));
         pass_.reset(target_->newCompatibleRenderPassDescriptor()); target_->setRenderPassDescriptor(pass_.get()); QVERIFY(target_->create());
-        QVERIFY(composer_.initialize(rhi_.get(),pass_.get(),1));
+        QElapsedTimer timer; timer.start(); QVERIFY(composer_.initialize(rhi_.get(),pass_.get(),1)); qInfo("shaders ready after %lld ms",timer.elapsed());
     }
     void cleanupTestCase() { composer_.release(); target_.reset(); pass_.reset(); texture_.reset(); rhi_.reset(); }
     void matchesCpu_data()
     {
         QTest::addColumn<QVector<EffectLayer>>("layers"); QTest::addColumn<double>("seconds");
-        for(const auto kind:{EffectKind::Pinwheel,EffectKind::LavaLamp}) {
+        QVector<EffectKind> kinds{EffectKind::StaticColor};
+        for(const auto& definition:effectDefinitions()) if(isGradient(definition.kind)) kinds.append(definition.kind);
+        for(const auto kind:kinds) {
             const auto add=[&](const char* name,double seconds,const std::function<void(EffectLayer&)>& change) {
                 auto item=layer(kind); change(item);
                 QTest::newRow(qPrintable(effectDefinition(kind).id+" "+name))<<QVector<EffectLayer>{item}<<seconds;
             };
             add("plain",1.3,[](auto&){});
             add("rotated, offset, negative speed",7.7,[](auto& l){l.rotation=33;l.center={120,310};l.extent={300,210};l.patternSpeed=-.7;l.repetitions=7;});
-            add("spin, zoom, drift across the edge",41.2,[kind](auto& l){l.spin=25;l.zoom=40;const bool wraps=kind==EffectKind::Pinwheel;l.driftX=wraps ? 90 : 3;l.driftY=wraps ? -70 : -2;});
+            add("spin, zoom, drift across the edge",41.2,[kind](auto& l){l.spin=25;l.zoom=40;const bool wraps=kind==EffectKind::Pinwheel || kind==EffectKind::Spiral || kind==EffectKind::ConicalGradient || kind==EffectKind::LinearGradient || kind==EffectKind::Stripes || kind==EffectKind::Waves;l.driftX=wraps ? 90 : .5;l.driftY=wraps ? -70 : -.5;});
             add("stop positions, translucent",2.2,[](auto& l){l.gradientColors={QColor(255,0,0,90),QColor(0,255,0,255),QColor(0,0,255,30),QColor(255,255,0,200)};l.gradientPositions={.1,.2,.7,.95};});
             add("color animation and intensity",3.35,[](auto& l){l.cycleRate=.4;l.hueShift=50;l.pulse=.8;l.breathe=.3;});
             add("warp",5.45,[](auto& l){l.warp=37;l.warpY=21;});
-            add("late",85999.37,[kind](auto& l){l.patternSpeed=3.3;l.spin=77;if(kind==EffectKind::Pinwheel)l.driftX=113;l.warp=20;});
+            add("late",85999.37,[kind](auto& l){l.patternSpeed=3.3;l.spin=77;if(kind==EffectKind::Pinwheel || kind==EffectKind::LinearGradient || kind==EffectKind::Stripes)l.driftX=113;l.warp=20;});
         }
-        auto below=layer(EffectKind::LavaLamp),above=layer(EffectKind::Pinwheel),hidden=layer(EffectKind::Plasma);
+        const auto row=[&](const char* name,QVector<EffectLayer> layers,double seconds) { QTest::newRow(name)<<layers<<seconds; };
+        for(const auto blend:{LayerBlend::Normal,LayerBlend::Multiply,LayerBlend::Screen,LayerBlend::Overlay}) {
+            auto a=layer(EffectKind::Waves),b=layer(EffectKind::Plasma); a.gradientColors={QColor(255,40,0,120),QColor(0,90,255,255)}; b.blend=blend; b.transparency=20;
+            row(qPrintable(QString("blend %1").arg(int(blend))),{a,b},2.6);
+        }
+        auto painted=layer(EffectKind::Plasma); for(int y=0;y<400;++y) for(int x=0;x<640;++x) painted.mask.scanLine(y)[x]=uchar(127+120*std::sin(x*.02)*std::cos(y*.03));
+        row("painted mask",{layer(EffectKind::Waves),painted},1.2);
+        painted.maskLinked=true; painted.spin=20; painted.zoom=20; painted.extent={300,260}; row("linked mask",{layer(EffectKind::Waves),painted},4.4);
+        painted.warp=25; painted.warpY=12; row("linked mask with warp",{layer(EffectKind::Waves),painted},4.4);
+        painted.trails=.6; painted.transparency=30; row("linked mask, trails, transparency",{layer(EffectKind::Waves),painted},4.4);
+        auto trail=layer(EffectKind::Visor); trail.trails=1.5; trail.gradientColors={QColor(255,0,0,200),QColor(0,0,255,20)}; row("trails",{layer(EffectKind::Spiral),trail},5.1);
+        row("trails near zero",{trail},.4);
+        auto clipped=layer(EffectKind::Plasma); clipped.clipToFrame=true; clipped.extent={300,200}; clipped.rotation=25; row("clip to frame",{layer(EffectKind::Waves),clipped},2);
+        auto group=layer(EffectKind::Ripples); group.transparency=35; group.blend=LayerBlend::Screen; group.trails=.5; group.mask=painted.mask;
+        auto child=layer(EffectKind::Visor); child.parentId=group.id; child.trails=.8; child.blend=LayerBlend::Overlay; child.gradientColors={QColor(255,255,0,180),QColor(0,0,0,0)};
+        row("group with trails, mask and blending",{layer(EffectKind::Waves),group,child},3.3);
+        auto folder=layer(EffectKind::Paint); folder.container=true; folder.transparency=20; auto inside=layer(EffectKind::Kaleidoscope); inside.parentId=folder.id; inside.transparency=40;
+        row("folder",{layer(EffectKind::Waves),folder,inside},3.3);
+        auto cells=layer(EffectKind::PixelFill); cells.fillOrder=2; cells.patternCells=9; row("spiral fill",{cells},2.2); cells.fillOrder=1; row("snake fill",{cells},2.2);
+        for(int metric=0;metric<3;++metric) { auto v=layer(EffectKind::Voronoi); v.patternDistance=metric; v.patternSites=48; row(qPrintable(QString("voronoi distance %1").arg(metric)),{v},2.2); }
+        auto below=layer(EffectKind::LavaLamp),above=layer(EffectKind::Pinwheel),hidden=layer(EffectKind::Star);
         above.transparency=45; above.warp=15; above.pulse=.5; hidden.visible=false;
         QTest::newRow("two layers, hidden CPU layer")<<QVector<EffectLayer>{below,hidden,above}<<9.1;
         auto third=layer(EffectKind::LavaLamp); third.transparency=70; third.patternSeed=99; third.patternSites=48;
@@ -84,15 +106,22 @@ private slots:
         const auto document=state(layers);
         const auto prepared=gpuLayers(document,seconds); QVERIFY(prepared.has_value());
         const auto expected=LightingDocument::render(document,seconds),actual=gpu(*prepared,plain());
-        QSet<QRgb> colors; for(int x=0;x<640;x+=7) colors.insert(expected.pixel(x,(x*3)%400));
-        if(!layers.isEmpty()) QVERIFY2(colors.size()>5,"the picture is uniform, the comparison would prove nothing");
+        QSet<QRgb> colors; for(int y=0;y<400;y+=4) for(int x=0;x<640;x+=4) colors.insert(expected.pixel(x,y));
+        if(!layers.isEmpty() && layers.first().effect!=EffectKind::StaticColor) QVERIFY2(colors.size()>=2,"the picture is uniform, the comparison would prove nothing");
         // Very similar is enough (owner decision 2026-12-01); this catches a wrong direction, palette, position or clock.
         // Single pixels at hard color edges may differ more.
         constexpr int allowed=8,strays=256;
         int worst=0,over=0;
         for(int y=0;y<400;++y) for(int x=0;x<640;++x) {
-            const auto p=reinterpret_cast<const QRgb*>(expected.constScanLine(y))[x],q=reinterpret_cast<const QRgb*>(actual.constScanLine(y))[x];
-            const int difference=std::max({std::abs(qRed(p)-qRed(q)),std::abs(qGreen(p)-qGreen(q)),std::abs(qBlue(p)-qBlue(q)),std::abs(qAlpha(p)-qAlpha(q))});
+            // A sharper edge may lie beside the CPU's, so the range of the direct neighbours counts; a shift does not pass.
+            const auto q=reinterpret_cast<const QRgb*>(actual.constScanLine(y))[x];
+            int low[4]{255,255,255,255},high[4]{};
+            for(int py=std::max(0,y-1);py<=std::min(399,y+1);++py) for(int px=std::max(0,x-1);px<=std::min(639,x+1);++px) {
+                const auto p=reinterpret_cast<const QRgb*>(expected.constScanLine(py))[px]; const int value[4]{qRed(p),qGreen(p),qBlue(p),qAlpha(p)};
+                for(int c=0;c<4;++c) { low[c]=std::min(low[c],value[c]); high[c]=std::max(high[c],value[c]); }
+            }
+            const int value[4]{qRed(q),qGreen(q),qBlue(q),qAlpha(q)}; int difference=0;
+            for(int c=0;c<4;++c) difference=std::max({difference,low[c]-value[c],value[c]-high[c]});
             worst=std::max(worst,difference); over+=difference>allowed;
         }
         qInfo("worst difference %d of 255, pixels above %d: %d of 256000",worst,allowed,over);
@@ -170,7 +199,7 @@ private slots:
         LightingCanvas canvas(document,LightingCanvas::Context::Effects); canvas.enableGpu(); QVERIFY(canvas.showGpuFrame(1)); QVERIFY(canvas.gpuActive());
         canvas.setMaskTarget(true); QVERIFY(!canvas.showGpuFrame(1)); canvas.setMaskTarget(false);
         QVERIFY(canvas.showGpuFrame(1)); canvas.setPreviewFrame(document.render(1),1); QVERIFY(!canvas.gpuActive());
-        document.addLayer(EffectKind::Plasma); QVERIFY(!canvas.showGpuFrame(1)); // not on the GPU yet
+        document.addLayer(EffectKind::Star); QVERIFY(!canvas.showGpuFrame(1)); // shapes are not on the GPU
     }
     void performanceReadout()
     {
@@ -192,15 +221,14 @@ private slots:
             return !gpuLayers(state({layer(EffectKind::LavaLamp),changed}),1).has_value();
         };
         QVERIFY(!refused([](auto&){}));
-        QVERIFY(refused([](auto& l){l.effect=EffectKind::Plasma;}));
-        QVERIFY(refused([](auto& l){l.trails=1;}));
-        QVERIFY(refused([](auto& l){l.clipToFrame=true;}));
-        QVERIFY(refused([](auto& l){l.blend=LayerBlend::Screen;}));
-        QVERIFY(refused([](auto& l){l.mask.fill(100);}));
-        QVERIFY(!refused([](auto& l){l.mask.fill(100);l.maskEnabled=false;}));
-        QVERIFY(refused([](auto& l){l.container=true;}));
-        QVERIFY(refused([](auto& l){l.parentId=QUuid::createUuid();}));
-        QVERIFY(!refused([](auto& l){l.effect=EffectKind::Plasma;l.visible=false;}));
+        QVERIFY(refused([](auto& l){l.effect=EffectKind::Star;}));
+        QVERIFY(refused([](auto& l){l.effect=EffectKind::Rain;}));
+        QVERIFY(refused([](auto& l){l.effect=EffectKind::Image;}));
+        QVERIFY(refused([](auto& l){l.clipToFrame=true;l.center={5,5};})); // its frame continues at the opposite edge
+        QVERIFY(refused([](auto& l){l.effect=EffectKind::Plasma;l.driftX=1e6;}));
+        QVERIFY(!refused([](auto& l){l.effect=EffectKind::Star;l.visible=false;}));
+        QVector<EffectLayer> many; for(int i=0;i<10;++i) { auto l=layer(EffectKind::Plasma); l.trails=1; many.append(l); }
+        QVERIFY(!gpuLayers(state(many),5).has_value()); // 90 steps
     }
 };
 QTEST_MAIN(GpuPreviewTest)

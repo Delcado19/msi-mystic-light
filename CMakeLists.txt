@@ -112,7 +112,13 @@ target_include_directories(lighting_editor PUBLIC src)
 target_link_libraries(lighting_editor PUBLIC lighting_modules Qt6::Widgets Qt6::Svg)
 # The QRhi headers belong to Gui's private API (no binary compatibility between Qt versions). Shaders compile at build time.
 target_link_libraries(lighting_editor PRIVATE Qt6::GuiPrivate)
-qt_add_shaders(lighting_editor lighting_shaders PREFIX "/shaders" BASE "assets/shaders" GLSL "150,310 es" HLSL 50 MSL 12
+# Compiling effect.frag takes Direct3D 0.7 s when the preview opens (measured 2026-12-01). With the Windows SDK's fxc at hand it
+# is done here instead; without it the program still works.
+find_program(FXC_EXECUTABLE fxc)
+if(FXC_EXECUTABLE)
+    set(SHADER_PRECOMPILE PRECOMPILE)
+endif()
+qt_add_shaders(lighting_editor lighting_shaders PREFIX "/shaders" BASE "assets/shaders" GLSL "150,310 es" HLSL 50 MSL 12 ${SHADER_PRECOMPILE}
     FILES assets/shaders/effect.vert assets/shaders/effect.frag assets/shaders/led.vert assets/shaders/led.frag)
 qt_add_resources(HARDWARE_RESOURCES assets/hardware/hardware.qrc assets/branding/branding.qrc assets/icons/icons.qrc)
 target_sources(lighting_editor PRIVATE ${HARDWARE_RESOURCES})

@@ -763,6 +763,13 @@ QImage renderMask(const EffectLayer& layer, double seconds)
     return mask;
 }
 
+std::optional<QTransform> linkedMaskTransform(const EffectLayer& layer, double seconds)
+{
+    bool invertible=false;
+    const auto inverse=(effectTransform(layer).inverted()*effectTransform(layer,seconds)).inverted(&invertible);
+    return invertible ? std::optional(inverse) : std::nullopt;
+}
+
 QImage renderMaskPoints(const EffectLayer& layer,const QVector<QPoint>& points,double seconds)
 {
     QImage image(QSize(points.size(),1),QImage::Format_Grayscale8);
@@ -851,20 +858,56 @@ static EffectLayer evaluatedLayer(const EffectLayer& layer, double seconds)
     return evaluated;
 }
 
-std::optional<GpuEffect> gpuEffect(const EffectLayer& layer, double seconds)
+static std::optional<GpuEffect> gpuSource(const EffectLayer& layer, double seconds)
 {
-    if((layer.effect!=EffectKind::Pinwheel && layer.effect!=EffectKind::LavaLamp) || layer.clipToFrame || layer.trails!=0 ||
-        !std::isfinite(seconds) || seconds<0 || seconds>86400) return {};
     auto evaluated=evaluatedLayer(layer,seconds);
     evaluated.center={periodic(evaluated.center.x(),640),periodic(evaluated.center.y(),400)}; // as renderBaseEffect
-    const auto setup=gradientSetup(evaluated,seconds);
-    GpuEffect result{layer.effect};
-    result.cosine=setup.cosine; result.sine=setup.sine; result.origin=setup.origin; result.extent=evaluated.extent;
-    result.phase=periodic(setup.phase,1); result.repetitions=layer.repetitions;
+    GpuEffect result; result.kind=layer.effect;
     result.warp=layer.warp; result.warpY=layer.warpY; result.warpTime=periodic(seconds,1);
     result.opacity=intensity(layer,seconds);
+    if(layer.effect==EffectKind::StaticColor) { result.back=qPremultiply(evaluated.color.rgba()); return result; }
+    const auto setup=gradientSetup(evaluated,seconds);
+    result.cosine=setup.cosine; result.sine=setup.sine; result.origin=setup.origin; result.extent=evaluated.extent;
+    result.phase=periodic(setup.phase,1); result.phaseAngle=periodic(setup.phase*4,2*pi); result.repetitions=layer.repetitions;
+    if(layer.effect==EffectKind::LinearGradient || layer.effect==EffectKind::Stripes || layer.effect==EffectKind::Waves) {
+        // Repeat after one extent: keep the drift as a fraction instead of an ever more distant origin.
+        const auto drift=setup.origin-evaluated.center;
+        result.origin=evaluated.center;
+        result.gradientOffset=periodic((drift.x()*setup.cosine+drift.y()*setup.sine)/evaluated.extent.width(),1);
+    }
+    if(std::abs(result.origin.x())>1e5 || std::abs(result.origin.y())>1e5) return {}; // beyond float precision
+    result.clipToFrame=layer.clipToFrame; result.frameCenter=evaluated.center;
+    if(layer.clipToFrame) {
+        // Wrapped copies of a frame that crosses the canvas edge are left to the CPU.
+        QTransform geometry; geometry.translate(evaluated.center.x(),evaluated.center.y()); geometry.rotate(evaluated.rotation); geometry.scale(evaluated.extent.width(),evaluated.extent.height());
+        const auto bounds=geometry.mapRect(QRectF(-.5,-.5,1,1));
+        for(int x=-1;x<=1;++x) for(int y=-1;y<=1;++y)
+            if((x || y) && bounds.translated(x*640,y*400).intersects(QRectF(QPointF(),LightingDocument::canvasSize()))) return {};
+    }
+    result.travelling=setup.travelling;
+    result.width=layer.patternWidth; result.amplitude=layer.patternAmplitude; result.cells=layer.patternCells; result.fillOrder=layer.fillOrder;
+    result.detail=layer.patternDetail; result.height=layer.patternHeight; result.frequency=layer.patternFrequency; result.contrast=layer.patternContrast;
+    result.patternWarp=layer.patternWarp; result.wavelength=layer.patternWavelength; result.distance=layer.patternDistance; result.seed=layer.patternSeed;
+    const double moving[4]={setup.phase*8,setup.phase*16,setup.phase*32,setup.phase*2}; // Fireplace octaves, Aurora
+    for(int i=0;i<4;++i) { result.noiseBase[i]=qint32(std::floor(moving[i])); result.noiseFraction[i]=moving[i]-std::floor(moving[i]); }
+    result.back=qPremultiply(setup.colors.last().rgba());
     result.stops=setup.stops; result.positions=setup.positions; result.sites=setup.sites;
     if(result.positions.isEmpty()) for(int i=0;i<result.stops.size();++i) result.positions.append(i/double(result.stops.size()-1));
+    return result;
+}
+
+std::optional<QVector<GpuEffect>> gpuEffect(const EffectLayer& layer, double seconds)
+{
+    if((!isGradient(layer.effect) && layer.effect!=EffectKind::StaticColor) || !std::isfinite(seconds) || seconds<0 || seconds>86400) return {};
+    QVector<GpuEffect> result;
+    for(int i=layer.trails==0 ? 0 : 6;i>=0;--i) { // the taps of renderedEffect()
+        const double time=seconds-layer.trails*i/6;
+        if(time<0) continue;
+        auto source=gpuSource(layer,time);
+        if(!source) return {};
+        if(i>0) source->opacity*=(1-i/7.0)*0.35;
+        result.append(*source);
+    }
     return result;
 }
 

@@ -418,7 +418,7 @@ LightingWindow::LightingWindow(ComponentCatalog catalog,
         form->addRow("Keyboards",ajazz);
         auto* gpuPreview=new QCheckBox("Draw the preview with the graphics card (experimental)");gpuPreview->setObjectName("gpuPreviewSetting");
         gpuPreview->setChecked(QSettings().value("editor/gpuPreview",false).toBool());
-        gpuPreview->setToolTip("Gradient Pinwheel and Lava Lamp are computed there too; other effects are computed by the processor.\nTakes effect after restarting Lighting Studio.");
+        gpuPreview->setToolTip("Colors, gradients and patterns are computed there too; shapes, particles and images are computed by the processor.\nTakes effect after restarting Lighting Studio.");
         form->addRow("Preview",gpuPreview);
         auto* performance=new QCheckBox("Show performance in the status bar");performance->setObjectName("performanceReadoutSetting");
         performance->setChecked(QSettings().value("editor/performanceReadout",false).toBool());

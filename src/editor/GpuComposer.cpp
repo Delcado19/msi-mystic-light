@@ -2,12 +2,21 @@
 #include <QFile>
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
+#include <QSet>
 #include <QtMath>
 #include <rhi/qrhi.h>
 
 namespace {
-constexpr int layerLimit=64; // the document's own limit
-struct LayerUniforms { float view[4], flip[4], axes[4], shape[4], motion[4], info[4], stops[17][4], positions[17][4], sites[48][4]; };
+// Sizes of effect.frag.
+constexpr int entryLimit=64, maskLimit=16;
+struct EntryUniforms {
+    float axes[4], shape[4], motion[4], info[4], layer[4], a[4], b[4], c[4], d[4], noiseFraction[4];
+    qint32 noiseBase[4];
+    float back[4], frame[4], maskX[4], maskY[4], stops[17][4], positions[5][4], sites[24][4];
+};
+struct SceneUniforms { float view[4], flip[4], count[4]; EntryUniforms entries[entryLimit]; };
+static_assert(sizeof(SceneUniforms)<=65536);
 QShader shader(const QString& name)
 {
     QFile file(":/shaders/"+name+".qsb");
@@ -15,35 +24,71 @@ QShader shader(const QString& name)
 }
 struct LedInstance { float place[4], form[4], color[4]; };
 void set(float (&to)[4],double a,double b,double c,double d) { to[0]=float(a); to[1]=float(b); to[2]=float(c); to[3]=float(d); }
-LayerUniforms uniforms(const GpuEffect& effect)
+EntryUniforms uniforms(const GpuEffect& effect, int maskSlot)
 {
-    LayerUniforms data{};
+    EntryUniforms data{};
+    const auto color=[](float (&to)[4],QRgb value) { set(to,qRed(value)/255.0,qGreen(value)/255.0,qBlue(value)/255.0,qAlpha(value)/255.0); };
     set(data.axes,effect.cosine,effect.sine,effect.origin.x(),effect.origin.y());
     set(data.shape,effect.extent.width(),effect.extent.height(),effect.phase,effect.repetitions);
     set(data.motion,effect.warp,effect.warpY,effect.warpTime,effect.opacity);
-    set(data.info,effect.kind==EffectKind::Pinwheel ? 0 : 1,effect.stops.size(),effect.sites.size(),0);
-    for(int i=0;i<effect.stops.size();++i) {
-        const auto stop=effect.stops[i];
-        set(data.stops[i],qRed(stop)/255.0,qGreen(stop)/255.0,qBlue(stop)/255.0,qAlpha(stop)/255.0);
-        set(data.positions[i],effect.positions[i],0,0,0);
-    }
-    for(int i=0;i<effect.sites.size();++i) set(data.sites[i],effect.sites[i].x(),effect.sites[i].y(),0,0);
+    set(data.info,int(effect.kind),effect.stops.size(),effect.sites.size(),int(effect.operation));
+    set(data.layer,effect.blend,maskSlot,effect.maskLinked,effect.clipToFrame);
+    set(data.a,effect.width,effect.amplitude,effect.cells,effect.fillOrder);
+    set(data.b,effect.detail,effect.height,effect.frequency,effect.contrast);
+    set(data.c,effect.patternWarp,effect.wavelength,effect.distance,effect.seed);
+    set(data.d,effect.gradientOffset,effect.travelling,effect.phaseAngle,0);
+    for(int i=0;i<4;++i) { data.noiseFraction[i]=float(effect.noiseFraction[i]); data.noiseBase[i]=effect.noiseBase[i]; }
+    color(data.back,effect.back); set(data.frame,effect.frameCenter.x(),effect.frameCenter.y(),0,0);
+    const auto& m=effect.maskTransform;
+    set(data.maskX,m.m11(),m.m21(),m.dx(),0); set(data.maskY,m.m12(),m.m22(),m.dy(),0);
+    for(int i=0;i<effect.stops.size();++i) { color(data.stops[i],effect.stops[i]); data.positions[i/4][i%4]=float(effect.positions[i]); }
+    for(int i=0;i<effect.sites.size();++i) { data.sites[i/2][i%2*2]=float(effect.sites[i].x()); data.sites[i/2][i%2*2+1]=float(effect.sites[i].y()); }
     return data;
+}
+
+// One layer with its mask, transparency and blending, as composeLighting().
+bool appendLayer(QVector<GpuEffect>& result, const LightingState& state, const EffectLayer& layer, double seconds)
+{
+    if(!layer.visible || layer.transparency==100) return true;
+    QVector<GpuEffect> source;
+    const bool children=layer.parentId.isNull() && std::any_of(state.layers.cbegin(),state.layers.cend(),[&](const auto& item) { return item.parentId==layer.id; });
+    if(!layer.container && layer.effect!=EffectKind::Chase) { // Chase shows on LEDs only
+        auto own=gpuEffect(layer,seconds);
+        if(!own) return false;
+        source=std::move(*own);
+    }
+    if(children && source.size()>1) { // trails of the group's own source are one picture below the children
+        GpuEffect begin,end; begin.operation=GpuEffect::Operation::Begin; end.operation=GpuEffect::Operation::End;
+        source.prepend(begin); source.append(end);
+    }
+    if(children) for(const auto& child:state.layers) if(child.parentId==layer.id && !appendLayer(source,state,child,seconds)) return false;
+    if(source.isEmpty()) return true;
+    if(source.size()>1 || children) {
+        GpuEffect begin; begin.operation=GpuEffect::Operation::Begin; result.append(begin);
+        GpuEffect end; end.operation=GpuEffect::Operation::End; source.append(end);
+    }
+    auto& last=source.last();
+    if(source.size()>1) { last.warp=layer.warp; last.warpY=layer.warpY; last.warpTime=seconds-std::floor(seconds); } // of a linked mask
+    last.opacity*=(100-layer.transparency)/100.0; last.blend=int(layer.blend);
+    if(layer.maskEnabled && !whiteMask(layer.mask)) {
+        last.mask=layer.mask; last.maskLinked=layer.maskLinked;
+        if(layer.maskLinked) {
+            const auto transform=linkedMaskTransform(layer,seconds);
+            if(!transform) return false;
+            last.maskTransform=*transform;
+        }
+    }
+    result+=source;
+    return true;
 }
 }
 
 std::optional<QVector<GpuEffect>> gpuLayers(const LightingState& state, double seconds)
 {
     QVector<GpuEffect> result;
-    for(const auto& layer:state.layers) {
-        if(layer.container || !layer.parentId.isNull()) return {}; // Groups stay on the CPU.
-        if(!layer.visible || layer.transparency==100) continue;
-        if(layer.blend!=LayerBlend::Normal || (layer.maskEnabled && !whiteMask(layer.mask))) return {};
-        auto effect=gpuEffect(layer,seconds);
-        if(!effect) return {};
-        effect->opacity*=(100-layer.transparency)/100.0;
-        result.append(*effect);
-    }
+    for(const auto& layer:state.layers) if(layer.parentId.isNull() && !appendLayer(result,state,layer,seconds)) return {};
+    QSet<qint64> masks; for(const auto& step:result) if(!step.mask.isNull()) masks.insert(step.mask.cacheKey());
+    if(result.size()>entryLimit || masks.size()>maskLimit) return {};
     return result;
 }
 
@@ -53,24 +98,28 @@ GpuComposer::~GpuComposer() = default;
 void GpuComposer::release()
 {
     ledPipeline_.reset(); ledBindings_.reset(); ledInstances_.reset(); ledView_.reset();
-    pipeline_.reset(); bindings_.reset(); uniforms_.reset(); sampler_.reset(); picture_.reset(); numbers_.reset();
-    rhi_=nullptr; count_=leds_=ledCapacity_=0; numbersKey_=0;
+    pipeline_.reset(); bindings_.reset(); uniforms_.reset(); sampler_.reset(); maskSampler_.reset();
+    picture_.reset(); numbers_.reset(); masks_.reset();
+    rhi_=nullptr; leds_=ledCapacity_=0; numbersKey_=0; maskKeys_.clear();
 }
 
 bool GpuComposer::initialize(QRhi* rhi, QRhiRenderPassDescriptor* pass, int samples)
 {
     if(rhi_==rhi && samples_==samples && pipeline_) return true;
     release(); rhi_=rhi; samples_=samples;
-    stride_=rhi->ubufAligned(sizeof(LayerUniforms));
-    uniforms_.reset(rhi->newBuffer(QRhiBuffer::Dynamic,QRhiBuffer::UniformBuffer,quint32(stride_*(layerLimit+1))));
+    if(rhi->resourceLimit(QRhi::MaxUniformBufferRange)<int(sizeof(SceneUniforms))) { release(); return false; }
+    uniforms_.reset(rhi->newBuffer(QRhiBuffer::Dynamic,QRhiBuffer::UniformBuffer,sizeof(SceneUniforms)));
     picture_.reset(rhi->newTexture(QRhiTexture::RGBA8,LightingDocument::canvasSize()));
     numbers_.reset(rhi->newTexture(QRhiTexture::R8,{1,1}));
     // Hard pixels, as QPainter shows the raster; the number mask has the size of the target.
     sampler_.reset(rhi->newSampler(QRhiSampler::Nearest,QRhiSampler::Nearest,QRhiSampler::None,QRhiSampler::ClampToEdge,QRhiSampler::ClampToEdge));
-    if(!picture_->create() || !numbers_->create() || !sampler_->create()) { release(); return false; }
+    masks_.reset(rhi->newTextureArray(QRhiTexture::R8,maskLimit,LightingDocument::canvasSize())); maskKeys_.fill(0,maskLimit);
+    maskSampler_.reset(rhi->newSampler(QRhiSampler::Linear,QRhiSampler::Linear,QRhiSampler::None,QRhiSampler::Repeat,QRhiSampler::Repeat)); // linked masks wrap
+    if(!masks_->create() || !maskSampler_->create() || !picture_->create() || !numbers_->create() || !sampler_->create()) { release(); return false; }
     bindings_.reset(rhi->newShaderResourceBindings());
-    bindings_->setBindings({QRhiShaderResourceBinding::uniformBufferWithDynamicOffset(0,QRhiShaderResourceBinding::FragmentStage,uniforms_.get(),sizeof(LayerUniforms)),
-        QRhiShaderResourceBinding::sampledTexture(1,QRhiShaderResourceBinding::FragmentStage,picture_.get(),sampler_.get())});
+    bindings_->setBindings({QRhiShaderResourceBinding::uniformBuffer(0,QRhiShaderResourceBinding::FragmentStage,uniforms_.get()),
+        QRhiShaderResourceBinding::sampledTexture(1,QRhiShaderResourceBinding::FragmentStage,picture_.get(),sampler_.get()),
+        QRhiShaderResourceBinding::sampledTexture(2,QRhiShaderResourceBinding::FragmentStage,masks_.get(),maskSampler_.get())});
     pipeline_.reset(rhi->newGraphicsPipeline());
     pipeline_->setShaderStages({{QRhiShaderStage::Vertex,shader("effect.vert")},{QRhiShaderStage::Fragment,shader("effect.frag")}});
     QRhiGraphicsPipeline::TargetBlend over; over.enable=true; // premultiplied source over
@@ -96,22 +145,29 @@ bool GpuComposer::initialize(QRhi* rhi, QRhiRenderPassDescriptor* pass, int samp
 
 void GpuComposer::prepare(QRhiResourceUpdateBatch* updates, const QVector<GpuEffect>& layers, const View& view, const QImage& picture)
 {
-    count_=0;
-    const auto add=[&](LayerUniforms data) {
-        set(data.view,view.origin.x(),view.origin.y(),view.scale.width(),view.scale.height());
-        set(data.flip,view.flipHeight,view.tile,0,0);
-        updates->updateDynamicBuffer(uniforms_.get(),quint32(count_++*stride_),sizeof(data),&data);
-    };
-    if(view.checkerboard) {
-        LayerUniforms data{}; set(data.info,2,0,0,0);
-        const QColor dark("#35383d"),light("#484b50"); // as LightingCanvas::paintEvent
-        set(data.stops[0],dark.redF(),dark.greenF(),dark.blueF(),1); set(data.stops[1],light.redF(),light.greenF(),light.blueF(),1);
-        add(data);
+    auto scene=std::make_unique<SceneUniforms>();
+    set(scene->view,view.origin.x(),view.origin.y(),view.scale.width(),view.scale.height());
+    set(scene->flip,view.flipHeight,view.tile,view.checkerboard,!picture.isNull());
+    int count=0;
+    if(!picture.isNull()) updates->uploadTexture(picture_.get(),picture.convertToFormat(QImage::Format_RGBA8888_Premultiplied));
+    else {
+        // A mask keeps its slot while it is shown, so a frame uploads none unless one was painted.
+        QSet<qint64> wanted; for(const auto& step:layers) if(!step.mask.isNull()) wanted.insert(step.mask.cacheKey());
+        for(const auto& step:layers.first(std::min(int(layers.size()),entryLimit))) {
+            int slot=-1;
+            if(!step.mask.isNull()) {
+                slot=int(maskKeys_.indexOf(step.mask.cacheKey()));
+                for(int i=0;slot<0 && i<maskLimit;++i) if(!wanted.contains(maskKeys_[i])) {
+                    slot=i; maskKeys_[i]=step.mask.cacheKey();
+                    QRhiTextureSubresourceUploadDescription data(step.mask.convertToFormat(QImage::Format_Grayscale8));
+                    updates->uploadTexture(masks_.get(),QRhiTextureUploadDescription({QRhiTextureUploadEntry(i,0,data)}));
+                }
+            }
+            scene->entries[count++]=uniforms(step,slot);
+        }
     }
-    if(!picture.isNull()) {
-        updates->uploadTexture(picture_.get(),picture.convertToFormat(QImage::Format_RGBA8888_Premultiplied));
-        LayerUniforms data{}; set(data.info,3,0,0,0); add(data);
-    } else for(const auto& layer:layers.first(std::min(int(layers.size()),layerLimit))) add(uniforms(layer));
+    set(scene->count,count,0,0,0);
+    updates->updateDynamicBuffer(uniforms_.get(),0,quint32(offsetof(SceneUniforms,entries)+count*sizeof(EntryUniforms)),scene.get());
 }
 
 void GpuComposer::prepareLeds(QRhiResourceUpdateBatch* updates, const QVector<GpuLed>& leds, QSize target, double pixelRatio, const QImage& numbers)
@@ -145,10 +201,7 @@ void GpuComposer::prepareLeds(QRhiResourceUpdateBatch* updates, const QVector<Gp
 void GpuComposer::draw(QRhiCommandBuffer* commands, QSize target)
 {
     commands->setGraphicsPipeline(pipeline_.get()); commands->setViewport({0,0,float(target.width()),float(target.height())});
-    for(int i=0;i<count_;++i) {
-        const QRhiCommandBuffer::DynamicOffset offset(0,quint32(i*stride_));
-        commands->setShaderResources(bindings_.get(),1,&offset); commands->draw(3);
-    }
+    commands->setShaderResources(bindings_.get()); commands->draw(3);
     if(leds_==0) return;
     commands->setGraphicsPipeline(ledPipeline_.get()); commands->setShaderResources(ledBindings_.get());
     const QRhiCommandBuffer::VertexInput input(ledInstances_.get(),0);

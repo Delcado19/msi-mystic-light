@@ -40,6 +40,8 @@ const QVector<EffectParameter>& advancedParameters();
 bool isParticle(EffectKind kind);
 QTransform effectTransform(const EffectLayer& layer, double seconds = 0);
 QImage renderMask(const EffectLayer& layer, double seconds);
+// Canvas point to mask point of a linked mask, or nothing when it cannot be inverted.
+std::optional<QTransform> linkedMaskTransform(const EffectLayer& layer, double seconds);
 QImage renderMaskPoints(const EffectLayer& layer, const QVector<QPoint>& points, double seconds);
 QImage transformedMask(const EffectLayer& layer, const QTransform& transform);
 // One source raster, before layer masks/transparency/blending. No hardware I/O.
@@ -50,18 +52,30 @@ QImage renderEffectPoints(const EffectLayer& layer, const QVector<QPoint>& point
 // pulse/breathe like every rendered effect (owner decision 2026-11-29, CodeRabbit PR #10). Premultiplied.
 QRgb chaseColor(const EffectLayer& layer, double seconds);
 void validateEffect(const EffectLayer& layer);
-// Parameters of one layer at one time, for the GPU preview. Evaluated by the same code as the CPU picture, in double;
-// phases are reduced to one turn because floats lose them at large times. Empty when the GPU has no formula for the layer.
+// One step of the GPU preview: a source at one time, or the begin/end of a group. Evaluated by the same code as the CPU
+// picture, in double; what grows with time is reduced to one turn or split, because floats lose it.
 struct GpuEffect {
-    EffectKind kind;
+    enum class Operation { Draw, Begin, End };
+    Operation operation=Operation::Draw;
+    EffectKind kind=EffectKind::StaticColor;
     double cosine=1, sine=0;
-    QPointF origin;
-    QSizeF extent;
-    double phase=0, repetitions=1, warp=0, warpY=0, warpTime=0, opacity=1;
+    QPointF origin, frameCenter;
+    QSizeF extent{1,1};
+    double phase=0, repetitions=1, warp=0, warpY=0, warpTime=0, opacity=1, gradientOffset=0, phaseAngle=0;
+    double width=0, amplitude=0, cells=0, fillOrder=0, detail=0, height=1, frequency=1, contrast=1, patternWarp=0, wavelength=1, distance=0, seed=0;
+    double noiseFraction[4]{};
+    qint32 noiseBase[4]{};
+    bool travelling=false, clipToFrame=false;
+    int blend=0; // LayerBlend
+    QImage mask; // null: no mask
+    bool maskLinked=false;
+    QTransform maskTransform; // canvas point -> mask point
+    QRgb back=0; // premultiplied color where a pattern does not cover
     QVector<QRgb> stops; // premultiplied, at most 17
     QVector<double> positions;
     QVector<QPointF> sites;
 };
-std::optional<GpuEffect> gpuEffect(const EffectLayer& layer, double seconds);
+// The steps of one layer's source (several with trails), or nothing when the GPU has no formula for it.
+std::optional<QVector<GpuEffect>> gpuEffect(const EffectLayer& layer, double seconds);
 // True when the mask changes nothing. Cached per image content; painting on a mask gives it a new key.
 bool whiteMask(const QImage& mask);
