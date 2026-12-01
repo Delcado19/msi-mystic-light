@@ -113,7 +113,7 @@ target_link_libraries(lighting_editor PUBLIC lighting_modules Qt6::Widgets Qt6::
 # The QRhi headers belong to Gui's private API (no binary compatibility between Qt versions). Shaders compile at build time.
 target_link_libraries(lighting_editor PRIVATE Qt6::GuiPrivate)
 qt_add_shaders(lighting_editor lighting_shaders PREFIX "/shaders" BASE "assets/shaders" GLSL "150,310 es" HLSL 50 MSL 12
-    FILES assets/shaders/effect.vert assets/shaders/effect.frag)
+    FILES assets/shaders/effect.vert assets/shaders/effect.frag assets/shaders/led.vert assets/shaders/led.frag)
 qt_add_resources(HARDWARE_RESOURCES assets/hardware/hardware.qrc assets/branding/branding.qrc assets/icons/icons.qrc)
 target_sources(lighting_editor PRIVATE ${HARDWARE_RESOURCES})
 

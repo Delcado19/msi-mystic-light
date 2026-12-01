@@ -58,9 +58,10 @@ public:
     void setCropTool(bool enabled) { cancelGesture(); cropTool_ = enabled; updateCursor(); update(); }
     // componentSeconds: global time for component colors when seconds is a channel-local time (< 0 = seconds).
     void setPreviewFrame(const QImage& frame, double seconds, const QUuid& channel = {}, double componentSeconds = -1);
-    // Draws the effects with the graphics card where it can (Edit > Settings); without effect in a Layout canvas.
+    // Draws effects and LEDs with the graphics card (Edit > Settings).
     void enableGpu();
-    // True when the graphics card shows this time, so nobody has to compute the picture. Otherwise setPreviewFrame().
+    // True when the graphics card can show this time without a picture. Otherwise setPreviewFrame(), which still lets it
+    // draw picture and LEDs.
     bool showGpuFrame(double seconds);
     bool gpuActive() const { return gpuActive_; }
     qint64 framesDrawn() const;
@@ -106,12 +107,22 @@ private:
     // With the GPU the picture lies between two painted parts: background below, everything else on a transparent overlay.
     enum class Part { Everything, Background, Foreground };
     void paintCanvas(QPainter& painter, Part part);
-    bool gpuPictureValid() const;
+    bool gpuUsable() const;
+    void presentGpu(QVector<GpuEffect> layers, const QImage& picture);
+    void updateGpuLeds();
+    void paintGpuForeground();
+    QRectF gpuWorld() const;
     void placeGpuSurface();
     GpuComposer::View gpuView() const;
     GpuSurface* gpu_=nullptr;
     QWidget* gpuOverlay_=nullptr;
-    bool gpuActive_=false;
+    bool gpuActive_=false, renderedStale_=false;
+    QPixmap gpuForeground_;
+    // Filled while the foreground is painted: which LED each GPU shape shows. Null while the processor draws the LEDs.
+    struct LedSource { QUuid placement; int address; bool dimmed; };
+    struct LedCollector { QVector<GpuLed> leds; QVector<LedSource> sources; QPainter* numbers=nullptr; };
+    LedCollector* collector_=nullptr;
+    QVector<LedSource> ledSources_;
     qint64 paintFrames_=0, paintNanoseconds_=0, gpuBase_=0;
     QElapsedTimer minimapAge_;
     bool selectedPlacement(const QUuid& id) const;

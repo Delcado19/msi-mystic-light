@@ -106,6 +106,7 @@ endif()
 
 add_executable(test_gpu_preview editor/test_gpu_preview.cpp)
 target_link_libraries(test_gpu_preview PRIVATE lighting_editor Qt6::GuiPrivate Qt6::Test)
+target_compile_definitions(test_gpu_preview PRIVATE TEST_COMPONENT_DIR="${PROJECT_SOURCE_DIR}/components")
 add_test(NAME gpu_preview COMMAND test_gpu_preview)
 set_tests_properties(gpu_preview PROPERTIES TIMEOUT 120
     ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QPA_PLATFORM_PLUGIN_PATH=$<TARGET_FILE_DIR:Qt6::QOffscreenIntegrationPlugin>;QT_FORCE_STDERR_LOGGING=1")

@@ -862,8 +862,34 @@ QMap<QUuid, QVector<QColor>> LightingDocument::previewComponentColors(const QIma
 QMap<QUuid, QVector<QColor>> LightingDocument::previewComponentColors(double seconds) const
 {
     QMap<QUuid, QVector<QColor>> sampled;
-    for (const auto& placement : state_.placements)
-        sampled.insert(placement.id, QVector<QColor>(catalog()[placement.componentId].addresses(), QColor(Qt::black)));
+    // Parts on no connector show the global composition, as sampleComponents() does with a picture.
+    QVector<QPoint> points; QVector<QPair<QUuid,int>> owners;
+    const auto bounds=layoutBounds();
+    for (const auto& placement : state_.placements) {
+        const auto& definition=catalog()[placement.componentId];
+        sampled.insert(placement.id, QVector<QColor>(definition.addresses(), QColor(Qt::black)));
+        if (std::any_of(state_.assignments.cbegin(),state_.assignments.cend(),[&](const auto& item) { return item.placements.contains(placement.id); })) continue;
+        const auto leds=componentPoints(placement); QVector<bool> supplied(definition.addresses(),false);
+        for (int i=0;i<leds.size();++i) {
+            const int address=definition.mapping.at(i);
+            if (supplied[address]) continue;
+            supplied[address]=true;
+            const double x=(leds[i].x()-bounds.left())/bounds.width()*canvasSize().width();
+            const double y=(leds[i].y()-bounds.top())/bounds.height()*canvasSize().height();
+            if (x<0 || y<0 || x>=canvasSize().width() || y>=canvasSize().height()) continue;
+            points.append({int(x),int(y)}); owners.append({placement.id,address});
+        }
+    }
+    if (!points.isEmpty()) {
+        auto layers=state_.layers;
+        for (auto& layer:layers) if (layer.effect==EffectKind::Chase) layer.container=true; // a picture shows no Chase
+        QMap<QPair<QUuid,double>,QImage> sourceRasters;
+        const auto composed=composeLighting(layers,seconds,{},&points,&sourceRasters);
+        for (int i=0;i<owners.size();++i) {
+            const auto pixel=composed.pixel(i,0);
+            sampled[owners[i].first][owners[i].second]=QColor(qRed(pixel),qGreen(pixel),qBlue(pixel));
+        }
+    }
     return componentColors(std::move(sampled), sampleChannels(seconds));
 }
 

@@ -416,9 +416,9 @@ LightingWindow::LightingWindow(ComponentCatalog catalog,
         ajazz->setChecked(QSettings().value("devices/ajazzAk35iV4",false).toBool());
         ajazz->setToolTip("Other AJAZZ keyboards use the same USB identity, so this profile is never chosen automatically.\nTakes effect after restarting Lighting Studio.");
         form->addRow("Keyboards",ajazz);
-        auto* gpuPreview=new QCheckBox("Draw effects with the graphics card (experimental)");gpuPreview->setObjectName("gpuPreviewSetting");
+        auto* gpuPreview=new QCheckBox("Draw the preview with the graphics card (experimental)");gpuPreview->setObjectName("gpuPreviewSetting");
         gpuPreview->setChecked(QSettings().value("editor/gpuPreview",false).toBool());
-        gpuPreview->setToolTip("Effects view only: Gradient Pinwheel and Lava Lamp. Everything else is drawn by the processor as before.\nTakes effect after restarting Lighting Studio.");
+        gpuPreview->setToolTip("Gradient Pinwheel and Lava Lamp are computed there too; other effects are computed by the processor.\nTakes effect after restarting Lighting Studio.");
         form->addRow("Preview",gpuPreview);
         auto* performance=new QCheckBox("Show performance in the status bar");performance->setObjectName("performanceReadoutSetting");
         performance->setChecked(QSettings().value("editor/performanceReadout",false).toBool());
@@ -468,7 +468,7 @@ LightingWindow::LightingWindow(ComponentCatalog catalog,
     effectsCanvas_ = new LightingCanvas(document_, LightingCanvas::Context::Effects);
     layoutCanvas_->setObjectName("layoutCanvas");
     effectsCanvas_->setObjectName("effectsCanvas");
-    if(QSettings().value("editor/gpuPreview",false).toBool()) effectsCanvas_->enableGpu();
+    if(QSettings().value("editor/gpuPreview",false).toBool()) { layoutCanvas_->enableGpu(); effectsCanvas_->enableGpu(); }
     auto wrapCanvas=[this](LightingCanvas* canvas) {
         auto* wrapper=new QWidget; auto* layout=new QVBoxLayout(wrapper);layout->setContentsMargins(0,0,0,0);layout->addWidget(canvas);
         // Effects must keep its tools and layers visible; only Layout offers canvas fullscreen.
@@ -874,7 +874,7 @@ LightingWindow::LightingWindow(ComponentCatalog catalog,
     auto* performance=new PerformanceReadout([this] {
         return PerformanceReadout::Totals{layoutCanvas_->framesDrawn()+effectsCanvas_->framesDrawn(),
             previewNanoseconds_+layoutCanvas_->drawingNanoseconds()+effectsCanvas_->drawingNanoseconds(),
-            effectsCanvas_->isVisible() && effectsCanvas_->gpuActive() ? QString("GPU on") : QString("GPU off")};
+            (effectsCanvas_->isVisible() && effectsCanvas_->gpuActive()) || (layoutCanvas_->isVisible() && layoutCanvas_->gpuActive()) ? QString("GPU on") : QString("GPU off")};
     });
     statusBar()->insertPermanentWidget(1,performance); performance->setRunning(QSettings().value("editor/performanceReadout",false).toBool());
     connect(previewChannel_,&QComboBox::currentIndexChanged,this,&LightingWindow::updatePreview);
@@ -2666,9 +2666,9 @@ void LightingWindow::updatePreview()
     // Only a connected part gets its color from its channel; a loose one samples the frame.
     const auto selection=layoutCanvas_->selection();
     const bool loose=std::none_of(document_.state().assignments.cbegin(),document_.state().assignments.cend(),[&](const auto& assignment){return assignment.placements.contains(selection);});
-    // The graphics card shows the Effects canvas and nobody else looks at the picture: it is not computed at all.
-    const bool gpu=!previewFrameNeeded_ && channel.isNull() && effectsCanvas_->isVisible() && !layoutCanvas_->isVisible() &&
-        !hardwarePreview_->isVisible() && (selection.isNull() || !loose) && effectsCanvas_->showGpuFrame(seconds);
+    // The graphics card shows every visible canvas and nobody else looks at the picture: it is not computed at all.
+    bool gpu=!previewFrameNeeded_ && channel.isNull() && !hardwarePreview_->isVisible() && (layoutCanvas_->isVisible() || effectsCanvas_->isVisible());
+    for(auto* canvas:{layoutCanvas_,effectsCanvas_}) gpu=gpu && (!canvas->isVisible() || canvas->showGpuFrame(seconds));
     frameStale_=gpu || (!previewFrameNeeded_ && !layoutCanvas_->isVisible() && !effectsCanvas_->isVisible() && !hardwarePreview_->isVisible() && (selection.isNull() || !loose));
     if(!frameStale_) {
         previewFrame_=document_.render(seconds); // Canonical global composition for default-clock output channels.

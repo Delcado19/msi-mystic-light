@@ -9,12 +9,6 @@ GpuSurface::GpuSurface(QWidget* parent) : QRhiWidget(parent)
 }
 GpuSurface::~GpuSurface() = default;
 
-void GpuSurface::setView(const GpuComposer::View& view)
-{
-    if(view.origin==view_.origin && view.scale==view_.scale && view.tile==view_.tile) return;
-    view_=view; update();
-}
-
 void GpuSurface::initialize(QRhiCommandBuffer*)
 {
     // Called again after a resize or a new QRhi (other screen, other window).
@@ -30,7 +24,8 @@ void GpuSurface::render(QRhiCommandBuffer* commands)
         auto view=view_; const double ratio=devicePixelRatioF();
         view.origin*=ratio; view.scale*=ratio;
         view.flipHeight=rhi()->isYUpInFramebuffer() ? size.height() : 0;
-        composer_.prepare(updates,layers_,view);
+        composer_.prepare(updates,layers_,view,picture_);
+        composer_.prepareLeds(updates,leds_,size,ratio,numbers_);
     }
     commands->beginPass(renderTarget(),Qt::black,{1.f,0},updates);
     if(!failed_) composer_.draw(commands,size);

@@ -28,11 +28,11 @@ class GpuPreviewTest : public QObject {
     }
     static GpuComposer::View plain() { GpuComposer::View view; view.checkerboard=false; return view; }
     static LightingState state(const QVector<EffectLayer>& layers) { LightingState result; result.layers=layers; return result; }
-    QImage gpu(const QVector<GpuEffect>& layers,const GpuComposer::View& view)
+    QImage gpu(const QVector<GpuEffect>& layers,const GpuComposer::View& view,const QImage& picture={},const QVector<GpuLed>& leds={},const QImage& numbers={})
     {
         QRhiCommandBuffer* commands=nullptr; QRhiReadbackResult read;
         rhi_->beginOffscreenFrame(&commands);
-        auto* updates=rhi_->nextResourceUpdateBatch(); composer_.prepare(updates,layers,view);
+        auto* updates=rhi_->nextResourceUpdateBatch(); composer_.prepare(updates,layers,view,picture); composer_.prepareLeds(updates,leds,{640,400},1,numbers);
         commands->beginPass(target_.get(),Qt::transparent,{1.f,0},updates); composer_.draw(commands,{640,400});
         auto* after=rhi_->nextResourceUpdateBatch(); after->readBackTexture({texture_.get()},&read);
         commands->endPass(after); rhi_->endOffscreenFrame();
@@ -115,6 +115,40 @@ private slots:
         QCOMPARE(empty.pixelColor(10,10).alpha(),0); QCOMPARE(empty.pixelColor(430,60).alpha(),0);
         QCOMPARE(empty.pixelColor(101,51),QColor("#35383d")); QCOMPARE(empty.pixelColor(109,51),QColor("#484b50"));
     }
+    void picture()
+    {
+        // An effect without a GPU formula: the processor's picture is shown as it is.
+        const auto frame=LightingDocument::render(state({layer(EffectKind::Plasma),layer(EffectKind::Star)}),2);
+        const auto shown=gpu({},plain(),frame); int worst=0;
+        for(int y=0;y<400;++y) for(int x=0;x<640;++x) {
+            const auto p=frame.pixel(x,y),q=shown.pixel(x,y);
+            worst=std::max({worst,std::abs(qRed(p)-qRed(q)),std::abs(qGreen(p)-qGreen(q)),std::abs(qBlue(p)-qBlue(q))});
+        }
+        QVERIFY2(worst<=1,qPrintable(QString::number(worst)));
+    }
+    void leds()
+    {
+        QImage numbers(640,400,QImage::Format_Alpha8); numbers.fill(0);
+        for(int y=98;y<102;++y) for(int x=98;x<102;++x) { numbers.scanLine(y)[x]=255; numbers.scanLine(y)[x+100]=255; }
+        const auto image=gpu({},plain(),{},{{{100,100},{10,10},10,0,QColor("#101010")},{{200,100},{10,10},10,0,QColor("#ffff80")},
+            {{300,200},{30,5},1,90,QColor("#00ff00")},{{400,300},{.1,.1},.1,0,QColor("#ff0000")}},numbers);
+        QCOMPARE(image.pixelColor(100,100),QColor("#f4f8ff")); // light number on a dark LED
+        QCOMPARE(image.pixelColor(200,100),QColor("#0b1220")); // dark number on a bright one
+        QCOMPARE(image.pixelColor(106,100),QColor("#101010")); QCOMPARE(image.pixelColor(206,100),QColor("#ffff80"));
+        QCOMPARE(image.pixelColor(109,109).alpha(),0); // a circle, no square
+        QCOMPARE(image.pixelColor(300,225),QColor("#00ff00")); QCOMPARE(image.pixelColor(325,200).alpha(),0); // a key, turned
+        QVERIFY(image.pixelColor(399,299).alpha()+image.pixelColor(400,300).alpha()+image.pixelColor(399,300).alpha()>100); // tiny stays visible
+    }
+    void loosePartColors()
+    {
+        // Parts on no connector need no picture any more; same colors as sampling one.
+        ComponentCatalog parts; for(const auto& definition:loadComponentCatalog(TEST_COMPONENT_DIR)) parts.insert(definition.id,definition);
+        LightingDocument document(parts);
+        document.addLayer(EffectKind::Pinwheel); document.addLayer(EffectKind::Star); document.addLayer(EffectKind::Chase);
+        for(int i=0;i<3;++i) document.addComponent("generic.fan.12");
+        document.edit("place",[](auto& s){double x=100;for(auto& p:s.placements){p.origin={x,150};x+=200;}});
+        for(const double seconds:{.0,1.7,9.3}) QCOMPARE(document.previewComponentColors(seconds),document.previewComponentColors(document.render(seconds),seconds));
+    }
     void canvasWithoutGraphicsDevice()
     {
         // The offscreen platform has no graphics device: the canvas must end up with exactly the CPU picture.
@@ -131,7 +165,7 @@ private slots:
     void gpuRequestsThatNeedTheCpu()
     {
         LightingDocument document(ComponentCatalog{}); document.addLayer(EffectKind::Pinwheel);
-        LightingCanvas layout(document,LightingCanvas::Context::Layout); layout.enableGpu(); QVERIFY(!layout.showGpuFrame(1));
+        LightingCanvas layout(document,LightingCanvas::Context::Layout); layout.enableGpu(); QVERIFY(!layout.showGpuFrame(1)); // nothing placed
         LightingCanvas off(document,LightingCanvas::Context::Effects); QVERIFY(!off.showGpuFrame(1));
         LightingCanvas canvas(document,LightingCanvas::Context::Effects); canvas.enableGpu(); QVERIFY(canvas.showGpuFrame(1)); QVERIFY(canvas.gpuActive());
         canvas.setMaskTarget(true); QVERIFY(!canvas.showGpuFrame(1)); canvas.setMaskTarget(false);

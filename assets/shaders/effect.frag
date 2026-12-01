@@ -9,11 +9,12 @@ layout(std140,binding=0) uniform Layer {
     vec4 axes;    // cosine, sine, origin
     vec4 shape;   // extent, phase, repetitions
     vec4 motion;  // warp, warpY, warp time, opacity
-    vec4 info;    // kind (0 Pinwheel, 1 Lava Lamp, 2 checkerboard behind the layers), stop count, site count
+    vec4 info;    // kind (0 Pinwheel, 1 Lava Lamp, 2 checkerboard behind the layers, 3 picture), stop count, site count
     vec4 stops[17]; // premultiplied; the checkerboard uses the first two
     vec4 positions[17];
     vec4 sites[48];
 } u;
+layout(binding=1) uniform sampler2D picture; // canvas picture from the processor, for effects without a formula here
 const float tau=6.28318530718;
 vec4 palette(float t)
 {
@@ -29,6 +30,7 @@ void main()
     if(u.flip.x>0.0) fragment.y=u.flip.x-fragment.y;
     vec2 point=(fragment-u.view.xy)/u.view.zw;
     if(point.x<0.0 || point.y<0.0 || point.x>=640.0 || point.y>=400.0) discard;
+    if(u.info.x>2.5) { result=texture(picture,point/vec2(640.0,400.0)); return; }
     if(u.info.x>1.5) { vec2 tile=floor(point/u.flip.y); result=u.stops[int(mod(tile.x+tile.y,2.0))]; return; }
     if(u.motion.x>0.0 || u.motion.y>0.0) {
         // Edges are extended, not wrapped, as in warpRaster(). Its sines use whole pixels, hence the half.

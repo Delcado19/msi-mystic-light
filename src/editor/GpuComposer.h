@@ -8,6 +8,8 @@ class QRhiBuffer;
 class QRhiCommandBuffer;
 class QRhiGraphicsPipeline;
 class QRhiRenderPassDescriptor;
+class QRhiSampler;
+class QRhiTexture;
 class QRhiResourceUpdateBatch;
 class QRhiShaderResourceBindings;
 
@@ -15,7 +17,10 @@ class QRhiShaderResourceBindings;
 // back, so a picture never mixes both (stage 1, owner decision 2026-12-01: Pinwheel, Lava Lamp, several layers, warp).
 std::optional<QVector<GpuEffect>> gpuLayers(const LightingState& state, double seconds);
 
-// Draws the checkerboard and the layers straight into a render target, at its resolution.
+// One LED in logical pixels of the surface. The size is half its extent; the corner radius makes it a circle or a key.
+struct GpuLed { QPointF center; QSizeF half; double corner=0, rotation=0; QColor color; };
+
+// Draws the checkerboard, the layers (or a finished picture) and the LEDs straight into a render target, at its resolution.
 class GpuComposer {
 public:
     struct View {
@@ -28,12 +33,20 @@ public:
     GpuComposer();
     ~GpuComposer();
     bool initialize(QRhi* rhi, QRhiRenderPassDescriptor* pass, int samples); // Same rhi and samples again: no work.
-    void prepare(QRhiResourceUpdateBatch* updates, const QVector<GpuEffect>& layers, const View& view);
+    void prepare(QRhiResourceUpdateBatch* updates, const QVector<GpuEffect>& layers, const View& view, const QImage& picture = {});
+    // pixelRatio: target pixels per logical pixel. numbers: Alpha8 in target pixels; uploaded only when it is another image.
+    void prepareLeds(QRhiResourceUpdateBatch* updates, const QVector<GpuLed>& leds, QSize target, double pixelRatio, const QImage& numbers);
     void draw(QRhiCommandBuffer* commands, QSize target); // inside a pass
     void release();
 private:
     QRhi* rhi_ = nullptr;
-    int stride_ = 0, samples_ = 0, count_ = 0;
+    int stride_ = 0, samples_ = 0, count_ = 0, leds_ = 0, ledCapacity_ = 0;
+    qint64 numbersKey_ = 0;
+    std::unique_ptr<QRhiTexture> picture_, numbers_;
+    std::unique_ptr<QRhiSampler> sampler_;
+    std::unique_ptr<QRhiBuffer> ledView_, ledInstances_;
+    std::unique_ptr<QRhiShaderResourceBindings> ledBindings_;
+    std::unique_ptr<QRhiGraphicsPipeline> ledPipeline_;
     std::unique_ptr<QRhiBuffer> uniforms_;
     std::unique_ptr<QRhiShaderResourceBindings> bindings_;
     std::unique_ptr<QRhiGraphicsPipeline> pipeline_;
