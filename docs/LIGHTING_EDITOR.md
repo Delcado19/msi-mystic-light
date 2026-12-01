@@ -424,8 +424,10 @@ brightens and fades instead of being hit for one or two frames (owner request 20
 simulated 16-LED fans for a minute at 30 frames, default values: an LED was lit 0.7 to 2.5 % of the time without
 and 36 to 92 % with glow. New sources start with 16 and their own palette; sources saved before keep 0, the hard
 dots. Fireworks and Lightning draw their own glow. The LEDs are computed from the formula alone (500 LEDs 0.1 ms
-instead of 0.7 to 1.1 ms); the GPU preview shows a picture of half the resolution from the processor (1.8 to
-4.4 ms of processor time a frame, hard dots 0.6 to 1.1; trails take seven such pictures). Simulated only, no fan was watched.
+instead of 0.7 to 1.1 ms). The GPU preview adds the lights up on the graphics card (one quad per particle into a
+1280x800 half-float texture per glowing layer); the processor only places them (0.02 ms a frame, with trails 0.13).
+A never-shown 1700x1000 Effects canvas at 30 frames took 1.0 % of a core with glow, 1.5 % with trails and 1.3 % with
+five glowing layers, against 4 to 8 % for hard dots; without the GPU preview 68 to 160 %. Simulated only, no fan was watched.
 
 The test suite logs the mean composed frame time for a 400-particle layer with
 seven trail samples. This is a local performance measurement, not a 30 fps

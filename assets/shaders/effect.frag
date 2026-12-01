@@ -13,7 +13,7 @@ struct Entry {
     vec4 a;        // width, amplitude, cells, fill order
     vec4 b;        // detail, height, frequency, contrast
     vec4 c;        // pattern warp, wavelength, distance metric, seed
-    vec4 d;        // gradient offset, travelling, phase*4 as an angle, unused
+    vec4 d;        // gradient offset, travelling, phase*4 as an angle, sum of lights
     vec4 noiseFraction; // moving part of the noise coordinate per octave ...
     ivec4 noiseBase;    // ... and its whole part: a float loses it after some hours
     vec4 back;     // color where a pattern does not cover
@@ -32,6 +32,7 @@ layout(std140,binding=0) uniform Scene {
 layout(binding=1) uniform sampler2D picture; // the whole canvas picture from the processor
 layout(binding=2) uniform sampler2DArray masks;
 layout(binding=3) uniform sampler2DArray rasters; // pictures of single layers without a formula here
+layout(binding=4) uniform sampler2DArray lights;  // sums of glowing particles (light.frag)
 const float pi=3.14159265358979;
 const float tau=6.28318530718;
 
@@ -80,6 +81,13 @@ vec4 turnedHue(vec4 color,float turns)
 }
 vec4 source(int e,vec2 point)
 {
+    if(u.entries[e].d.w>0.5) { // as glowPixel()
+        vec3 sum=textureLod(lights,vec3(point/vec2(640.0,400.0),u.entries[e].frame.z),0.0).rgb;
+        float brightest=max(max(sum.r,sum.g),sum.b);
+        if(brightest<1e-5) return vec4(0.0);
+        sum=sqrt(sum*(1.0-exp(-1.6*brightest))/brightest);
+        return vec4(sum,max(max(sum.r,sum.g),sum.b));
+    }
     if(u.entries[e].frame.z>-0.5) {
         vec4 color=textureLod(rasters,vec3(point/vec2(640.0,400.0),u.entries[e].frame.z),0.0);
         return u.entries[e].frame.w!=0.0 ? turnedHue(color,u.entries[e].frame.w) : color;

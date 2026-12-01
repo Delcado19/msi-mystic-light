@@ -119,7 +119,7 @@ if(FXC_EXECUTABLE)
     set(SHADER_PRECOMPILE PRECOMPILE)
 endif()
 qt_add_shaders(lighting_editor lighting_shaders PREFIX "/shaders" BASE "assets/shaders" GLSL "150,310 es" HLSL 50 MSL 12 ${SHADER_PRECOMPILE}
-    FILES assets/shaders/effect.vert assets/shaders/effect.frag assets/shaders/led.vert assets/shaders/led.frag)
+    FILES assets/shaders/effect.vert assets/shaders/effect.frag assets/shaders/led.vert assets/shaders/led.frag assets/shaders/light.vert assets/shaders/light.frag)
 qt_add_resources(HARDWARE_RESOURCES assets/hardware/hardware.qrc assets/branding/branding.qrc assets/icons/icons.qrc)
 target_sources(lighting_editor PRIVATE ${HARDWARE_RESOURCES})
 

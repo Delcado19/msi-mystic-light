@@ -33,7 +33,8 @@ class GpuPreviewTest : public QObject {
     {
         QRhiCommandBuffer* commands=nullptr; QRhiReadbackResult read;
         rhi_->beginOffscreenFrame(&commands);
-        auto* updates=rhi_->nextResourceUpdateBatch(); composer_.prepare(updates,layers,view,picture); composer_.prepareLeds(updates,leds,{640,400},1,numbers);
+        auto* updates=rhi_->nextResourceUpdateBatch(); if(!composer_.prepare(updates,layers,view,picture)) qFatal("no memory");  composer_.prepareLeds(updates,leds,{640,400},1,numbers);
+        composer_.drawLights(commands,updates);
         commands->beginPass(target_.get(),Qt::transparent,{1.f,0},updates); composer_.draw(commands,{640,400});
         auto* after=rhi_->nextResourceUpdateBatch(); after->readBackTexture({texture_.get()},&read);
         commands->endPass(after); rhi_->endOffscreenFrame();

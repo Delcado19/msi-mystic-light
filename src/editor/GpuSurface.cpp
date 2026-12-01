@@ -25,9 +25,10 @@ void GpuSurface::render(QRhiCommandBuffer* commands)
         auto view=view_; const double ratio=devicePixelRatioF();
         view.origin*=ratio; view.scale*=ratio;
         view.flipHeight=rhi()->isYUpInFramebuffer() ? size.height() : 0;
-        composer_.prepare(updates,layers_,view,picture_);
+        if(!composer_.prepare(updates,layers_,view,picture_)) { failed_=true; emit renderFailed(); }
         composer_.prepareLeds(updates,leds_,size,ratio,numbers_);
     }
+    if(!failed_) composer_.drawLights(commands,updates);
     commands->beginPass(renderTarget(),background_,{1.f,0},updates);
     if(!failed_) composer_.draw(commands,size);
     commands->endPass();

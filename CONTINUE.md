@@ -84,7 +84,7 @@ Branch `feat/lighting-studio-ux-redesign`, PR #10 (draft). GitHub
 holds the branch up to `bd4936c`; later commits are local. PR title and text describe R58;
 all CodeRabbit threads are closed. Working tree clean except the owner's untracked
 `scripts/boot_cpu_trace.ps1` (never commit it). Build: `build\r36-build.cmd`; tests: `build\r36-ctest.cmd` (23 tests,
-all green for R61). Last ZIP: `Downloads\LightingStudio-local-r67.zip` (GS-06-R67). R65: shape Frame replaces Fan (same points as Ring), owner request. R64: a reshaped strip (NV5, category PSU shrouds) showed the generic SVG symbol, bent Strips a stretched SVG; both use the strip tiles now (`bentStripsStayStrips`; not seen in the owner\'s editor).
+all green for R61). Last ZIP: `Downloads\LightingStudio-local-r68.zip` (GS-06-R68). R65: shape Frame replaces Fan (same points as Ring), owner request. R64: a reshaped strip (NV5, category PSU shrouds) showed the generic SVG symbol, bent Strips a stretched SVG; both use the strip tiles now (`bentStripsStayStrips`; not seen in the owner\'s editor).
 The installer deletes the modules folder before copying, so module interface 1.1 cannot meet an old DLL.
 
 Done 2026-11-28 (details in the sections below and in `git log`):
@@ -208,7 +208,9 @@ brightness instead of 60 %, now with the LED strip (built, editor and output_ui 
 brightness, so the 60 % are applied; the strip was not dimmed.
 CodeRabbit (CLI, base 423a6c5, 14 findings): 7 fixed (Starfield fade, layer picture budget, number texture, failed GPU start, tooltip, two test points), 7 not:
 4 checked and wrong (readout name is set; stale picture and output frames are covered; 720 point/picture cases equal), schema 27 intended, Frame/Matrix with four LEDs
-identical, stops of the two base colors would change old projects. R67 (`Downloads\LightingStudio-local-r67.zip`): particle glow (schema 27, parameter `particleGlow`, `glowImage` in EffectRenderer.cpp), 1824 cases of the
+identical, stops of the two base colors would change old projects. R68 (`Downloads\LightingStudio-local-r68.zip`, not pushed): glow drawn by the GPU (`light.vert/.frag`, `GpuComposer::drawLights`), picture tests 304/304
+on WARP, RTX 5080 and AMD, at most 2 of 255 off; other devices (Intel, OpenGL, Metal) untested. The R67 hardware runs had been WARP by mistake
+(GPU_TEST_HARDWARE=1 missing); repeated on the cards, 304/304. R67 (`Downloads\LightingStudio-local-r67.zip`): particle glow (schema 27, parameter `particleGlow`, `glowImage` in EffectRenderer.cpp), 1824 cases of the
 older sources byte-identical; not seen on real fans; Fireworks and Lightning unchanged. R66 (`Downloads\LightingStudio-local-r66.zip`): effect frames and handles are drawn beyond the canvas (owner request). Moon has the form of a real moon photo (terminator half an ellipse) in the middle of its frame (owner 2026-12-01).
 Undecided: Devices page rebuild (one list, one action bar), one name per device, recognizable disabled menu entries,
 stopping a single device, output states in the portable editor's Devices list.

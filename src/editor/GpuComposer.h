@@ -2,6 +2,7 @@
 #include "LightingDocument.h"
 #include <memory>
 #include <optional>
+#include <vector>
 
 class QRhi;
 class QRhiBuffer;
@@ -10,6 +11,7 @@ class QRhiGraphicsPipeline;
 class QRhiRenderPassDescriptor;
 class QRhiSampler;
 class QRhiTexture;
+class QRhiTextureRenderTarget;
 class QRhiResourceUpdateBatch;
 class QRhiShaderResourceBindings;
 
@@ -33,7 +35,9 @@ public:
     GpuComposer();
     ~GpuComposer();
     bool initialize(QRhi* rhi, QRhiRenderPassDescriptor* pass, int samples); // Same rhi and samples again: no work.
-    void prepare(QRhiResourceUpdateBatch* updates, const QVector<GpuEffect>& layers, const View& view, const QImage& picture = {});
+    bool prepare(QRhiResourceUpdateBatch* updates, const QVector<GpuEffect>& layers, const View& view, const QImage& picture = {}); // false: out of memory
+    // Adds up the glowing particles of each such layer in a texture, before the pass of draw(). Takes the updates if it needs a pass.
+    void drawLights(QRhiCommandBuffer* commands, QRhiResourceUpdateBatch*& updates);
     // pixelRatio: target pixels per logical pixel. numbers: Alpha8 in target pixels; uploaded only when it is another image.
     void prepareLeds(QRhiResourceUpdateBatch* updates, const QVector<GpuLed>& leds, QSize target, double pixelRatio, const QImage& numbers);
     void draw(QRhiCommandBuffer* commands, QSize target); // inside a pass
@@ -42,7 +46,17 @@ private:
     QRhi* rhi_ = nullptr;
     int samples_ = 0, leds_ = 0, ledCapacity_ = 0;
     qint64 numbersKey_ = 0;
+    bool resizeLights(int layers, QSize size);
     QVector<qint64> maskKeys_, rasterKeys_;
+    struct LightRange { quint32 first, count; };
+    QVector<LightRange> lightRanges_; // per slot, of this frame
+    int lightCapacity_ = 0;
+    std::unique_ptr<QRhiTexture> lights_;
+    std::unique_ptr<QRhiRenderPassDescriptor> lightPass_;
+    std::vector<std::unique_ptr<QRhiTextureRenderTarget>> lightTargets_;
+    std::unique_ptr<QRhiBuffer> lightView_, lightInstances_;
+    std::unique_ptr<QRhiShaderResourceBindings> lightBindings_;
+    std::unique_ptr<QRhiGraphicsPipeline> lightPipeline_;
     std::unique_ptr<QRhiTexture> picture_, numbers_, masks_, rasters_;
     std::unique_ptr<QRhiSampler> sampler_, maskSampler_, rasterSampler_;
     std::unique_ptr<QRhiBuffer> ledView_, ledInstances_;

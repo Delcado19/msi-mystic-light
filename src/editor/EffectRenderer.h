@@ -66,6 +66,14 @@ public:
 private:
     bool owner_;
 };
+// A particle as a light with a tail (owner request 2026-12-01: hard 3 px dots hit an LED for one or two frames and looked like
+// gray flicker). Positions in canvas pixels, color as light, not as display value.
+struct GlowParticle {
+    float x,y,dx,dy,length2;        // head, way to the end of the tail
+    float color[3],core[3];
+    float halo,spot,fade,reach;     // 1/radius^2 of the glow and of its bright core; how much the tail loses; where both end
+    float left,right,top,bottom;
+};
 // One step of the GPU preview: a source at one time, or the begin/end of a group. Evaluated by the same code as the CPU
 // picture, in double; what grows with time is reduced to one turn or split, because floats lose it.
 struct GpuEffect {
@@ -85,6 +93,8 @@ struct GpuEffect {
     bool maskLinked=false;
     QTransform maskTransform; // canvas point -> mask point
     QImage raster; // canvas picture of a source without a formula in the shader, before warp and intensity; null: formula
+    bool glow=false; // the source is the sum of these lights
+    QVector<GlowParticle> lights;
     double hue=0; // turns by which the colors of the raster rotate
     QRgb back=0; // premultiplied color where a pattern does not cover
     QVector<QRgb> stops; // premultiplied, at most 17

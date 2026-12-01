@@ -653,14 +653,6 @@ static QImage renderClippedBaseEffect(const EffectLayer& layer, double seconds, 
 static double periodic(double value,double size) { return value-size*std::floor(value/size); }
 
 static bool glows(const EffectLayer& layer) { return layer.particleGlow>0 && canGlow(layer.effect); }
-// A particle as a light with a tail (owner request 2026-12-01: hard 3 px dots hit an LED for one or two frames and looked like
-// gray flicker). Positions in canvas pixels, color as light, not as display value.
-struct GlowParticle {
-    float x,y,dx,dy,length2;        // head, way to the end of the tail
-    float color[3],core[3];
-    float halo,spot,fade,reach;     // 1/radius^2 of the glow and of its bright core; how much the tail loses; where both end
-    float left,right,top,bottom;
-};
 static QVector<GlowParticle> glowParticles(const EffectLayer& layer,double seconds)
 {
     QRandomGenerator random(static_cast<quint32>(layer.particleSeed));
@@ -747,11 +739,10 @@ static QRgb glowPixel(float red,float green,float blue)
     int value[3]; for(int k=0;k<3;++k) value[k]=qRound(255*std::sqrt(sum[k]*scale));
     return qRgba(value[0],value[1],value[2],std::max({value[0],value[1],value[2]}));
 }
-// step: canvas pixels per pixel of the whole picture.
-static QImage glowImage(const EffectLayer& layer,double seconds,const QVector<QPoint>* points,int step=1)
+static QImage glowImage(const EffectLayer& layer,double seconds,const QVector<QPoint>* points)
 {
     const auto particles=glowParticles(layer,seconds);
-    QImage image(points ? QSize(points->size(),1) : LightingDocument::canvasSize()/step,QImage::Format_ARGB32_Premultiplied);
+    QImage image(points ? QSize(points->size(),1) : LightingDocument::canvasSize(),QImage::Format_ARGB32_Premultiplied);
     auto* bytes=image.bits(); const auto stride=image.bytesPerLine(); const int width=image.width();
     if(points) {
         auto* row=reinterpret_cast<QRgb*>(bytes);
@@ -766,12 +757,12 @@ static QImage glowImage(const EffectLayer& layer,double seconds,const QVector<QP
         return image;
     }
     parallelRows(image.height(),[&,bytes,stride,width](int y) {
-        std::array<float,640> red{},green{},blue{}; const float at=(y+.5f)*step;
+        std::array<float,640> red{},green{},blue{}; const float at=y+.5f;
         for(const auto& p:particles) if(at>=p.top && at<=p.bottom) {
-            const int first=std::max(0,int(std::ceil(p.left/step-.5f))),last=std::min(width-1,int(std::floor(p.right/step-.5f)));
+            const int first=std::max(0,int(std::ceil(p.left-.5f))),last=std::min(width-1,int(std::floor(p.right-.5f)));
             const float perLength2=p.length2>0 ? 1/p.length2 : 0;
             for(int x=first;x<=last;++x) {
-                const auto [halo,spot]=glowAt(p,(x+.5f)*step,at,perLength2);
+                const auto [halo,spot]=glowAt(p,x+.5f,at,perLength2);
                 red[x]+=halo*p.color[0]+spot*p.core[0]; green[x]+=halo*p.color[1]+spot*p.core[1]; blue[x]+=halo*p.color[2]+spot*p.core[2];
             }
         }
@@ -1051,8 +1042,7 @@ static GpuEffect gpuSource(const EffectLayer& layer, double seconds)
         if(layer.effect==EffectKind::Image) result.hue=periodic(layer.hueShift*seconds/360,1);
         return result;
     };
-    // Soft lights need no full resolution: half of it costs a quarter (2026-12-01, about 10 ms of processor before).
-    if(glows(evaluated)) { result.raster=glowImage(evaluated,seconds,nullptr,2).scaled(LightingDocument::canvasSize(),Qt::IgnoreAspectRatio,Qt::SmoothTransformation); return result; }
+    if(glows(evaluated)) { result.glow=true; result.lights=glowParticles(evaluated,seconds); return result; }
     if(!isGradient(layer.effect)) return raster();
     const auto setup=gradientSetup(evaluated,seconds);
     result.cosine=setup.cosine; result.sine=setup.sine; result.origin=setup.origin; result.extent=evaluated.extent;
