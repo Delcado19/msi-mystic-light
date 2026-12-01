@@ -109,12 +109,14 @@ private:
     void paintCanvas(QPainter& painter, Part part);
     bool gpuUsable() const;
     void presentGpu(QVector<GpuEffect> layers, const QImage& picture);
+    void placeGpuMinimap();
     void updateGpuLeds();
     void paintGpuForeground();
     QRectF gpuWorld() const;
     void placeGpuSurface();
     GpuComposer::View gpuView() const;
     GpuSurface* gpu_=nullptr;
+    GpuSurface* gpuMinimap_=nullptr; // the same layers once more, in the overview
     QWidget* gpuOverlay_=nullptr;
     bool gpuActive_=false, renderedStale_=false;
     QPixmap gpuForeground_;
@@ -124,7 +126,6 @@ private:
     LedCollector* collector_=nullptr;
     QVector<LedSource> ledSources_;
     qint64 paintFrames_=0, paintNanoseconds_=0, gpuBase_=0;
-    QElapsedTimer minimapAge_;
     bool selectedPlacement(const QUuid& id) const;
     bool visibleChain(const ChannelAssignment& assignment) const;
     QRectF groupBounds(const ChannelAssignment& assignment) const;
@@ -187,6 +188,8 @@ private:
     void paintComponents(QPainter& painter, const QImage& frame, const QRectF& world, const LightingState* working = nullptr);
     QRectF navigationBounds() const;
     QRectF minimapRect() const;
+    QRectF minimapImage() const; // the canvas picture inside it
+    QPointF minimapPoint(QPointF point, const QRectF& world) const; // world: navigationBounds()
     void navigateMinimap(QPointF position);
     bool navigating_=false;
     bool pendingDrawing_=false, createdObject_=false, spaceHeld_=false;

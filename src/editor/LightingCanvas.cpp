@@ -33,6 +33,7 @@
 #include <QMenu>
 
 namespace {
+const QColor minimapColor("#10151f");
 // Static Color covers the canvas and Chase follows LED addresses: neither can be moved, resized or rotated.
 bool hasGeometry(const EffectLayer& layer) { return layer.effect!=EffectKind::StaticColor && layer.effect!=EffectKind::Chase; }
 bool centeredGradient(EffectKind kind) { return kind==EffectKind::RadialGradient || kind==EffectKind::ConicalGradient || kind==EffectKind::Pinwheel || kind==EffectKind::Spiral; }
@@ -163,14 +164,16 @@ void LightingCanvas::enableGpu()
     gpu_=new GpuSurface(this); gpuOverlay_=new QWidget(this); gpuOverlay_->setObjectName("gpuOverlay");
     gpuOverlay_->setAttribute(Qt::WA_TransparentForMouseEvents); gpuOverlay_->setAttribute(Qt::WA_NoSystemBackground);
     gpuOverlay_->installEventFilter(this);
-    gpuOverlay_->lower(); gpu_->lower(); // scrollbars and buttons stay on top
-    gpu_->hide(); gpuOverlay_->hide();
+    gpuMinimap_=new GpuSurface(this); gpuMinimap_->setBackground(minimapColor);
+    gpuOverlay_->lower(); gpuMinimap_->lower(); gpu_->lower(); // scrollbars and buttons stay on top
+    gpu_->hide(); gpuMinimap_->hide(); gpuOverlay_->hide();
     // No usable graphics device: back to the CPU picture for good. The signal may repeat.
     connect(gpu_,&QRhiWidget::renderFailed,this,[this] {
         if(!gpu_) return;
         qWarning("GPU preview is not available, the processor draws the preview");
         gpuBase_+=gpu_->frames(); paintNanoseconds_+=gpu_->nanoseconds();
         gpu_->hide(); gpu_->deleteLater(); gpu_=nullptr; gpuOverlay_->hide();
+        gpuMinimap_->hide(); gpuMinimap_->deleteLater(); gpuMinimap_=nullptr;
         gpuActive_=false; update();
     },Qt::QueuedConnection);
 }
@@ -190,7 +193,7 @@ bool LightingCanvas::showGpuFrame(double seconds)
     if(!gpuUsable()) return false;
     const SharedSources shared; // picture and LED colors
     QVector<GpuEffect> layers;
-    if(showEffects_) {
+    if(showEffects_ || !minimapRect().isEmpty()) { // the overview shows the effects even when the canvas hides them
         auto all=gpuLayers(document_.state(),seconds);
         if(!all) return false;
         layers=std::move(*all);
@@ -203,15 +206,14 @@ bool LightingCanvas::showGpuFrame(double seconds)
 void LightingCanvas::presentGpu(QVector<GpuEffect> layers, const QImage& picture)
 {
     // Repainting everything above the picture costs more than the picture (2.1 against 26.8 % of a core, measured
-    // 2026-12-01), so only when something there moves: the frame of a moving selection, the overview (once a second).
+    // 2026-12-01), so only when something there moves: the frame of a moving selection.
     bool moving=!gpuActive_ || gpu_->isHidden();
     gpuActive_=true;
     if(context_==Context::Effects) for(const auto& layer:document_.state().layers) if(selectedIds_.contains(layer.id) || selected_==layer.id)
         moving|=layer.spin!=0 || layer.zoom!=0 || (!isGradient(layer.effect) && (layer.driftX!=0 || layer.driftY!=0));
-    if(!minimapRect().isEmpty() && (!minimapAge_.isValid() || minimapAge_.elapsed()>=1000)) {
-        if(renderedStale_) { rendered_=document_.render(seconds_); renderedStale_=false; }
-        minimapAge_.start(); moving=true;
-    }
+    // Every frame like the canvas: once a second looked like a slide show (owner, 2026-12-01).
+    if(!minimapRect().isEmpty()) gpuMinimap_->setFrame(layers,renderedStale_ ? QImage{} : rendered_);
+    if(!showEffects_) layers.clear();
     gpu_->setFrame(std::move(layers),picture);
     if(moving) update(); // paintEvent() collects the LEDs again
     else updateGpuLeds();
@@ -253,6 +255,17 @@ void LightingCanvas::placeGpuSurface()
     if(gpu_->geometry()!=area) gpu_->setGeometry(area);
     if(gpuOverlay_->geometry()!=rect()) gpuOverlay_->setGeometry(rect());
     gpu_->setVisible(!area.isEmpty()); gpuOverlay_->show();
+}
+
+void LightingCanvas::placeGpuMinimap()
+{
+    const auto box=minimapRect();
+    if(box.isEmpty()) { gpuMinimap_->hide(); return; }
+    if(gpuMinimap_->geometry()!=box.toAlignedRect()) gpuMinimap_->setGeometry(box.toAlignedRect());
+    const auto image=minimapImage();
+    GpuComposer::View view; view.checkerboard=false;
+    view.origin=image.topLeft()-QPointF(gpuMinimap_->pos()); view.scale={image.width()/640,image.height()/400};
+    gpuMinimap_->setView(view); gpuMinimap_->show(); gpuMinimap_->update();
 }
 
 // Everything above the GPU picture, with holes where its LEDs shine through. Part order is kept: later artwork closes the
@@ -388,11 +401,11 @@ void LightingCanvas::paintEvent(QPaintEvent*)
     QElapsedTimer timer; timer.start();
     syncScrollbars();
     const bool gpu=gpuActive_ && gpuUsable();
-    if(gpu) { placeGpuSurface(); gpu_->setView(gpuView()); paintGpuForeground(); } // zoom, pan, hover: not only new frames
+    if(gpu) { placeGpuSurface(); gpu_->setView(gpuView()); placeGpuMinimap(); paintGpuForeground(); } // zoom, pan, hover: not only new frames
     else {
         if(renderedStale_) { rendered_=document_.render(seconds_); renderedStale_=false; } // a gesture began on the GPU picture
         ledSources_.clear();
-        if(gpu_) gpu_->hide();
+        if(gpu_) { gpu_->hide(); gpuMinimap_->hide(); }
         if(gpuOverlay_) gpuOverlay_->hide();
         ++paintFrames_;
     }
@@ -757,19 +770,33 @@ QRectF LightingCanvas::minimapRect() const {
     const int gutter=style()->pixelMetric(QStyle::PM_ScrollBarExtent);
     return QRectF(width()-16-gutter-188,height()-16-gutter-122,176,110);
 }
+QPointF LightingCanvas::minimapPoint(QPointF point, const QRectF& world) const
+{
+    const auto box=minimapRect();
+    return box.topLeft()+QPointF((point.x()-world.left())/world.width()*box.width(),(point.y()-world.top())/world.height()*box.height());
+}
+QRectF LightingCanvas::minimapImage() const
+{
+    const auto placements=previewPlacements();
+    const auto bounds=context_==Context::Layout ? document_.layoutBounds(&placements) : QRectF(0,0,640,400);
+    const auto world=navigationBounds();
+    return {minimapPoint(bounds.topLeft(),world),minimapPoint(bounds.bottomRight(),world)};
+}
 void LightingCanvas::paintMinimap(QPainter& painter)
 {
     if(minimapRect().isEmpty())return;
     painter.save();painter.resetTransform();painter.setClipping(false);
-    const auto box=minimapRect();const auto world=navigationBounds();
-    painter.fillRect(box,QColor("#10151f"));
+    const auto box=minimapRect();
+    if(collector_) { // a hole: the GPU's picture lies below
+        painter.setCompositionMode(QPainter::CompositionMode_Clear); painter.fillRect(box,Qt::transparent);
+        painter.setCompositionMode(QPainter::CompositionMode_SourceOver);
+    } else painter.fillRect(box,minimapColor);
     // The raster spans hidden parts too, which can lie outside the visible-only bounds (CodeRabbit PR #10).
     painter.setClipRect(box);
-    const auto map=[&](QPointF point){return box.topLeft()+QPointF((point.x()-world.left())/world.width()*box.width(),(point.y()-world.top())/world.height()*box.height());};
-    const auto placements=previewPlacements();
-    const auto rasterBounds=context_==Context::Layout ? document_.layoutBounds(&placements) : QRectF(0,0,640,400);
-    const auto image=QRectF(map(rasterBounds.topLeft()),map(rasterBounds.bottomRight()));
-    painter.drawImage(image,rendered_);painter.setPen(QColor("#e6f1ff"));
+    const auto world=navigationBounds();
+    const auto map=[&](QPointF point){return minimapPoint(point,world);};
+    if(!collector_) painter.drawImage(minimapImage(),rendered_);
+    painter.setPen(QColor("#e6f1ff"));
     if(context_==Context::Layout)for(const auto& placement:previewPlacements())if(!hiddenPlacement(placement.id))for(const auto& point:componentPoints(placement))painter.drawEllipse(map(point),2,2);
     const auto viewport=QRectF(map(canvasPoint(contentRect().topLeft())),map(canvasPoint(contentRect().bottomRight()))).intersected(box);
     painter.setBrush(Qt::NoBrush);painter.setPen(QPen(QColor("#93bfff"),2));painter.drawRect(viewport);

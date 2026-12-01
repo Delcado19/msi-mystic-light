@@ -12,6 +12,7 @@ public:
     void setFrame(QVector<GpuEffect> layers, QImage picture) { layers_=std::move(layers); picture_=std::move(picture); update(); }
     // Geometry of everything, set while the canvas paints itself (this widget is painted right after it).
     void setView(const GpuComposer::View& view) { view_=view; }
+    void setBackground(const QColor& color) { background_=color; } // outside the canvas
     void setLeds(QVector<GpuLed> leds, QImage numbers) { leds_=std::move(leds); numbers_=std::move(numbers); }
     QVector<GpuLed>& leds() { return leds_; }
     qint64 frames() const { return frames_; }
@@ -27,6 +28,7 @@ private:
     GpuComposer::View view_;
     QVector<GpuLed> leds_;
     QImage picture_, numbers_;
+    QColor background_=Qt::black;
     qint64 frames_=0, nanoseconds_=0;
     bool failed_=false;
 };

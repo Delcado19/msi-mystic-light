@@ -27,7 +27,7 @@ void GpuSurface::render(QRhiCommandBuffer* commands)
         composer_.prepare(updates,layers_,view,picture_);
         composer_.prepareLeds(updates,leds_,size,ratio,numbers_);
     }
-    commands->beginPass(renderTarget(),Qt::black,{1.f,0},updates);
+    commands->beginPass(renderTarget(),background_,{1.f,0},updates);
     if(!failed_) composer_.draw(commands,size);
     commands->endPass();
     ++frames_; nanoseconds_+=timer.nsecsElapsed();
