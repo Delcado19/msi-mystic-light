@@ -65,7 +65,7 @@ The binaries are currently unsigned (no SignPath or code-signing claim).
 
 ## Building from source
 
-Requires an x64 Visual Studio developer prompt, CMake, Ninja, a Qt 6.8+ installation
+Requires an x64 Visual Studio developer prompt, CMake, Ninja, a Qt 6.8+ installation with the Shader Tools module
 (Widgets, Svg, Network, Test; see `CMakeLists.txt`), and hidapi.
 
 ```bat
