@@ -38,6 +38,9 @@ QString hardwareArtworkCategory(const ComponentDefinition& component)
     for(int i=0;i<component.positions.size();++i)
         if(!component.nonPhysicalSlots.contains(component.mapping.value(i)))points.append(component.positions[i]);
     if(points.size()<3)return category;
+    // Bent into another shape these are still strips (owner report 2026-12-01: the NV5 strip became the generic
+    // symbol); only a fan or a part of no known kind has to be straight.
+    if(category!="Fans" && category!="Other")return "Strips";
     const auto start=points.first();QPointF axis;
     for(const auto& point:points)if(QPointF::dotProduct(point-start,point-start)>QPointF::dotProduct(axis,axis))axis=point-start;
     const double length=std::hypot(axis.x(),axis.y());
@@ -47,8 +50,17 @@ QString hardwareArtworkCategory(const ComponentDefinition& component)
     return "Strips";
 }
 
+// A strip that is no horizontal or vertical row; one straight photo or drawing cannot show it.
+static bool bentStrip(const ComponentDefinition& component)
+{
+    if(hardwareArtworkCategory(component)!="Strips")return false;
+    const auto body=hardwareBodyBounds(component); // the LEDs and .15 around them
+    return std::min(body.width(),body.height())>.3+kStripTile;
+}
+
 QPixmap hardwarePreviewPhoto(const ComponentDefinition& component)
 {
+    if(bentStrip(component))return {};
     initializeHardwareArtwork();
     // Straight front views (owner-provided placeholders, 2026-11-26), named <part>_rgb_fv.
     static const QMap<QString,QString> photos{{"Fans","fan_120_rgb_fv"},{"Strips","led_strip_rgb_fv"},{"Cables","pc_light_cable_fv"},
@@ -169,7 +181,17 @@ double hardwarePreviewLedRadius(const ComponentDefinition& component,QSizeF scal
     return std::min({6.,distance*.36,body.width()*20*scale.width()*.15,body.height()*20*scale.height()*.15});
 }
 
-namespace { QPixmap muted(const QPixmap& photo); }
+namespace {
+QPixmap muted(const QPixmap& photo);
+void drawStripTiles(QPainter& painter,const QVector<QPointF>& leds,bool mute=false);
+QVector<QPointF> physicalLeds(const ComponentDefinition& component)
+{
+    QVector<QPointF> leds;
+    for(int i=0;i<component.positions.size();++i)
+        if(!component.nonPhysicalSlots.contains(component.mapping.value(i)))leds.append(component.positions[i]);
+    return leds;
+}
+}
 
 void drawHardwareArtwork(QPainter& painter,const QString& category,const QRectF& bounds,bool mute)
 {
@@ -208,7 +230,10 @@ void drawHardwareComponentArtwork(QPainter& painter,const ComponentDefinition& c
 {
     const auto category=hardwareArtworkCategory(component);const auto bounds=hardwareBodyBounds(component);
     painter.save();
-    if(category=="Strips") {
+    if(bentStrip(component)) {
+        painter.setRenderHint(QPainter::SmoothPixmapTransform);
+        drawStripTiles(painter,physicalLeds(component),mute);
+    } else if(category=="Strips") {
         // SVG housing plus one SVG package per real LED; dense preview markers must not hide this artwork.
         drawHardwareArtwork(painter,category,bounds,mute);
         const double half=component.positions.size()>1
@@ -256,20 +281,20 @@ QPixmap muted(const QPixmap& photo)
     return result;
 }
 // The strip tiles are drawn edge to edge, so they are loaded as they are (no alpha crop).
-QPixmap stripPart(const QString& name)
+QPixmap stripPart(const QString& name,bool mute)
 {
     initializeHardwareArtwork();
     QPixmap pixmap;
     const auto key="hardware-strip:"+name;
     if(!QPixmapCache::find(key,&pixmap)) { pixmap=QPixmap(":/hardware/photos/"+name+".png"); QPixmapCache::insert(key,pixmap); }
-    return desaturated(pixmap);
+    return mute ? muted(pixmap) : desaturated(pixmap);
 }
 // Owner idea 2026-11-27 (plan Task 8): connector + one fixed square tile per LED; a gap wider than a tile
 // is filled with plain band. Tiles never scale with the LED distance. The images' outer 2 px are a soft
 // edge, so only [2, 254) is drawn and neighbouring tiles meet without a seam.
-void drawStripTiles(QPainter& painter,const QVector<QPointF>& leds)
+void drawStripTiles(QPainter& painter,const QVector<QPointF>& leds,bool mute)
 {
-    const auto tile=stripPart("led_strip_tile_fv"), band=stripPart("led_strip_band_fv"), plug=stripPart("led_strip_connector_fv");
+    const auto tile=stripPart("led_strip_tile_fv",mute), band=stripPart("led_strip_band_fv",mute), plug=stripPart("led_strip_connector_fv",mute);
     const double t=kStripTile, inner=252;
     const QRectF source(2,2,inner,inner);
     for(int i=0;i<leds.size();++i) {
@@ -297,9 +322,7 @@ void drawHardwareEditorArtwork(QPainter& painter,const ComponentDefinition& comp
     // (its keys need not line up exactly with the LED positions). Strips are built from fixed tiles,
     // cables stretch only their sleeve between the connectors (below).
     const auto category=hardwareArtworkCategory(component);
-    QVector<QPointF> leds;
-    for(int i=0;i<component.positions.size();++i)
-        if(!component.nonPhysicalSlots.contains(component.mapping.value(i)))leds.append(component.positions[i]);
+    const auto leds=physicalLeds(component);
     const bool strip=category=="Strips" && leds.size()>=2;
     if(strip) {
         painter.save(); painter.setOpacity(.4); painter.setRenderHint(QPainter::SmoothPixmapTransform);

@@ -280,6 +280,7 @@ private slots:
     void attachComponentDialog();
     void attachQuickCreate();
     void stripFixedTiles();
+    void bentStripsStayStrips();
     void componentEditorCleanup();
     void libraryReviewFixes();
     void chaseProjectWithoutLibrary();
@@ -2369,6 +2370,33 @@ void EditorTest::stripFixedTiles()
     QTest::mouseClick(canvas.viewport(),Qt::LeftButton,Qt::NoModifier,canvas.mapFromScene(QPointF(2*kStripTile,1.5)*ComponentCanvas::unit));
     QCOMPARE(draft.positions.size(),17);
     QVERIFY(QLineF(draft.positions.last(),QPointF(16*kStripTile,0)).length()<1e-9);
+}
+
+void EditorTest::bentStripsStayStrips()
+{
+    // Owner report 2026-12-01: another shape for a strip showed an SVG drawing. The NV5 strip (PSU shrouds) became the
+    // generic symbol; a part of the Strips category became one strip stretched over the whole area in Layout and Devices.
+    const auto parts=shippedCatalog();
+    for(const auto* id:{"phanteks.nv5mk2.internal-strip","generic.strip.8"}) for(const auto shape:{DraftShape::LShape,DraftShape::UShape,DraftShape::Ring,DraftShape::Matrix}) {
+        const auto part=withReshaped(ComponentDraft::fromDefinition(parts.value(id)),shape).toDefinitionUnchecked(); QVERIFY(part.positions.size()>=8);
+        const auto name=QString("%1 %2").arg(id).arg(int(shape)); const auto body=hardwareBodyBounds(part);
+        QVERIFY2(hardwareArtworkCategory(part)=="Strips",qPrintable(name)); QVERIFY2(!hardwareHousingFixed(part),qPrintable(name));
+        QVERIFY2(hardwarePreviewPhoto(part).isNull(),qPrintable(name)); // the photo is a straight strip
+        for(int surface=0;surface<3;++surface) { // Component Editor, Layout, Devices and Attach dialog
+            const double scale=360/std::max(body.width(),body.height());
+            QImage image(480,480,QImage::Format_ARGB32_Premultiplied); image.fill(Qt::transparent);
+            { QPainter p(&image); p.translate(240,240); p.scale(scale,scale); p.translate(-body.center());
+              if(surface==0) drawHardwareEditorArtwork(p,part); else if(surface==1) drawHardwareLayoutArtwork(p,part); else drawHardwareComponentArtwork(p,part); }
+            if(shape==DraftShape::LShape) QVERIFY(image.save(artifactDirectory()+QString("/bent-strip-%1-%2.png").arg(id).arg(surface)));
+            const auto alpha=[&](QPointF point) { point=QPointF(240,240)+(point-body.center())*scale; return qAlpha(image.pixel(point.toPoint())); };
+            for(const auto& led:part.positions) QVERIFY2(alpha(led)>0,qPrintable(name));
+            if(shape!=DraftShape::Matrix) QVERIFY2(alpha(shape==DraftShape::LShape ? (body.topRight()+body.center())/2 : body.center())==0,qPrintable(name+" surface "+QString::number(surface))); // empty inside
+        }
+    }
+    // A fan stays a fan whatever its LEDs' arrangement; a part of the category Other is only a strip while it is straight.
+    auto fan=withReshaped(ComponentDraft::fromDefinition(parts.value("generic.fan.12")),DraftShape::LShape); fan.category="Fans";
+    QCOMPARE(hardwareArtworkCategory(fan.toDefinitionUnchecked()),QString("Fans"));
+    fan.category="Other"; QCOMPARE(hardwareArtworkCategory(fan.toDefinitionUnchecked()),QString("Other"));
 }
 
 void EditorTest::componentEditorCleanup()

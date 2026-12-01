@@ -165,7 +165,10 @@ are not click targets; navigation reserves the same footprint in both states so
 revealing them never moves the camera. Controller group captions remain visible.
 The rotation grip follows the selected
 component's angle (the first member for a group). Strip artwork uses each model's
-physical LED positions/count with an SVG housing and one SVG module per LED.
+physical LED positions/count with an SVG housing and one SVG module per LED; a strip bent into another
+shape is drawn from the Component Editor's tiles along its LEDs (owner report 2026-12-01). Lit case, PSU
+shroud, GPU holder and light tower parts with three or more LEDs are strips in any shape, parts of the
+category Other only while straight.
 Strimer cables use a separate multi-wire SVG and preserve rows on new imports. They have their own
 category **Strimers** (owner decision 2026-11-29; were Cables), and Add LED continues their row like a strip.
 Preview LED circles fit the closest physical LED spacing and housing size, so
