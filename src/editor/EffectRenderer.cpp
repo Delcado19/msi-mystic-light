@@ -2,6 +2,7 @@
 #include "LightingDocument.h"
 #include <QPainter>
 #include <QPainterPath>
+#include <QHash>
 #include <QTransform>
 #include <QRandomGenerator>
 #include <QSemaphore>
@@ -216,7 +217,17 @@ template<class Row> static void parallelRows(int rows,const Row& row)
     done.acquire(started);
 }
 
-static auto preparedGradient(const EffectLayer& layer, double seconds)
+// Everything of a gradient that is constant for one frame; the CPU pixel loop and the GPU preview share it.
+struct GradientSetup {
+    double cosine,sine,phase;
+    QPointF origin;
+    QVector<QColor> colors;
+    QVector<QRgb> stops;
+    QVector<double> positions;
+    QVector<QPointF> sites;
+    bool travelling;
+};
+static GradientSetup gradientSetup(const EffectLayer& layer, double seconds)
 {
     const double angle = layer.rotation * pi / 180;
     const double cosine = std::cos(angle), sine = std::sin(angle);
@@ -254,6 +265,16 @@ static auto preparedGradient(const EffectLayer& layer, double seconds)
         for(auto& position:positions) position*=span;
         positions.append(1); stops.append(stops.first());
     }
+    return {cosine,sine,phase,origin,colors,stops,positions,sites,travelling};
+}
+
+static auto preparedGradient(const EffectLayer& layer, double seconds)
+{
+    const auto setup=gradientSetup(layer,seconds);
+    const double cosine=setup.cosine,sine=setup.sine,phase=setup.phase;
+    const QPointF origin=setup.origin;
+    const auto colors=setup.colors; const auto stops=setup.stops; const auto positions=setup.positions; const auto sites=setup.sites;
+    const bool travelling=setup.travelling;
 
     return [=](int x,int y) {
         QRgb pixel;
@@ -797,10 +818,9 @@ QRgb chaseColor(const EffectLayer& layer, double seconds)
     return qRgba(qRound(qRed(pixel)*coverage), qRound(qGreen(pixel)*coverage), qRound(qBlue(pixel)*coverage), qRound(qAlpha(pixel)*coverage));
 }
 
-static QImage renderAtTime(const EffectLayer& layer, double seconds, const QVector<QPoint>* points = nullptr)
+// Motion and colour animation of a layer, resolved for one time.
+static EffectLayer evaluatedLayer(const EffectLayer& layer, double seconds)
 {
-    if (!std::isfinite(seconds) || seconds < 0 || seconds > 86400)
-        throw std::invalid_argument("Preview time must be between 0 and 86400 seconds");
     auto evaluated = layer;
     // Evaluate from absolute time, without accumulating drift or editing undoable state.
     const double scale = 1 + layer.zoom/100 * std::sin(2*pi*seconds);
@@ -828,6 +848,43 @@ static QImage renderAtTime(const EffectLayer& layer, double seconds, const QVect
         for(auto& color:evaluated.gradientColors) color=shift(color);
 
     }
+    return evaluated;
+}
+
+std::optional<GpuEffect> gpuEffect(const EffectLayer& layer, double seconds)
+{
+    if((layer.effect!=EffectKind::Pinwheel && layer.effect!=EffectKind::LavaLamp) || layer.clipToFrame || layer.trails!=0 ||
+        !std::isfinite(seconds) || seconds<0 || seconds>86400) return {};
+    auto evaluated=evaluatedLayer(layer,seconds);
+    evaluated.center={periodic(evaluated.center.x(),640),periodic(evaluated.center.y(),400)}; // as renderBaseEffect
+    const auto setup=gradientSetup(evaluated,seconds);
+    GpuEffect result{layer.effect};
+    result.cosine=setup.cosine; result.sine=setup.sine; result.origin=setup.origin; result.extent=evaluated.extent;
+    result.phase=periodic(setup.phase,1); result.repetitions=layer.repetitions;
+    result.warp=layer.warp; result.warpY=layer.warpY; result.warpTime=periodic(seconds,1);
+    result.opacity=intensity(layer,seconds);
+    result.stops=setup.stops; result.positions=setup.positions; result.sites=setup.sites;
+    if(result.positions.isEmpty()) for(int i=0;i<result.stops.size();++i) result.positions.append(i/double(result.stops.size()-1));
+    return result;
+}
+
+bool whiteMask(const QImage& mask)
+{
+    thread_local QHash<qint64,bool> cache;
+    if (const auto found = cache.constFind(mask.cacheKey()); found != cache.cend()) return *found;
+    bool white = true;
+    for (int y = 0; white && y < mask.height(); ++y)
+        white = std::all_of(mask.constScanLine(y), mask.constScanLine(y) + mask.width(), [](uchar value) { return value == 255; });
+    if (cache.size() > 256) cache.clear();
+    cache.insert(mask.cacheKey(), white);
+    return white;
+}
+
+static QImage renderAtTime(const EffectLayer& layer, double seconds, const QVector<QPoint>* points = nullptr)
+{
+    if (!std::isfinite(seconds) || seconds < 0 || seconds > 86400)
+        throw std::invalid_argument("Preview time must be between 0 and 86400 seconds");
+    const auto evaluated = evaluatedLayer(layer,seconds);
     QVector<QPoint> neighbours;
     if(points && (layer.warp>0 || layer.warpY>0)) {
         neighbours.reserve(points->size()*4);

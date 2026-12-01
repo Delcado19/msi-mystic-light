@@ -31,7 +31,7 @@ jobs:
         with:
           version: "6.8.3"
           arch: win64_msvc2022_64
-          modules: "qtimageformats"
+          modules: "qtimageformats qtshadertools"
 
       # hidapi has no pinned version here (classic vcpkg mode, no vcpkg.json);
       # windows-latest runners ship vcpkg pre-installed.

@@ -104,6 +104,12 @@ if(WIN32 AND EXISTS "$ENV{WINDIR}/Fonts")
     set_property(TEST lighting_editor APPEND PROPERTY ENVIRONMENT "QT_QPA_FONTDIR=$ENV{WINDIR}/Fonts")
 endif()
 
+add_executable(test_gpu_preview editor/test_gpu_preview.cpp)
+target_link_libraries(test_gpu_preview PRIVATE lighting_editor Qt6::GuiPrivate Qt6::Test)
+add_test(NAME gpu_preview COMMAND test_gpu_preview)
+set_tests_properties(gpu_preview PROPERTIES TIMEOUT 120
+    ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QPA_PLATFORM_PLUGIN_PATH=$<TARGET_FILE_DIR:Qt6::QOffscreenIntegrationPlugin>;QT_FORCE_STDERR_LOGGING=1")
+
 add_executable(test_output output/test_output.cpp)
 add_executable(test_scheduler output/test_scheduler.cpp)
 foreach(output_test IN ITEMS test_output test_scheduler)
@@ -130,7 +136,7 @@ set_tests_properties(output_ui PROPERTIES TIMEOUT 30
 
 if(WIN32)
     # Test executables must run without inheriting a Qt SDK PATH from the shell.
-    foreach(test_target IN ITEMS test_ajazz_ak35i_v4 test_msi_protocol test_hid_backend test_modules test_asrock_polychrome test_lenovo_motherboard test_components test_startup test_editor test_output test_scheduler test_output_ui)
+    foreach(test_target IN ITEMS test_ajazz_ak35i_v4 test_msi_protocol test_hid_backend test_modules test_asrock_polychrome test_lenovo_motherboard test_components test_startup test_editor test_gpu_preview test_output test_scheduler test_output_ui)
         add_custom_command(TARGET ${test_target} POST_BUILD
             COMMAND ${CMAKE_COMMAND} -E copy_if_different
                 $<TARGET_RUNTIME_DLLS:${test_target}> $<TARGET_FILE_DIR:${test_target}>
@@ -211,6 +217,6 @@ if(WIN32)
 endif()
 
 # Let GUI tests start directly as well as through ctest (see tests/OffscreenTestPlatform.h).
-foreach(gui_test IN ITEMS test_editor test_output_ui test_service test_startup)
+foreach(gui_test IN ITEMS test_editor test_gpu_preview test_output_ui test_service test_startup)
     target_compile_definitions(${gui_test} PRIVATE TEST_QPA_PLUGIN_DIR="$<TARGET_FILE_DIR:Qt6::QOffscreenIntegrationPlugin>")
 endforeach()

@@ -4,6 +4,8 @@
 #include <QString>
 #include <QVector>
 #include <QTransform>
+#include <QSizeF>
+#include <optional>
 
 enum class EffectKind {
     StaticColor, LinearGradient, RadialGradient, ConicalGradient, Stripes, Waves,
@@ -48,3 +50,18 @@ QImage renderEffectPoints(const EffectLayer& layer, const QVector<QPoint>& point
 // pulse/breathe like every rendered effect (owner decision 2026-11-29, CodeRabbit PR #10). Premultiplied.
 QRgb chaseColor(const EffectLayer& layer, double seconds);
 void validateEffect(const EffectLayer& layer);
+// Parameters of one layer at one time, for the GPU preview. Evaluated by the same code as the CPU picture, in double;
+// phases are reduced to one turn because floats lose them at large times. Empty when the GPU has no formula for the layer.
+struct GpuEffect {
+    EffectKind kind;
+    double cosine=1, sine=0;
+    QPointF origin;
+    QSizeF extent;
+    double phase=0, repetitions=1, warp=0, warpY=0, warpTime=0, opacity=1;
+    QVector<QRgb> stops; // premultiplied, at most 17
+    QVector<double> positions;
+    QVector<QPointF> sites;
+};
+std::optional<GpuEffect> gpuEffect(const EffectLayer& layer, double seconds);
+// True when the mask changes nothing. Cached per image content; painting on a mask gives it a new key.
+bool whiteMask(const QImage& mask);

@@ -1518,18 +1518,6 @@ QImage LightingDocument::render(const LightingState& state, double seconds, cons
 }
 
 namespace {
-// Cached per image content; painting on a mask gives it a new key.
-bool whiteImage(const QImage& mask)
-{
-    thread_local QHash<qint64,bool> cache;
-    if (const auto found = cache.constFind(mask.cacheKey()); found != cache.cend()) return *found;
-    bool white = true;
-    for (int y = 0; white && y < mask.height(); ++y)
-        white = std::all_of(mask.constScanLine(y), mask.constScanLine(y) + mask.width(), [](uchar value) { return value == 255; });
-    if (cache.size() > 256) cache.clear();
-    cache.insert(mask.cacheKey(), white);
-    return white;
-}
 QImage composeLighting(const QVector<EffectLayer>& layers, double seconds, const QUuid& channel,
                        const QVector<QPoint>* addresses, QMap<QPair<QUuid,double>,QImage>* sourceRasters)
 {
@@ -1578,7 +1566,7 @@ QImage composeLighting(const QVector<EffectLayer>& layers, double seconds, const
         const auto maskImage = !layer.maskEnabled ? QImage{} : addresses && pointRendering
             ? renderMaskPoints(layer,*addresses,seconds) : renderMask(layer,seconds);
         // An all-white mask at full opacity changes nothing; that is every new layer (2 ms per layer, measured 2026-11-30).
-        if (layer.transparency != 0 || (layer.maskEnabled && !whiteImage(layer.mask))) for (int y = 0; y < source.height(); ++y) {
+        if (layer.transparency != 0 || (layer.maskEnabled && !whiteMask(layer.mask))) for (int y = 0; y < source.height(); ++y) {
             auto* pixels = reinterpret_cast<QRgb*>(source.scanLine(y));
             const auto* mask = layer.maskEnabled ? maskImage.constScanLine(y) : nullptr;
             for (int x = 0; x < source.width(); ++x) {
