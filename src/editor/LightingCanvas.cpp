@@ -188,6 +188,7 @@ bool LightingCanvas::gpuUsable() const
 bool LightingCanvas::showGpuFrame(double seconds)
 {
     if(!gpuUsable()) return false;
+    const SharedSources shared; // picture and LED colors
     QVector<GpuEffect> layers;
     if(showEffects_) {
         auto all=gpuLayers(document_.state(),seconds);

@@ -52,6 +52,17 @@ QImage renderEffectPoints(const EffectLayer& layer, const QVector<QPoint>& point
 // pulse/breathe like every rendered effect (owner decision 2026-11-29, CodeRabbit PR #10). Premultiplied.
 QRgb chaseColor(const EffectLayer& layer, double seconds);
 void validateEffect(const EffectLayer& layer);
+// While one lives, shapes, particles and images are drawn once per layer and time on this thread: the GPU preview and the LED
+// colors of every channel share the picture. Only around one frame of one unchanged document.
+class SharedSources {
+public:
+    SharedSources();
+    ~SharedSources();
+    SharedSources(const SharedSources&) = delete;
+    SharedSources& operator=(const SharedSources&) = delete;
+private:
+    bool owner_;
+};
 // One step of the GPU preview: a source at one time, or the begin/end of a group. Evaluated by the same code as the CPU
 // picture, in double; what grows with time is reduced to one turn or split, because floats lose it.
 struct GpuEffect {

@@ -467,6 +467,13 @@ static QImage renderClippedBaseEffect(const EffectLayer& layer, double seconds, 
         painter.setTransform(placement); painter.setPen(Qt::NoPen);
         QRandomGenerator random(static_cast<quint32>(layer.particleSeed));
         const auto unit = [&] { return random.generateDouble(); };
+        // A source as large as the canvas is drawn in up to nine wrapped tiles; most of its particles are outside of most tiles.
+        const auto seen = [&](const QRectF& local) {
+            return placement.mapRect(local.normalized()).adjusted(-2,-2,2,2).intersects(QRectF(QPointF(0,0),LightingDocument::canvasSize()));
+        };
+        const auto ellipse = [&](const QPointF& point,double rx,double ry) {
+            if(seen({point.x()-rx,point.y()-ry,2*rx,2*ry})) painter.drawEllipse(point,rx,ry);
+        };
         const auto wrap = [](double value) { return value - std::floor(value); };
         const auto particleColor=[&](double position) {
             if(layer.gradientColors.isEmpty()) return QColor::fromRgba(qUnpremultiply(interpolate(qPremultiply(layer.color.rgba()),qPremultiply(layer.secondaryColor.rgba()),position)));
@@ -527,7 +534,7 @@ static QImage renderClippedBaseEffect(const EffectLayer& layer, double seconds, 
                 const QPointF point(x/depth,y/depth);
                 auto color=particleColor(unit());color.setAlphaF(color.alphaF()*(1.05-depth));painter.setBrush(color);
                 const double radius=layer.particleSize*(.25+.2/depth);
-                painter.drawEllipse(point,radius/layer.extent.width(),radius/layer.extent.height());
+                ellipse(point,radius/layer.extent.width(),radius/layer.extent.height());
             }
             return image;
         }
@@ -558,12 +565,13 @@ static QImage renderClippedBaseEffect(const EffectLayer& layer, double seconds, 
                     auto ink=color;const double sparkle=.75+.25*std::sin(flicker*40+b*90);
                     ink.setAlphaF(color.alphaF()*std::pow(1-age,1.3)*(.12+.65*(tail+1)/10)*sparkle);
                     painter.setPen(QPen(ink,layer.particleSize*(.25+.5*(tail+1)/10)/layer.extent.width(),Qt::SolidLine,Qt::RoundCap));
-                    painter.drawLine(point(a),point(b));
+                    const double nib=painter.pen().widthF();
+                    if(const QPointF from=point(a),to=point(b); seen(QRectF(from,to).normalized().adjusted(-nib,-nib,nib,nib))) painter.drawLine(from,to);
                 }
                 auto halo=color;halo.setAlphaF(color.alphaF()*.12*std::pow(1-age,1.3));painter.setPen(Qt::NoPen);painter.setBrush(halo);
-                painter.drawEllipse(point(age),layer.particleSize*1.5/layer.extent.width(),layer.particleSize*1.5/layer.extent.height());
+                ellipse(point(age),layer.particleSize*1.5/layer.extent.width(),layer.particleSize*1.5/layer.extent.height());
                 auto core=color.lighter(180);core.setAlphaF(color.alphaF()*std::pow(1-age,1.3));painter.setPen(Qt::NoPen);painter.setBrush(core);
-                painter.drawEllipse(point(age),layer.particleSize*.45/layer.extent.width(),layer.particleSize*.45/layer.extent.height());
+                ellipse(point(age),layer.particleSize*.45/layer.extent.width(),layer.particleSize*.45/layer.extent.height());
             }
             return image;
         }
@@ -587,7 +595,7 @@ static QImage renderClippedBaseEffect(const EffectLayer& layer, double seconds, 
             }
             }
             auto color=particleColor(c);color.setAlphaF(color.alphaF()*opacity);painter.setBrush(color);
-            painter.drawEllipse(point, sizeScale*layer.particleSize/layer.extent.width(), sizeScale*layer.particleSize/layer.extent.height());
+            ellipse(point, sizeScale*layer.particleSize/layer.extent.width(), sizeScale*layer.particleSize/layer.extent.height());
         }
         return image;
     }
@@ -641,7 +649,8 @@ static QImage renderBaseEffect(const EffectLayer& source,double seconds,const QV
     if(layer.effect==EffectKind::StaticColor || (isGradient(layer.effect) && !layer.clipToFrame)) return renderClippedBaseEffect(layer,seconds,points);
     QImage result(points ? QSize(points->size(),1) : LightingDocument::canvasSize(),QImage::Format_ARGB32_Premultiplied); result.fill(Qt::transparent);
     QTransform geometry; geometry.translate(layer.center.x(),layer.center.y()); geometry.rotate(layer.rotation); geometry.scale(layer.extent.width(),layer.extent.height());
-    const auto bounds=geometry.mapRect(QRectF(-0.5,-0.5,1,1)).adjusted(-layer.particleSize,-layer.particleSize,layer.particleSize,layer.particleSize);
+    const double margin=isParticle(layer.effect) ? layer.particleSize : 0; // only particles reach beyond the frame
+    const auto bounds=geometry.mapRect(QRectF(-0.5,-0.5,1,1)).adjusted(-margin,-margin,margin,margin);
     QPainter painter(&result);
     // Original tile first; wrapped copies of a clipped gradient are kept out of the original frame, so a
     // frame larger than the canvas keeps its own (also translucent) colors where copies overlap (PR #9 review).
@@ -858,14 +867,33 @@ static EffectLayer evaluatedLayer(const EffectLayer& layer, double seconds)
     return evaluated;
 }
 
-// A source before warp, hue rotation of images and intensity.
-static QImage unwarpedSource(const EffectLayer& evaluated, double seconds, const QVector<QPoint>* points = nullptr)
+static thread_local std::optional<QHash<QPair<QUuid,double>,QImage>> sharedSources;
+SharedSources::SharedSources() : owner_(!sharedSources) { if(owner_) sharedSources.emplace(); }
+SharedSources::~SharedSources() { if(owner_) sharedSources.reset(); }
+
+// The whole picture of a shape, particle or image source.
+static QImage paintedSource(const EffectLayer& evaluated, double seconds)
 {
-    auto image = renderBaseEffect(evaluated, seconds, points);
+    const auto key = qMakePair(evaluated.id,seconds);
+    if(sharedSources) if(const auto found=sharedSources->constFind(key); found!=sharedSources->cend()) return *found;
+    auto image = renderBaseEffect(evaluated, seconds);
     if(evaluated.effect==EffectKind::Paint && evaluated.cycleRate>0) {
         QPainter painter(&image); painter.setCompositionMode(QPainter::CompositionMode_SourceIn); painter.fillRect(image.rect(),evaluated.color);
     }
+    if(sharedSources) sharedSources->insert(key,image);
     return image;
+}
+
+// A source before warp, hue rotation of images and intensity.
+static QImage unwarpedSource(const EffectLayer& evaluated, double seconds, const QVector<QPoint>* points = nullptr)
+{
+    if(evaluated.effect==EffectKind::StaticColor || isGradient(evaluated.effect)) return renderBaseEffect(evaluated, seconds, points);
+    const auto image = paintedSource(evaluated, seconds);
+    if(!points) return image;
+    QImage atlas(QSize(points->size(),1),QImage::Format_ARGB32_Premultiplied);
+    auto* row = reinterpret_cast<QRgb*>(atlas.scanLine(0));
+    for(int i=0;i<points->size();++i) { const auto point=points->at(i); row[i] = point.x()<0 ? 0 : reinterpret_cast<const QRgb*>(image.constScanLine(point.y()))[point.x()]; }
+    return atlas;
 }
 
 static GpuEffect gpuSource(const EffectLayer& layer, double seconds)
@@ -1027,10 +1055,7 @@ QImage renderEffectPoints(const EffectLayer& layer, const QVector<QPoint>& point
 {
     for(const auto point:points) if(point.x()>=0 && !QRect(QPoint(0,0),LightingDocument::canvasSize()).contains(point))
         throw std::invalid_argument("Point outside the effect canvas");
-    if(isGradient(layer.effect) || layer.effect==EffectKind::StaticColor)
-        return renderedEffect(layer,seconds,&points);
-    const auto raster=renderEffect(layer,seconds);
-    QImage atlas(QSize(points.size(),1),QImage::Format_ARGB32_Premultiplied);
-    for(int i=0;i<points.size();++i)atlas.setPixel(i,0,points[i].x()<0 ? 0 : raster.pixel(points[i]));
-    return atlas;
+    if(layer.effect!=EffectKind::Chase) return renderedEffect(layer,seconds,&points);
+    QImage transparent(QSize(points.size(),1),QImage::Format_ARGB32_Premultiplied); transparent.fill(Qt::transparent);
+    return transparent;
 }

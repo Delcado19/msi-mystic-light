@@ -128,7 +128,7 @@ QString reconcileDefinition(ComponentDefinition definition, const ComponentCatal
 }
 
 QImage composeLighting(const QVector<EffectLayer>& layers, double seconds, const QUuid& channel,
-                       const QVector<QPoint>* addresses = nullptr, QMap<QPair<QUuid,double>,QImage>* sourceRasters = nullptr);
+                       const QVector<QPoint>* addresses = nullptr, bool pointRendering = false);
 
 QColor identifyColor(const QColor& color)
 {
@@ -756,7 +756,7 @@ QMap<QUuid, QVector<QColor>> LightingDocument::sampleChannelsImpl(const QImage& 
     const auto rgb = frame.convertToFormat(QImage::Format_ARGB32_Premultiplied);
     const auto bounds=layoutBounds(placements);
     QMap<QUuid, QVector<QColor>> result;
-    QMap<QPair<QUuid,double>,QImage> sourceRasters;
+    const SharedSources shared;
     const bool restricted=std::any_of(state_.layers.cbegin(),state_.layers.cend(),[](const auto& layer) { return !layer.allChannels; });
     // Same rules as composeLighting: an unseen Chase must not recompose every channel (CodeRabbit PR #10).
     // Inside a group the group's channel targets apply.
@@ -833,7 +833,7 @@ QMap<QUuid, QVector<QColor>> LightingDocument::sampleChannelsImpl(const QImage& 
                     indices.append(distinct.size());pixels.insert(point,distinct.size());distinct.append(point);
                 } else indices.append(*found);
             }
-            const auto composed=composeLighting(state_.layers,channelTime(assignment.id,seconds),assignment.id,&distinct,pointPath ? &sourceRasters : nullptr);
+            const auto composed=composeLighting(state_.layers,channelTime(assignment.id,seconds),assignment.id,&distinct,pointPath);
             for (int address=0;address<chain.size();++address) {
                 const auto pixel=composed.pixel(indices[address],0);
                 chain[address]=QColor(qRed(pixel),qGreen(pixel),qBlue(pixel));
@@ -862,6 +862,7 @@ QMap<QUuid, QVector<QColor>> LightingDocument::previewComponentColors(const QIma
 QMap<QUuid, QVector<QColor>> LightingDocument::previewComponentColors(double seconds) const
 {
     QMap<QUuid, QVector<QColor>> sampled;
+    const SharedSources shared;
     // Parts on no connector show the global composition, as sampleComponents() does with a picture.
     QVector<QPoint> points; QVector<QPair<QUuid,int>> owners;
     const auto bounds=layoutBounds();
@@ -883,8 +884,7 @@ QMap<QUuid, QVector<QColor>> LightingDocument::previewComponentColors(double sec
     if (!points.isEmpty()) {
         auto layers=state_.layers;
         for (auto& layer:layers) if (layer.effect==EffectKind::Chase) layer.container=true; // a picture shows no Chase
-        QMap<QPair<QUuid,double>,QImage> sourceRasters;
-        const auto composed=composeLighting(layers,seconds,{},&points,&sourceRasters);
+        const auto composed=composeLighting(layers,seconds,{},&points,true);
         for (int i=0;i<owners.size();++i) {
             const auto pixel=composed.pixel(i,0);
             sampled[owners[i].first][owners[i].second]=QColor(qRed(pixel),qGreen(pixel),qBlue(pixel));
@@ -1545,9 +1545,8 @@ QImage LightingDocument::render(const LightingState& state, double seconds, cons
 
 namespace {
 QImage composeLighting(const QVector<EffectLayer>& layers, double seconds, const QUuid& channel,
-                       const QVector<QPoint>* addresses, QMap<QPair<QUuid,double>,QImage>* sourceRasters)
+                       const QVector<QPoint>* addresses, bool pointRendering)
 {
-    const bool pointRendering=sourceRasters!=nullptr;
     // An address atlas preserves independent addresses even when their points overlap on the canvas.
     const auto size = addresses ? QSize(addresses->size(),1) : LightingDocument::canvasSize();
     QImage result(size,QImage::Format_ARGB32_Premultiplied);
@@ -1562,7 +1561,7 @@ QImage composeLighting(const QVector<EffectLayer>& layers, double seconds, const
             QVector<EffectLayer> group;
             if(!layer.container){auto own=layer;own.parentId={};own.maskEnabled=false;own.transparency=0;own.blend=LayerBlend::Normal;group.append(own);}
             for(auto child:layers)if(child.parentId==layer.id){child.parentId={};child.allChannels=true;group.append(child);}
-            source=composeLighting(group,seconds,{},addresses,sourceRasters);
+            source=composeLighting(group,seconds,{},addresses,pointRendering);
         } else if (layer.container || (layer.effect==EffectKind::Chase && addresses)) {
             source=QImage(size,QImage::Format_ARGB32_Premultiplied);
             source.fill(Qt::transparent);
@@ -1578,12 +1577,9 @@ QImage composeLighting(const QVector<EffectLayer>& layers, double seconds, const
             }
         } else {
             if(!addresses) source=renderEffect(layer,seconds);
-            else if(pointRendering && (isGradient(layer.effect) || layer.effect==EffectKind::StaticColor)) source=renderEffectPoints(layer,*addresses,seconds);
+            else if(pointRendering) source=renderEffectPoints(layer,*addresses,seconds);
             else {
-                // QPainter sources are rendered once per layer/time, even across several channels.
-                const auto key=qMakePair(layer.id,seconds);
-                const auto raster=sourceRasters ? (sourceRasters->contains(key) ? sourceRasters->value(key)
-                    : sourceRasters->insert(key,renderEffect(layer,seconds)).value()) : renderEffect(layer,seconds);
+                const auto raster=renderEffect(layer,seconds);
                 source=QImage(size,QImage::Format_ARGB32_Premultiplied);
                 for(int i=0;i<addresses->size();++i)source.setPixel(i,0,addresses->at(i).x()<0 ? 0 : raster.pixel(addresses->at(i)));
             }
