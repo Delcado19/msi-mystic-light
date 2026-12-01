@@ -17,6 +17,14 @@ sections below it are history.
    Stage 1 also gets a performance readout (owner, 2026-12-01): small gray text beside the preview status in the status
    bar, e.g. `30 fps, 6.1 ms, CPU 93 %, GPU off` (frames drawn, time per frame, editor process CPU with 100 % = one core,
    drawing path); switch in Settings, off by default, updated once a second, never an overlay on the canvas.
+   Stage 1 built on `feat/gpu-preview` (local): Pinwheel and Lava Lamp, several layers, warp, screen resolution, very
+   similar instead of identical (owner, 2026-12-01). Pictures compared without a window on RTX 5080, AMD Radeon (Ryzen 9950X)
+   and WARP. Window, canvas 1813x883 at 125 %, 30 frames, Lava Lamp + Pinwheel with warp, 10 fans, Codex running (09:33):
+   without components CPU 162 %, GPU 3 % of a core; with components 178 and 104 %. Repeated shorter: 159 and 6 %. Wheel,
+   click and drag behave the same. The 104 % are the CPU painting components and labels: stage 2.
+   Not done: owner's check, Intel, painted masks and blend modes, CI run, clean-folder ZIP, removing the row threads.
+   `previewRunsAtThirtyFrames` is flaky while Codex runs: full runs failed 1 of 3 with the old code, 4 of 5 with the GPU core, then 1 of 1 passed.
+   Lava Lamp with drift leaves the canvas (old code too, like issue #8). Measurement program: `build/gpu-measure` (ignored).
 3. Codex: 5-hour limit reset at 00:45, weekly 28 % used at 20:16 (resets 2026-12-03 09:11). A queue waited for 00:47 with
    six analyses, one after another, committed unreviewed in `../msi-mystic-light-inventory` and `../msi-mystic-light-asus`.
    Check there first (`git log`); if the PC was off, nothing ran. Prompts and scripts: `build/session-tools` (`queue.sh`,
