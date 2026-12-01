@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "id": "gigabyte.h810m-h",
+  "driverId": "gigabyte.fusion2-usb",
+  "name": "H810M H (hardware unverified)",
+  "match": {
+    "vendorId": 1165,
+    "productId": 35152,
+    "usagePage": 65417,
+    "usage": 204,
+    "boardManufacturer": "Gigabyte Technology Co., Ltd.",
+    "boardModel": "H810M H"
+  },
+  "channels": [
+    {
+      "id": "Header1",
+      "kind": "argb-5v",
+      "maxLeds": 120,
+      "direct": true,
+      "nativeModes": [],
+      "address": {
+        "zone": 2,
+        "command": 88
+      }
+    },
+    {
+      "id": "Header2",
+      "kind": "argb-5v",
+      "maxLeds": 120,
+      "direct": true,
+      "nativeModes": [],
+      "address": {
+        "zone": 3,
+        "command": 89
+      }
+    }
+  ]
+}

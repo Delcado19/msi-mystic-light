@@ -68,6 +68,16 @@ target_compile_definitions(test_hp_omen PRIVATE
 add_dependencies(test_hp_omen hp_omen_module)
 add_test(NAME hp_omen COMMAND test_hp_omen)
 
+add_executable(test_gigabyte_fusion2 modules/test_gigabyte_fusion2.cpp)
+target_include_directories(test_gigabyte_fusion2 PRIVATE .)
+target_link_libraries(test_gigabyte_fusion2 PRIVATE lighting_output Qt6::Test)
+target_compile_definitions(test_gigabyte_fusion2 PRIVATE
+    TEST_MODULE_PATH="$<TARGET_FILE:gigabyte_fusion2_module>"
+    PROFILE_DIRECTORY="${PROJECT_SOURCE_DIR}/profiles")
+add_dependencies(test_gigabyte_fusion2 gigabyte_fusion2_module)
+add_test(NAME gigabyte_fusion2 COMMAND test_gigabyte_fusion2 -o -,txt)
+set_tests_properties(gigabyte_fusion2 PROPERTIES TIMEOUT 30 ENVIRONMENT "QT_FORCE_STDERR_LOGGING=1")
+
 add_executable(test_components components/test_components.cpp)
 target_link_libraries(test_components PRIVATE lighting_modules Qt6::Test)
 target_compile_definitions(test_components PRIVATE TEST_COMPONENT_DIR="${PROJECT_SOURCE_DIR}/components")
@@ -128,7 +138,7 @@ set_tests_properties(output_ui PROPERTIES TIMEOUT 30
 
 if(WIN32)
     # Test executables must run without inheriting a Qt SDK PATH from the shell.
-    foreach(test_target IN ITEMS test_ajazz_ak35i_v4 test_msi_protocol test_hid_backend test_modules test_asrock_polychrome test_lenovo_motherboard test_components test_startup test_editor test_output test_scheduler test_output_ui)
+    foreach(test_target IN ITEMS test_ajazz_ak35i_v4 test_msi_protocol test_hid_backend test_modules test_asrock_polychrome test_lenovo_motherboard test_gigabyte_fusion2 test_components test_startup test_editor test_output test_scheduler test_output_ui)
         add_custom_command(TARGET ${test_target} POST_BUILD
             COMMAND ${CMAKE_COMMAND} -E copy_if_different
                 $<TARGET_RUNTIME_DLLS:${test_target}> $<TARGET_FILE_DIR:${test_target}>
