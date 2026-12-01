@@ -677,8 +677,9 @@ static QVector<GlowParticle> glowParticles(const EffectLayer& layer,double secon
             const double x=(unit()-.5)*.5,y=(unit()-.5)*.5,away=wrap(unit()-phase),near=1-away,variation=unit();
             const double depth=.06+.94*away,before=std::min(1.,depth*1.22+.02);
             head={x/depth,y/depth}; tail={x/before,y/before};
-            if(std::max(std::abs(head.x()),std::abs(head.y()))>1.2) continue; // far outside of the frame
-            size=.3+1.1*near*near; strength=rise(near,.25)*rise(away,.08)*(.25+.75*near); position=.85*near+.15*variation;
+            size=.3+1.1*near*near; strength=rise(near,.25)*rise(away,.08)*(.25+.75*near);
+            strength*=rise(1.2-std::max(std::abs(head.x()),std::abs(head.y())),.4); // fades out beyond its frame, no pop (CodeRabbit 2026-12-01)
+            position=.85*near+.15*variation;
         } else {
             const double a=unit(),b=unit(),c=unit();
             switch(layer.effect) {

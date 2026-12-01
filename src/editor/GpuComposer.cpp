@@ -67,12 +67,15 @@ int slotOf(const QImage& image, QImage::Format format, QVector<qint64>& slots_, 
 }
 
 // One layer with its mask, transparency and blending, as composeLighting().
-bool appendLayer(QVector<GpuEffect>& result, const LightingState& state, const EffectLayer& layer, double seconds)
+// rasters: layer pictures still allowed; counted before they are drawn, the processor draws the whole frame when they do not fit.
+bool appendLayer(QVector<GpuEffect>& result, const LightingState& state, const EffectLayer& layer, double seconds, int& rasters)
 {
     if(!layer.visible || layer.transparency==100) return true;
     QVector<GpuEffect> source;
     const bool children=layer.parentId.isNull() && std::any_of(state.layers.cbegin(),state.layers.cend(),[&](const auto& item) { return item.parentId==layer.id; });
     if(!layer.container && layer.effect!=EffectKind::Chase) { // Chase shows on LEDs only
+        if(layer.effect!=EffectKind::StaticColor && !isGradient(layer.effect))
+            for(int i=layer.trails==0 ? 0 : 6;i>=0;--i) if(seconds-layer.trails*i/6>=0 && --rasters<0) return false;
         auto own=gpuEffect(layer,seconds);
         if(!own) return false;
         source=std::move(*own);
@@ -81,7 +84,7 @@ bool appendLayer(QVector<GpuEffect>& result, const LightingState& state, const E
         GpuEffect begin,end; begin.operation=GpuEffect::Operation::Begin; end.operation=GpuEffect::Operation::End;
         source.prepend(begin); source.append(end);
     }
-    if(children) for(const auto& child:state.layers) if(child.parentId==layer.id && !appendLayer(source,state,child,seconds)) return false;
+    if(children) for(const auto& child:state.layers) if(child.parentId==layer.id && !appendLayer(source,state,child,seconds,rasters)) return false;
     if(source.isEmpty()) return true;
     if(source.size()>1 || children) {
         GpuEffect begin; begin.operation=GpuEffect::Operation::Begin; result.append(begin);
@@ -105,8 +108,8 @@ bool appendLayer(QVector<GpuEffect>& result, const LightingState& state, const E
 
 std::optional<QVector<GpuEffect>> gpuLayers(const LightingState& state, double seconds)
 {
-    QVector<GpuEffect> result;
-    for(const auto& layer:state.layers) if(layer.parentId.isNull() && !appendLayer(result,state,layer,seconds)) return {};
+    QVector<GpuEffect> result; int rasters=rasterLimit;
+    for(const auto& layer:state.layers) if(layer.parentId.isNull() && !appendLayer(result,state,layer,seconds,rasters)) return {};
     if(result.size()>entryLimit || imageKeys(result,&GpuEffect::mask).size()>maskLimit || imageKeys(result,&GpuEffect::raster).size()>rasterLimit) return {};
     return result;
 }
@@ -201,12 +204,15 @@ void GpuComposer::prepareLeds(QRhiResourceUpdateBatch* updates, const QVector<Gp
     }
     updates->updateDynamicBuffer(ledInstances_.get(),0,quint32(leds_*sizeof(LedInstance)),data.constData());
     if(!numbers.isNull() && numbers.cacheKey()!=numbersKey_) {
-        if(numbers_->pixelSize()!=numbers.size()) { numbers_->setPixelSize(numbers.size()); numbers_->create(); }
-        updates->uploadTexture(numbers_.get(),numbers); numbersKey_=numbers.cacheKey();
+        if(numbers_->pixelSize()!=numbers.size()) { numbers_->setPixelSize(numbers.size());
+            // Without the memory for it: no numbers, but a valid texture to bind.
+            if(!numbers_->create()) { numbers_->setPixelSize({1,1}); numbers_->create(); numbersKey_=0; }
+        }
+        if(numbers_->pixelSize()==numbers.size()) { updates->uploadTexture(numbers_.get(),numbers); numbersKey_=numbers.cacheKey(); }
     }
     struct { float clip[16]; float size[4]; } view;
     std::copy_n(rhi_->clipSpaceCorrMatrix().constData(),16,view.clip);
-    set(view.size,target.width(),target.height(),numbers.isNull() ? 0 : 1,0);
+    set(view.size,target.width(),target.height(),numbers.isNull() || numbers_->pixelSize()!=numbers.size() ? 0 : 1,0);
     updates->updateDynamicBuffer(ledView_.get(),0,sizeof(view),&view);
 }
 

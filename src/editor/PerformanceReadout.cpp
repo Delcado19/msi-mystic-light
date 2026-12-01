@@ -26,7 +26,7 @@ PerformanceReadout::PerformanceReadout(std::function<Totals()> totals, QWidget* 
 {
     setObjectName("previewPerformance");
     setAccessibleName("Preview performance");
-    setToolTip("Preview pictures per second, processor time per picture, processor use of the editor (100 % = one core) and who draws.\n"
+    setToolTip("Preview pictures per second, time to prepare and draw a picture, processor use of the editor (100 % = one core) and who draws.\n"
         "The lighting service and the LEDs are not included.");
     // Widest text reserved: the status bar must not move once a second.
     setMinimumWidth(fontMetrics().horizontalAdvance(format(188.8,888.8,1888,"GPU Direct3D 11"))+12);

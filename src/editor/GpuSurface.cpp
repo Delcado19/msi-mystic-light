@@ -13,6 +13,7 @@ void GpuSurface::initialize(QRhiCommandBuffer*)
 {
     // Called again after a resize or a new QRhi (other screen, other window).
     failed_=!composer_.initialize(rhi(),renderTarget()->renderPassDescriptor(),sampleCount());
+    if(failed_) emit renderFailed(); // a device without enough room: the canvas must repaint itself, also while paused
 }
 
 void GpuSurface::render(QRhiCommandBuffer* commands)

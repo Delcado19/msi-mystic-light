@@ -206,7 +206,9 @@ turns yellow, so that red has one meaning.
 Also waiting: rotate cursor, its arrow head at the bottom is not clear enough (owner, low priority); Layout artwork at 40 %
 brightness instead of 60 %, now with the LED strip (built, editor and output_ui suites green, not packaged; owner 18:55). Measured in the owner's R58 screenshot: keyboard, fan and mouse photos have 0.54-0.64 of the photo's
 brightness, so the 60 % are applied; the strip was not dimmed.
-R67 (`Downloads\LightingStudio-local-r67.zip`): particle glow (schema 27, parameter `particleGlow`, `glowImage` in EffectRenderer.cpp), 1824 cases of the
+CodeRabbit (CLI, base 423a6c5, 14 findings): 7 fixed (Starfield fade, layer picture budget, number texture, failed GPU start, tooltip, two test points), 7 not:
+4 checked and wrong (readout name is set; stale picture and output frames are covered; 720 point/picture cases equal), schema 27 intended, Frame/Matrix with four LEDs
+identical, stops of the two base colors would change old projects. R67 (`Downloads\LightingStudio-local-r67.zip`): particle glow (schema 27, parameter `particleGlow`, `glowImage` in EffectRenderer.cpp), 1824 cases of the
 older sources byte-identical; not seen on real fans; Fireworks and Lightning unchanged. R66 (`Downloads\LightingStudio-local-r66.zip`): effect frames and handles are drawn beyond the canvas (owner request). Moon has the form of a real moon photo (terminator half an ellipse) in the middle of its frame (owner 2026-12-01).
 Undecided: Devices page rebuild (one list, one action bar), one name per device, recognizable disabled menu entries,
 stopping a single device, output states in the portable editor's Devices list.
