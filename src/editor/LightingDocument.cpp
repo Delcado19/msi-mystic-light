@@ -90,7 +90,7 @@ void writeLibrary(const QString& folder, const ComponentCatalog& components)
 std::string lockFailure(const QLockFile& lock)
 {
     return lock.error() == QLockFile::PermissionError
-        ? "Your component folder is not writable. Choose another one in Edit > Settings."
+        ? "Your component folder is not writable. Choose another one in File > Settings."
         : "Custom component library is busy";
 }
 
@@ -98,7 +98,7 @@ std::string lockFailure(const QLockFile& lock)
 QString libraryLock(const QString& folder)
 {
     if (!QDir().mkpath(folder))
-        throw std::runtime_error(("Cannot create the component folder " + QDir::toNativeSeparators(folder) + ". Choose another one in Edit > Settings.").toStdString());
+        throw std::runtime_error(("Cannot create the component folder " + QDir::toNativeSeparators(folder) + ". Choose another one in File > Settings.").toStdString());
     return QDir(folder).filePath(".library.lock");
 }
 

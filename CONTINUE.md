@@ -55,7 +55,9 @@ sections below it are history.
    (Fireworks, CPU only 18 fps), 8.1 %, Layout 4.3 %; AMD 6.2, 12.2, 41.3, 8.3 %. The CPU path varies between 196 and 256 % with
    old and new code. Pictures differ by more than 8/255 on at most 1.4 % of the pixels.
    R62: on by default. ZIP `Downloads\LightingStudio-local-r62.zip` (SHA-256 c9a42592...6b54; CRC, executables and modules equal
-   the build, build ID). The GPU preview ran with only the DLLs of the ZIP (measurement program, clean folder). Not run by the owner.
+   the build, build ID). The GPU preview ran with only the DLLs of the ZIP (measurement program, clean folder). Owner 15:27: runs
+   (DNA in the canvas, readout 31 fps, 0.8 ms, CPU 6 %, GPU on). After R62, not packaged: readout left of "Preview: ...", Settings
+   last in the File menu (owner request; waits for the next major build).
    `previewRunsAtThirtyFrames` red again (23/24), green twice in other runs of the day.
 3. Codex 2026-12-01 13:50 (owner): small targeted jobs with Ponytail and TokenEconomizer, `build/session-tools/small` (run.sh,
    queue.sh). First job 0.53 M tokens instead of 6-19 M. Gigabyte module finished and committed in its worktree (56f6845), 24/24

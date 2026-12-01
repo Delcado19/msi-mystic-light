@@ -9,6 +9,7 @@
 #include <QColorDialog>
 #include <QVariantAnimation>
 #include "editor/LightingWindow.h"
+#include "editor/PerformanceReadout.h"
 #include "editor/ComponentDraft.h"
 #include "editor/ComponentCanvas.h"
 #include "editor/ComponentEditorPage.h"
@@ -2471,7 +2472,7 @@ void EditorTest::libraryReviewFixes()
     QSettings().remove("components/userFolder");
     const auto cleanup=qScopeGuard([]{QSettings().remove("components/userFolder");});
     LightingWindow window(catalog(),[]{return QVector<ProfileCandidate>{};},nullptr,{},false,temporary.filePath("Unplugged"));
-    QTRY_VERIFY(window.statusBar()->currentMessage().contains("Edit > Settings"));
+    QTRY_VERIFY(window.statusBar()->currentMessage().contains("File > Settings"));
     // I2: a migration that fails keeps the setting empty, so the next start tries again.
     LightingWindow fresh(catalog(),[]{return QVector<ProfileCandidate>{};},nullptr,{},false,QString());
     const auto broken=temporary.filePath("broken-legacy.json"); { QFile file(broken); QVERIFY(file.open(QIODevice::WriteOnly)); file.write("{nope"); }
@@ -7530,6 +7531,11 @@ void EditorTest::menusFollowWorkspace()
     for(const auto& name:canvasEdits)QVERIFY2(!window.findChild<QAction*>(name)->isEnabled(),qPrintable(name));
     // Devices has no canvas: canvas-only menus stay in place but are disabled, so the menu bar is the
     // same in every area (workspace brief 2026-11-26; replaces hiding them, owner review 2026-11-18).
+    // Settings is the last File entry; the performance readout moves no other badge (owner review 2026-12-01, R62).
+    QCOMPARE(window.menuBar()->actions().first()->menu()->actions().last()->objectName(),QString("programSettings"));
+    {auto* badge=window.findChild<QLabel*>("previewPlaybackStatus");auto* readout=window.findChild<QLabel*>("previewPerformance");const int x=badge->x();
+     static_cast<PerformanceReadout*>(readout)->setRunning(true);QTRY_VERIFY(readout->isVisible() && readout->geometry().right()<badge->x());QCOMPARE(badge->x(),x);
+     static_cast<PerformanceReadout*>(readout)->setRunning(false);}
     auto* toolsMenu=window.findChild<QMenu*>("drawingToolsMenu");
     QVERIFY(toolsMenu->menuAction()->isVisible());QVERIFY(!toolsMenu->menuAction()->isEnabled());
     auto* previewMenu=window.findChild<QMenu*>("previewMenu");

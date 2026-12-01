@@ -184,7 +184,7 @@ Discovery reads descriptors and OS board identity without opening HID. Refresh
 headers repeats discovery and deduplicates profile/endpoint/header matches. Saved
 chains stay listed as offline groups in Devices when their controller is absent.
 On the Layout and Effects canvases, components of an absent controller are hidden
-by default; *Edit > Settings... > Disconnected devices* switches to Dim (per-user
+by default; *File > Settings... > Disconnected devices* switches to Dim (per-user
 setting `editor/disconnectedDevices`, not stored in the project). Hidden or dimmed
 components cannot be picked on the canvas and show no hover name (owner report 2026-11-29); they keep
 layout, effects and output data,
@@ -655,7 +655,7 @@ number of light points. Schema 1 definitions retain their one-to-one mappings.
 Own components are files: one JSON file per component in a folder the user chooses (plan
 2026-11-27). The folder is asked for at the first save of an own component (suggested:
 `Documents/Lighting Studio/Components`, an existing folder can be picked) and stored in QSettings
-`components/userFolder`; **Edit > Settings > My components** changes it and offers to move the component files
+`components/userFolder`; **File > Settings > My components** changes it and offers to move the component files
 (only files that read as a component; projects and other JSON in the folder stay). The new folder is stored
 before the old files are removed, so an interruption leaves duplicates, never a missing library.
 Open and the first Save of a project start in `Documents/Lighting Studio`, created on first use

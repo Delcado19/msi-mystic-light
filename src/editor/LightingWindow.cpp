@@ -400,7 +400,8 @@ LightingWindow::LightingWindow(ComponentCatalog catalog,
     editMenu->addAction(redo);
     editMenu->addSeparator();
     // Program settings, stored per user in QSettings and never in the project (owner request 2026-11-24).
-    auto* settingsAction=editMenu->addAction("Settings...");settingsAction->setObjectName("programSettings");
+    fileMenu->addSeparator();
+    auto* settingsAction=fileMenu->addAction("Settings...");settingsAction->setObjectName("programSettings");
     connect(settingsAction,&QAction::triggered,this,[this] {
         QDialog dialog(this);dialog.setWindowTitle("Settings");
         auto* form=new QFormLayout(&dialog);
@@ -876,7 +877,8 @@ LightingWindow::LightingWindow(ComponentCatalog catalog,
             previewNanoseconds_+layoutCanvas_->drawingNanoseconds()+effectsCanvas_->drawingNanoseconds(),
             (effectsCanvas_->isVisible() && effectsCanvas_->gpuActive()) || (layoutCanvas_->isVisible() && layoutCanvas_->gpuActive()) ? QString("GPU on") : QString("GPU off")};
     });
-    statusBar()->insertPermanentWidget(1,performance); performance->setRunning(QSettings().value("editor/performanceReadout",false).toBool());
+    statusBar()->insertPermanentWidget(0,performance); // left of the other badges: switching it on moves none of them
+    performance->setRunning(QSettings().value("editor/performanceReadout",false).toBool());
     connect(previewChannel_,&QComboBox::currentIndexChanged,this,&LightingWindow::updatePreview);
     connect(layoutCanvas_,&LightingCanvas::layoutPreviewChanged,this,[this] { emit previewFrameChanged(previewFrame_); });
     auto* timer = new QTimer(this); timer->setTimerType(Qt::PreciseTimer); timer->setInterval(33);
@@ -2390,7 +2392,7 @@ void LightingWindow::reportComponentIssues()
     const auto read=readComponentFolder(componentFolder(),document_.installedCatalog());
     if(read.issues.isEmpty()) return;
     if(read.issues.size()==1 && read.issues.first().reason=="folder not found") {
-        statusBar()->showMessage("Component folder not found: "+QDir::toNativeSeparators(componentFolder())+". Choose another one in Edit > Settings.",15000);
+        statusBar()->showMessage("Component folder not found: "+QDir::toNativeSeparators(componentFolder())+". Choose another one in File > Settings.",15000);
         return;
     }
     QStringList parts; for(const auto& issue:read.issues) parts.append(issue.file+" ("+issue.reason+")");

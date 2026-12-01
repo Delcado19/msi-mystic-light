@@ -58,7 +58,7 @@ public:
     void setCropTool(bool enabled) { cancelGesture(); cropTool_ = enabled; updateCursor(); update(); }
     // componentSeconds: global time for component colors when seconds is a channel-local time (< 0 = seconds).
     void setPreviewFrame(const QImage& frame, double seconds, const QUuid& channel = {}, double componentSeconds = -1);
-    // Draws effects and LEDs with the graphics card (Edit > Settings).
+    // Draws effects and LEDs with the graphics card (File > Settings).
     void enableGpu();
     // True when the graphics card can show this time without a picture. Otherwise setPreviewFrame(), which still lets it
     // draw picture and LEDs.
