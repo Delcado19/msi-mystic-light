@@ -67,7 +67,7 @@ private slots:
             };
             add("plain",1.3,[](auto&){});
             add("rotated, offset, negative speed",7.7,[](auto& l){l.rotation=33;l.center={120,310};l.extent={300,210};l.patternSpeed=-.7;l.repetitions=7;});
-            add("spin, zoom, drift across the edge",41.2,[kind](auto& l){l.spin=25;l.zoom=40;const bool wraps=kind==EffectKind::Pinwheel || kind==EffectKind::Spiral || kind==EffectKind::ConicalGradient || kind==EffectKind::LinearGradient || kind==EffectKind::Stripes || kind==EffectKind::Waves;l.driftX=wraps ? 90 : .5;l.driftY=wraps ? -70 : -.5;});
+            add("spin, zoom, drift across the edge",42.1,[kind](auto& l){l.spin=25;l.zoom=40;const bool wraps=kind==EffectKind::Pinwheel || kind==EffectKind::Spiral || kind==EffectKind::ConicalGradient || kind==EffectKind::LinearGradient || kind==EffectKind::Stripes || kind==EffectKind::Waves;l.driftX=wraps ? 90 : .5;l.driftY=wraps ? -70 : -.5;});
             add("stop positions, translucent",2.2,[](auto& l){l.gradientColors={QColor(255,0,0,90),QColor(0,255,0,255),QColor(0,0,255,30),QColor(255,255,0,200)};l.gradientPositions={.1,.2,.7,.95};});
             add("color animation and intensity",3.35,[](auto& l){l.cycleRate=.4;l.hueShift=50;l.pulse=.8;l.breathe=.3;});
             add("warp",5.45,[](auto& l){l.warp=37;l.warpY=21;});
