@@ -25,16 +25,22 @@ sections below it are history.
    Not done: owner's check, Intel, painted masks and blend modes, CI run, clean-folder ZIP, removing the row threads.
    `previewRunsAtThirtyFrames` is flaky while Codex runs: full runs failed 1 of 3 with the old code, 4 of 5 with the GPU core, then 1 of 1 passed.
    Lava Lamp with drift leaves the canvas (old code too, like issue #8). Measurement program: `build/gpu-measure` (ignored).
-3. Codex: 5-hour limit reset at 00:45, weekly 28 % used at 20:16 (resets 2026-12-03 09:11). A queue waited for 00:47 with
-   six analyses, one after another, committed unreviewed in `../msi-mystic-light-inventory` and `../msi-mystic-light-asus`.
-   Check there first (`git log`); if the PC was off, nothing ran. Prompts and scripts: `build/session-tools` (`queue.sh`,
-   `cx_q1.md` to `cx_q6.md`, also the Gigabyte brief `cx_giga*.md`). One or two Codex jobs at a time, five used up the
-   window in 30 minutes. Then: finish the Gigabyte module (tests exist), ASUS, the rest; every result is reviewed here.
+   Stage 2 built and measured in a window (2026-12-01 10:55-11:00, Codex idle, processor cycles, 30 frames, canvas 1813x883,
+   10 fans): Effects with components 191 -> 3.8 % of a core, Layout 185 -> 2.6 %, without components 167 -> 2.0 %; with Plasma
+   (picture still from the CPU and its row threads) 207 -> 132 and 212 -> 130 %. Single runs, test project. Pictures differ
+   by more than 8/255 on at most 0.5 % of the pixels; click, drag, wheel equal. Still CPU: gestures, mask editing, one channel,
+   separate hardware preview. Next: stage 3 (other patterns, masks, blend modes), then the row threads go.
+   `previewRunsAtThirtyFrames` without Codex: 12 of 12 full runs red, old (423a6c5) and new both 35.3 frames while dragging;
+   cause unknown, not the GPU work. Test unchanged.
+3. Codex 2026-12-01: queue ran one by one 08:30-10:08, stopped at the usage limit (again from 13:30). Finished, unreviewed:
+   inventory (cd47270), ASUS (8af47cd). Cut off: other vendors (9914d55, cx_q5). Not started: cx_q4, cx_q3, cx_q6. Prompts and
+   scripts: `build/session-tools` (also the Gigabyte brief `cx_giga*.md`). Continuing needs the owner's OK. Then: finish the
+   Gigabyte module (tests exist, uncommitted in its worktree), ASUS, the rest; every result is reviewed here.
 4. Owner checks open: standby, Device actions, AiO photos, Synapse without a false conflict, darker Layout artwork, RAM at
    15 frames, keyboard by cable (AK35I dropouts), scroll wheel (fine so far).
 5. Owner decisions open: one Devices list with one action bar (status symbols go with it), stopping a single device, output
    states in the portable editor, SMBus and Super I/O boards after the analysis, CodeRabbit review of newer commits.
-6. Worktrees `../msi-mystic-light-perf` and `../msi-mystic-light-boards` are merged and can be removed with the owner's OK.
+6. Worktrees perf and boards removed 2026-12-01 (owner OK); their branches and the worktrees asus, gigabyte, inventory stay.
 
 ## Start here - state 2026-11-30
 
