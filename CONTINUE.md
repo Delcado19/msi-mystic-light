@@ -32,6 +32,14 @@ sections below it are history.
    separate hardware preview. Next: stage 3 (other patterns, masks, blend modes), then the row threads go.
    `previewRunsAtThirtyFrames` without Codex: 12 of 12 full runs red, old (423a6c5) and new both 35.3 frames while dragging;
    cause unknown, not the GPU work. Test unchanged.
+   Stage 3 built (cbba631, 67f484b): Static Color, all gradients and patterns, masks, blend modes, groups, trails; 168 picture
+   cases pass on RTX 5080, AMD Radeon and WARP. Window 2026-12-01 12:0x, same test project: Plasma + Pinwheel Effects 198 -> 4.9 %,
+   Layout 204 -> 5.1 %; three layers with masks, Screen/Overlay and trails 345 % at 8.6 fps -> 6.0 % at 30.2 fps; on
+   QT_D3D_ADAPTER_INDEX=1 (AMD) 3.5-4.3 %. With a Star (picture from the CPU) 198 -> 120 %. Single runs.
+   Row threads: the earlier claim that they cost more CPU than they save is NOT confirmed. Picture alone, 3 rounds, twice: Plasma
+   28 ms / 26-27 ms processor without, 4.5 / 17 with; Star+Plasma+Pinwheel 40 / 39 without, 8.3 / 29 with. In the window without
+   them 15.5 fps at 121 % instead of 30.3 at 198 (CPU), 26.5 at 87 instead of 30.3 at 120 (GPU). Why one thread is that much
+   slower is unknown; identical settings (helpers 3 and -1) differ by about 10 %. Proposal: keep them. Owner decision open.
 3. Codex 2026-12-01: queue ran one by one 08:30-10:08, stopped at the usage limit (again from 13:30). Finished, unreviewed:
    inventory (cd47270), ASUS (8af47cd). Cut off: other vendors (9914d55, cx_q5). Not started: cx_q4, cx_q3, cx_q6. Prompts and
    scripts: `build/session-tools` (also the Gigabyte brief `cx_giga*.md`). Continuing needs the owner's OK. Then: finish the
