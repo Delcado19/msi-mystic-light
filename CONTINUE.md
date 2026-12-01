@@ -54,7 +54,9 @@ sections below it are history.
    (19 sources, 24 settings, 4 times, picture and 401 points) byte-identical to before. Second run, all 30.3 fps: 6.6, 11.2, 41.7
    (Fireworks, CPU only 18 fps), 8.1 %, Layout 4.3 %; AMD 6.2, 12.2, 41.3, 8.3 %. The CPU path varies between 196 and 256 % with
    old and new code. Pictures differ by more than 8/255 on at most 1.4 % of the pixels.
-   R62: on by default. `previewRunsAtThirtyFrames` red again (23/24), green twice in other runs of the day.
+   R62: on by default. ZIP `Downloads\LightingStudio-local-r62.zip` (SHA-256 c9a42592...6b54; CRC, executables and modules equal
+   the build, build ID). The GPU preview ran with only the DLLs of the ZIP (measurement program, clean folder). Not run by the owner.
+   `previewRunsAtThirtyFrames` red again (23/24), green twice in other runs of the day.
 3. Codex 2026-12-01 13:50 (owner): small targeted jobs with Ponytail and TokenEconomizer, `build/session-tools/small` (run.sh,
    queue.sh). First job 0.53 M tokens instead of 6-19 M. Gigabyte module finished and committed in its worktree (56f6845), 24/24
    tests; Codex had inverted the color order to satisfy two wrong test rows, corrected here against OpenRGB SetStripColors. cx_q3,
@@ -75,7 +77,7 @@ Branch `feat/lighting-studio-ux-redesign`, PR #10 (draft). GitHub
 holds the branch up to `bd4936c`; later commits are local. PR title and text describe R58;
 all CodeRabbit threads are closed. Working tree clean except the owner's untracked
 `scripts/boot_cpu_trace.ps1` (never commit it). Build: `build\r36-build.cmd`; tests: `build\r36-ctest.cmd` (23 tests,
-all green for R61). Last ZIP: `Downloads\LightingStudio-local-r61.zip` (GS-06-R61, SHA-256 f0e99819...32c5c5).
+all green for R61). Last ZIP: `Downloads\LightingStudio-local-r62.zip` (GS-06-R62).
 The installer deletes the modules folder before copying, so module interface 1.1 cannot meet an old DLL.
 
 Done 2026-11-28 (details in the sections below and in `git log`):
