@@ -4,16 +4,17 @@
 #include <rhi/qrhi.h>
 
 namespace {
-struct LayerUniforms { float axes[4], shape[4], motion[4], info[4], stops[17][4], positions[17][4], sites[48][4]; };
+constexpr int layerLimit=64; // the document's own limit
+struct LayerUniforms { float view[4], flip[4], axes[4], shape[4], motion[4], info[4], stops[17][4], positions[17][4], sites[48][4]; };
 QShader shader(const QString& name)
 {
     QFile file(":/shaders/"+name+".qsb");
     return file.open(QIODevice::ReadOnly) ? QShader::fromSerialized(file.readAll()) : QShader{};
 }
+void set(float (&to)[4],double a,double b,double c,double d) { to[0]=float(a); to[1]=float(b); to[2]=float(c); to[3]=float(d); }
 LayerUniforms uniforms(const GpuEffect& effect)
 {
     LayerUniforms data{};
-    const auto set=[](float (&to)[4],double a,double b,double c,double d) { to[0]=float(a); to[1]=float(b); to[2]=float(c); to[3]=float(d); };
     set(data.axes,effect.cosine,effect.sine,effect.origin.x(),effect.origin.y());
     set(data.shape,effect.extent.width(),effect.extent.height(),effect.phase,effect.repetitions);
     set(data.motion,effect.warp,effect.warpY,effect.warpTime,effect.opacity);
@@ -48,21 +49,15 @@ GpuComposer::~GpuComposer() = default;
 
 void GpuComposer::release()
 {
-    pipeline_.reset(); bindings_.reset(); uniforms_.reset(); target_.reset(); pass_.reset(); texture_.reset();
-    rhi_=nullptr; capacity_=0;
+    pipeline_.reset(); bindings_.reset(); uniforms_.reset(); rhi_=nullptr; count_=0;
 }
 
-bool GpuComposer::initialize(QRhi* rhi)
+bool GpuComposer::initialize(QRhi* rhi, QRhiRenderPassDescriptor* pass, int samples)
 {
-    if(rhi_==rhi && pipeline_) return true;
-    release(); rhi_=rhi;
-    capacity_=64; // the document's layer limit
+    if(rhi_==rhi && samples_==samples && pipeline_) return true;
+    release(); rhi_=rhi; samples_=samples;
     stride_=rhi->ubufAligned(sizeof(LayerUniforms));
-    texture_.reset(rhi->newTexture(QRhiTexture::RGBA8,LightingDocument::canvasSize(),1,QRhiTexture::RenderTarget|QRhiTexture::UsedAsTransferSource));
-    if(!texture_->create()) { release(); return false; }
-    target_.reset(rhi->newTextureRenderTarget(QRhiTextureRenderTargetDescription{QRhiColorAttachment(texture_.get())}));
-    pass_.reset(target_->newCompatibleRenderPassDescriptor()); target_->setRenderPassDescriptor(pass_.get());
-    uniforms_.reset(rhi->newBuffer(QRhiBuffer::Dynamic,QRhiBuffer::UniformBuffer,quint32(stride_*capacity_)));
+    uniforms_.reset(rhi->newBuffer(QRhiBuffer::Dynamic,QRhiBuffer::UniformBuffer,quint32(stride_*(layerLimit+1))));
     bindings_.reset(rhi->newShaderResourceBindings());
     bindings_->setBindings({QRhiShaderResourceBinding::uniformBufferWithDynamicOffset(0,QRhiShaderResourceBinding::FragmentStage,uniforms_.get(),sizeof(LayerUniforms))});
     pipeline_.reset(rhi->newGraphicsPipeline());
@@ -70,23 +65,34 @@ bool GpuComposer::initialize(QRhi* rhi)
     QRhiGraphicsPipeline::TargetBlend over; over.enable=true; // premultiplied source over
     over.srcColor=QRhiGraphicsPipeline::One; over.dstColor=QRhiGraphicsPipeline::OneMinusSrcAlpha;
     over.srcAlpha=QRhiGraphicsPipeline::One; over.dstAlpha=QRhiGraphicsPipeline::OneMinusSrcAlpha;
-    pipeline_->setTargetBlends({over}); pipeline_->setVertexInputLayout({});
-    pipeline_->setShaderResourceBindings(bindings_.get()); pipeline_->setRenderPassDescriptor(pass_.get());
-    if(!target_->create() || !uniforms_->create() || !bindings_->create() || !pipeline_->create()) { release(); return false; }
+    pipeline_->setTargetBlends({over}); pipeline_->setVertexInputLayout({}); pipeline_->setSampleCount(samples);
+    pipeline_->setShaderResourceBindings(bindings_.get()); pipeline_->setRenderPassDescriptor(pass);
+    if(!uniforms_->create() || !bindings_->create() || !pipeline_->create()) { release(); return false; }
     return true;
 }
 
-void GpuComposer::render(QRhiCommandBuffer* commands, const QVector<GpuEffect>& layers, QRhiResourceUpdateBatch* after)
+void GpuComposer::prepare(QRhiResourceUpdateBatch* updates, const QVector<GpuEffect>& layers, const View& view)
 {
-    const int count=std::min(int(layers.size()),capacity_);
-    auto* updates=rhi_->nextResourceUpdateBatch();
-    for(int i=0;i<count;++i) { const auto data=uniforms(layers[i]); updates->updateDynamicBuffer(uniforms_.get(),quint32(i*stride_),sizeof(data),&data); }
-    const auto size=LightingDocument::canvasSize();
-    commands->beginPass(target_.get(),Qt::transparent,{1.f,0},updates);
-    commands->setGraphicsPipeline(pipeline_.get()); commands->setViewport({0,0,float(size.width()),float(size.height())});
-    for(int i=0;i<count;++i) {
+    count_=0;
+    const auto add=[&](LayerUniforms data) {
+        set(data.view,view.origin.x(),view.origin.y(),view.scale.width(),view.scale.height());
+        set(data.flip,view.flipHeight,view.tile,0,0);
+        updates->updateDynamicBuffer(uniforms_.get(),quint32(count_++*stride_),sizeof(data),&data);
+    };
+    if(view.checkerboard) {
+        LayerUniforms data{}; set(data.info,2,0,0,0);
+        const QColor dark("#35383d"),light("#484b50"); // as LightingCanvas::paintEvent
+        set(data.stops[0],dark.redF(),dark.greenF(),dark.blueF(),1); set(data.stops[1],light.redF(),light.greenF(),light.blueF(),1);
+        add(data);
+    }
+    for(const auto& layer:layers.first(std::min(int(layers.size()),layerLimit))) add(uniforms(layer));
+}
+
+void GpuComposer::draw(QRhiCommandBuffer* commands, QSize target)
+{
+    commands->setGraphicsPipeline(pipeline_.get()); commands->setViewport({0,0,float(target.width()),float(target.height())});
+    for(int i=0;i<count_;++i) {
         const QRhiCommandBuffer::DynamicOffset offset(0,quint32(i*stride_));
         commands->setShaderResources(bindings_.get(),1,&offset); commands->draw(3);
     }
-    commands->endPass(after);
 }

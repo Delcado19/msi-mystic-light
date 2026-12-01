@@ -14,6 +14,9 @@ class GpuPreviewTest : public QObject {
     Q_OBJECT
     std::unique_ptr<QRhi> rhi_;
     GpuComposer composer_;
+    std::unique_ptr<QRhiTexture> texture_;
+    std::unique_ptr<QRhiTextureRenderTarget> target_;
+    std::unique_ptr<QRhiRenderPassDescriptor> pass_;
     static EffectLayer layer(EffectKind kind)
     {
         auto result=LightingDocument::effectDefaults(kind); result.center={320,200}; result.extent={640,400};
@@ -21,13 +24,16 @@ class GpuPreviewTest : public QObject {
         result.gradientColors={QColor("#ff2010"),QColor("#10ff40"),QColor("#2040ff")};
         return result;
     }
+    static GpuComposer::View plain() { GpuComposer::View view; view.checkerboard=false; return view; }
     static LightingState state(const QVector<EffectLayer>& layers) { LightingState result; result.layers=layers; return result; }
-    QImage gpu(const QVector<GpuEffect>& layers)
+    QImage gpu(const QVector<GpuEffect>& layers,const GpuComposer::View& view)
     {
         QRhiCommandBuffer* commands=nullptr; QRhiReadbackResult read;
         rhi_->beginOffscreenFrame(&commands);
-        auto* after=rhi_->nextResourceUpdateBatch(); after->readBackTexture({composer_.texture()},&read);
-        composer_.render(commands,layers,after); rhi_->endOffscreenFrame();
+        auto* updates=rhi_->nextResourceUpdateBatch(); composer_.prepare(updates,layers,view);
+        commands->beginPass(target_.get(),Qt::transparent,{1.f,0},updates); composer_.draw(commands,{640,400});
+        auto* after=rhi_->nextResourceUpdateBatch(); after->readBackTexture({texture_.get()},&read);
+        commands->endPass(after); rhi_->endOffscreenFrame();
         return QImage(reinterpret_cast<const uchar*>(read.data.constData()),640,400,QImage::Format_RGBA8888_Premultiplied)
             .convertToFormat(QImage::Format_ARGB32_Premultiplied);
     }
@@ -39,9 +45,13 @@ private slots:
 #endif
         if(!rhi_) QSKIP("no software QRhi device on this system");
         qInfo("device: %s",rhi_->driverInfo().deviceName.constData());
-        QVERIFY(composer_.initialize(rhi_.get()));
+        texture_.reset(rhi_->newTexture(QRhiTexture::RGBA8,{640,400},1,QRhiTexture::RenderTarget|QRhiTexture::UsedAsTransferSource));
+        QVERIFY(texture_->create());
+        target_.reset(rhi_->newTextureRenderTarget(QRhiTextureRenderTargetDescription{QRhiColorAttachment(texture_.get())}));
+        pass_.reset(target_->newCompatibleRenderPassDescriptor()); target_->setRenderPassDescriptor(pass_.get()); QVERIFY(target_->create());
+        QVERIFY(composer_.initialize(rhi_.get(),pass_.get(),1));
     }
-    void cleanupTestCase() { composer_.release(); rhi_.reset(); }
+    void cleanupTestCase() { composer_.release(); target_.reset(); pass_.reset(); texture_.reset(); rhi_.reset(); }
     void matchesCpu_data()
     {
         QTest::addColumn<QVector<EffectLayer>>("layers"); QTest::addColumn<double>("seconds");
@@ -70,11 +80,12 @@ private slots:
         QFETCH(QVector<EffectLayer>,layers); QFETCH(double,seconds);
         const auto document=state(layers);
         const auto prepared=gpuLayers(document,seconds); QVERIFY(prepared.has_value());
-        const auto expected=LightingDocument::render(document,seconds),actual=gpu(*prepared);
+        const auto expected=LightingDocument::render(document,seconds),actual=gpu(*prepared,plain());
         QSet<QRgb> colors; for(int x=0;x<640;x+=7) colors.insert(expected.pixel(x,(x*3)%400));
         if(!layers.isEmpty()) QVERIFY2(colors.size()>5,"the picture is uniform, the comparison would prove nothing");
-        // The CPU rounds every layer to 8 bits (source, transparency, blending), so each may add one step.
-        const int allowed=std::max(1,int(prepared->size()));
+        // Very similar is enough (owner decision 2026-12-01); this catches a wrong direction, palette, position or clock.
+        // Single pixels at hard color edges may differ more.
+        constexpr int allowed=8,strays=256;
         int worst=0,over=0;
         for(int y=0;y<400;++y) for(int x=0;x<640;++x) {
             const auto p=reinterpret_cast<const QRgb*>(expected.constScanLine(y))[x],q=reinterpret_cast<const QRgb*>(actual.constScanLine(y))[x];
@@ -82,7 +93,24 @@ private slots:
             worst=std::max(worst,difference); over+=difference>allowed;
         }
         qInfo("worst difference %d of 255, pixels above %d: %d of 256000",worst,allowed,over);
-        QVERIFY2(worst<=allowed,qPrintable(QString("worst %1, %2 pixels above %3").arg(worst).arg(over).arg(allowed)));
+        QVERIFY2(over<=strays,qPrintable(QString("worst %1, %2 pixels above %3").arg(worst).arg(over).arg(allowed)));
+    }
+    void followsTheView()
+    {
+        // Zoomed in twice and moved: a target pixel shows the canvas point under it, and the checkerboard fills the canvas only.
+        const auto document=state({layer(EffectKind::LavaLamp)}); const auto layers=*gpuLayers(document,2);
+        const auto expected=LightingDocument::render(document,2);
+        GpuComposer::View view=plain(); view.origin={-100,-60}; view.scale={2,2};
+        const auto zoomed=gpu(layers,view); int over=0;
+        for(int y=2;y<398;y+=3) for(int x=2;x<638;x+=3) {
+            const auto p=zoomed.pixelColor(x,y),q=expected.pixelColor((x+100)/2,(y+60)/2);
+            over+=std::abs(p.red()-q.red())>12 || std::abs(p.green()-q.green())>12 || std::abs(p.blue()-q.blue())>12;
+        }
+        QVERIFY2(over<300,qPrintable(QString::number(over)));
+        GpuComposer::View board; board.origin={100,50}; board.scale={.5,.5};
+        const auto empty=gpu({},board);
+        QCOMPARE(empty.pixelColor(10,10).alpha(),0); QCOMPARE(empty.pixelColor(430,60).alpha(),0);
+        QCOMPARE(empty.pixelColor(101,51),QColor("#35383d")); QCOMPARE(empty.pixelColor(109,51),QColor("#484b50"));
     }
     void fallsBackToCpu()
     {
