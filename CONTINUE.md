@@ -44,8 +44,17 @@ sections below it are history.
    picture of that layer from the processor into 16 texture slots; warp, intensity, image hue, masks, blending on the GPU. No
    formulas for them, because they cost little (picture 640x400, no window, default settings): shapes 0.04-0.09 ms, image 0.13,
    particles 0.3-0.4, Fireworks 4.9; corner cases 400 particles of size 20: 9-14 ms, Fireworks 36. The LED colors draw the
-   same layer a second time. 284 picture cases pass on WARP, RTX 5080 and AMD. Open: window
-   measurement (owner OK needed), then on by default (own commit), ZIP after stage 4 (owner). Still untested: Intel, CI.
+   same layer a second time (until the next paragraph). 284 picture cases pass on WARP, RTX 5080 and AMD. Still
+   untested: Intel, CI, the owner's project.
+   Window 2026-12-01 14:30 (owner GO), same test project, first run: Star+Plasma+Pinwheel Effects 196 -> 7 % of a core, but
+   Star+Heart+Rain+Plasma 185 -> 66, Fireworks+Plasma 15 fps at 115 %, Image with hue+Plasma 98 %. Cause, old code: a source as
+   large as the canvas was drawn in nine wrapped tiles because of the particle radius, images too; and LED colors drew it again.
+   Fixed: particles outside a tile are skipped, no margin for other sources, one shared picture per frame (SharedSources), warp,
+   hue and intensity of these sources only at the LED points (image hue 10 -> 0.1 ms, the service gains too). 1824 cases
+   (19 sources, 24 settings, 4 times, picture and 401 points) byte-identical to before. Second run, all 30.3 fps: 6.6, 11.2, 41.7
+   (Fireworks, CPU only 18 fps), 8.1 %, Layout 4.3 %; AMD 6.2, 12.2, 41.3, 8.3 %. The CPU path varies between 196 and 256 % with
+   old and new code. Pictures differ by more than 8/255 on at most 1.4 % of the pixels.
+   R62: on by default. `previewRunsAtThirtyFrames` red again (23/24), green twice in other runs of the day.
 3. Codex 2026-12-01 13:50 (owner): small targeted jobs with Ponytail and TokenEconomizer, `build/session-tools/small` (run.sh,
    queue.sh). First job 0.53 M tokens instead of 6-19 M. Gigabyte module finished and committed in its worktree (56f6845), 24/24
    tests; Codex had inverted the color order to satisfy two wrong test rows, corrected here against OpenRGB SetStripColors. cx_q3,
