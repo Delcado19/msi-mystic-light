@@ -212,6 +212,8 @@ private slots:
         QVERIFY(!canvas.showGpuFrame(1)); // refused from now on, so the window computes the picture
         const auto frame=document.render(1); canvas.setPreviewFrame(frame,1); reference.setPreviewFrame(frame,1);
         QCOMPARE(canvas.grab().toImage(),reference.grab().toImage());
+        for(auto* item:{&canvas,&reference}) item->zoomBy(3); // the overview appears
+        QCOMPARE(canvas.grab().toImage(),reference.grab().toImage());
     }
     void gpuRequestsThatNeedTheCpu()
     {

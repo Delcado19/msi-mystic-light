@@ -57,7 +57,12 @@ sections below it are history.
    R62: on by default. ZIP `Downloads\LightingStudio-local-r62.zip` (SHA-256 c9a42592...6b54; CRC, executables and modules equal
    the build, build ID). The GPU preview ran with only the DLLs of the ZIP (measurement program, clean folder). Owner 15:27: runs
    (DNA in the canvas, readout 31 fps, 0.8 ms, CPU 6 %, GPU on). After R62, not packaged: readout left of "Preview: ...", Settings
-   last in the File menu (owner request; waits for the next major build).
+   last in the File menu (owner request). R62 drew the overview (zoomed in, lower right) once a second: owner saw a slide
+   show. R63: a second small GpuSurface draws it with every frame, no processor picture; +0.3 % of a core, compared with the CPU
+   overview in windows never shown (at most 0.9 % of the pixels off by more than 24), not seen on a screen. Owner's R62 canvas on
+   the left monitor (60 Hz): 30.3 visible changes a second, gaps 16-50 ms, at most 70; sampling at 60 Hz. The red
+   `previewRunsAtThirtyFrames` was Windows' coarse timer for processes without a visible window; the test opts out (7626291).
+   ZIP `Downloads\LightingStudio-local-r63.zip` (GS-06-R63).
    `previewRunsAtThirtyFrames` red again (23/24), green twice in other runs of the day.
 3. Codex 2026-12-01 13:50 (owner): small targeted jobs with Ponytail and TokenEconomizer, `build/session-tools/small` (run.sh,
    queue.sh). First job 0.53 M tokens instead of 6-19 M. Gigabyte module finished and committed in its worktree (56f6845), 24/24
@@ -79,7 +84,7 @@ Branch `feat/lighting-studio-ux-redesign`, PR #10 (draft). GitHub
 holds the branch up to `bd4936c`; later commits are local. PR title and text describe R58;
 all CodeRabbit threads are closed. Working tree clean except the owner's untracked
 `scripts/boot_cpu_trace.ps1` (never commit it). Build: `build\r36-build.cmd`; tests: `build\r36-ctest.cmd` (23 tests,
-all green for R61). Last ZIP: `Downloads\LightingStudio-local-r62.zip` (GS-06-R62).
+all green for R61). Last ZIP: `Downloads\LightingStudio-local-r63.zip` (GS-06-R63).
 The installer deletes the modules folder before copying, so module interface 1.1 cannot meet an old DLL.
 
 Done 2026-11-28 (details in the sections below and in `git log`):
