@@ -14,6 +14,9 @@ sections below it are history.
    images, then default. Measured reasons under R61. Prototype: `build/gpu-prototype` (ignored by git), run only with the
    owner's OK because it opens windows. Qt Shader Tools 6.8.3 installed; Vulkan headers missing. The row threads of R60 cost
    more CPU than they save; remove them with the CPU fallback. No ZIP before a stage is measurably better.
+   Stage 1 also gets a performance readout (owner, 2026-12-01): small gray text beside the preview status in the status
+   bar, e.g. `30 fps, 6.1 ms, CPU 93 %, GPU off` (frames drawn, time per frame, editor process CPU with 100 % = one core,
+   drawing path); switch in Settings, off by default, updated once a second, never an overlay on the canvas.
 3. Codex: 5-hour limit reset at 00:45, weekly 28 % used at 20:16 (resets 2026-12-03 09:11). A queue waited for 00:47 with
    six analyses, one after another, committed unreviewed in `../msi-mystic-light-inventory` and `../msi-mystic-light-asus`.
    Check there first (`git log`); if the PC was off, nothing ran. Prompts and scripts: `build/session-tools` (`queue.sh`,
