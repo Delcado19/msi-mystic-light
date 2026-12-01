@@ -174,6 +174,7 @@ private:
     ColorListEditor* colorCycle_;
     QCheckBox* maskLinked_;
     QElapsedTimer previewClock_;
+    qint64 previewNanoseconds_=0; // time spent in updatePreview(), for the performance readout
     double playbackStart_ = 0;
     bool renderWhenMinimized_ = true, previewStale_ = false;
     QUuid selectedLayer_, activeLayer_;

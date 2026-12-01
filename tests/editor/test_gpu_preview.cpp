@@ -1,5 +1,7 @@
 #include "../OffscreenTestPlatform.h"
 #include "editor/GpuComposer.h"
+#include "editor/LightingCanvas.h"
+#include "editor/PerformanceReadout.h"
 #include <QtTest>
 #include <cmath>
 #include <functional>
@@ -111,6 +113,42 @@ private slots:
         const auto empty=gpu({},board);
         QCOMPARE(empty.pixelColor(10,10).alpha(),0); QCOMPARE(empty.pixelColor(430,60).alpha(),0);
         QCOMPARE(empty.pixelColor(101,51),QColor("#35383d")); QCOMPARE(empty.pixelColor(109,51),QColor("#484b50"));
+    }
+    void canvasWithoutGraphicsDevice()
+    {
+        // The offscreen platform has no graphics device: the canvas must end up with exactly the CPU picture.
+        LightingDocument document(ComponentCatalog{}); document.addLayer(EffectKind::Pinwheel); document.addLayer(EffectKind::LavaLamp);
+        LightingCanvas canvas(document,LightingCanvas::Context::Effects),reference(document,LightingCanvas::Context::Effects);
+        canvas.enableGpu();
+        for(auto* item:{&canvas,&reference}) { item->resize(900,600); item->show(); QVERIFY(QTest::qWaitForWindowExposed(item)); item->fitToView(); }
+        canvas.showGpuFrame(1);
+        QTRY_VERIFY(!canvas.gpuActive());
+        QVERIFY(!canvas.showGpuFrame(1)); // refused from now on, so the window computes the picture
+        const auto frame=document.render(1); canvas.setPreviewFrame(frame,1); reference.setPreviewFrame(frame,1);
+        QCOMPARE(canvas.grab().toImage(),reference.grab().toImage());
+    }
+    void gpuRequestsThatNeedTheCpu()
+    {
+        LightingDocument document(ComponentCatalog{}); document.addLayer(EffectKind::Pinwheel);
+        LightingCanvas layout(document,LightingCanvas::Context::Layout); layout.enableGpu(); QVERIFY(!layout.showGpuFrame(1));
+        LightingCanvas off(document,LightingCanvas::Context::Effects); QVERIFY(!off.showGpuFrame(1));
+        LightingCanvas canvas(document,LightingCanvas::Context::Effects); canvas.enableGpu(); QVERIFY(canvas.showGpuFrame(1)); QVERIFY(canvas.gpuActive());
+        canvas.setMaskTarget(true); QVERIFY(!canvas.showGpuFrame(1)); canvas.setMaskTarget(false);
+        QVERIFY(canvas.showGpuFrame(1)); canvas.setPreviewFrame(document.render(1),1); QVERIFY(!canvas.gpuActive());
+        document.addLayer(EffectKind::Plasma); QVERIFY(!canvas.showGpuFrame(1)); // not on the GPU yet
+    }
+    void performanceReadout()
+    {
+        QCOMPARE(PerformanceReadout::format(29.7,6.14,92.6,"GPU off"),QString("30 fps · 6.1 ms · CPU 93 % · GPU off"));
+        PerformanceReadout::Totals totals{0,0,"GPU on"};
+        PerformanceReadout readout([&]{return totals;});
+        QVERIFY(readout.isHidden());
+        readout.setRunning(true); const int width=readout.minimumWidth();
+        totals.frames=25; totals.nanoseconds=25*4000000LL;
+        QTRY_VERIFY_WITH_TIMEOUT(readout.text().contains(" 4.0 ms"),3000);
+        QVERIFY2(QRegularExpression("^(2[0-5]|1\\d) fps · 4\\.0 ms · CPU \\d+ % · GPU on$").match(readout.text()).hasMatch(),qPrintable(readout.text()));
+        QCOMPARE(readout.minimumWidth(),width); QVERIFY(width>=readout.fontMetrics().horizontalAdvance(readout.text()));
+        readout.setRunning(false); QVERIFY(readout.isHidden());
     }
     void fallsBackToCpu()
     {

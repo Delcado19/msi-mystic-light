@@ -1,5 +1,6 @@
 #pragma once
 
+#include "GpuComposer.h"
 #include "LightingDocument.h"
 #include <QWidget>
 #include <optional>
@@ -13,6 +14,7 @@ class QPainter;
 class QScrollBar;
 class QTimer;
 class QMenu;
+class GpuSurface;
 class LightingCanvas : public QWidget {
     Q_OBJECT
 public:
@@ -56,6 +58,13 @@ public:
     void setCropTool(bool enabled) { cancelGesture(); cropTool_ = enabled; updateCursor(); update(); }
     // componentSeconds: global time for component colors when seconds is a channel-local time (< 0 = seconds).
     void setPreviewFrame(const QImage& frame, double seconds, const QUuid& channel = {}, double componentSeconds = -1);
+    // Draws the effects with the graphics card where it can (Edit > Settings); without effect in a Layout canvas.
+    void enableGpu();
+    // True when the graphics card shows this time, so nobody has to compute the picture. Otherwise setPreviewFrame().
+    bool showGpuFrame(double seconds);
+    bool gpuActive() const { return gpuActive_; }
+    qint64 framesDrawn() const;
+    qint64 drawingNanoseconds() const;
     void fitToView();
     // Non-finite/non-positive factors leave the view unchanged; valid zoom clamps to .001..4.
     void zoomBy(double factor);
@@ -82,6 +91,7 @@ signals:
 protected:
     void resizeEvent(QResizeEvent*) override;
     void paintEvent(QPaintEvent*) override;
+    bool eventFilter(QObject* watched, QEvent* event) override;
     void mousePressEvent(QMouseEvent*) override;
     void mouseMoveEvent(QMouseEvent*) override;
     void mouseDoubleClickEvent(QMouseEvent*) override;
@@ -93,6 +103,17 @@ protected:
     void hideEvent(QHideEvent*) override;
     void focusOutEvent(QFocusEvent*) override;
 private:
+    // With the GPU the picture lies between two painted parts: background below, everything else on a transparent overlay.
+    enum class Part { Everything, Background, Foreground };
+    void paintCanvas(QPainter& painter, Part part);
+    bool gpuPictureValid() const;
+    void placeGpuSurface();
+    GpuComposer::View gpuView() const;
+    GpuSurface* gpu_=nullptr;
+    QWidget* gpuOverlay_=nullptr;
+    bool gpuActive_=false;
+    qint64 paintFrames_=0, paintNanoseconds_=0, gpuBase_=0;
+    QElapsedTimer minimapAge_;
     bool selectedPlacement(const QUuid& id) const;
     bool visibleChain(const ChannelAssignment& assignment) const;
     QRectF groupBounds(const ChannelAssignment& assignment) const;
