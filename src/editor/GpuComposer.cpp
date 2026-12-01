@@ -9,7 +9,7 @@
 
 namespace {
 // Sizes of effect.frag.
-constexpr int entryLimit=64, maskLimit=16;
+constexpr int entryLimit=64, maskLimit=16, rasterLimit=16;
 struct EntryUniforms {
     float axes[4], shape[4], motion[4], info[4], layer[4], a[4], b[4], c[4], d[4], noiseFraction[4];
     qint32 noiseBase[4];
@@ -24,7 +24,7 @@ QShader shader(const QString& name)
 }
 struct LedInstance { float place[4], form[4], color[4]; };
 void set(float (&to)[4],double a,double b,double c,double d) { to[0]=float(a); to[1]=float(b); to[2]=float(c); to[3]=float(d); }
-EntryUniforms uniforms(const GpuEffect& effect, int maskSlot)
+EntryUniforms uniforms(const GpuEffect& effect, int maskSlot, int rasterSlot)
 {
     EntryUniforms data{};
     const auto color=[](float (&to)[4],QRgb value) { set(to,qRed(value)/255.0,qGreen(value)/255.0,qBlue(value)/255.0,qAlpha(value)/255.0); };
@@ -38,12 +38,32 @@ EntryUniforms uniforms(const GpuEffect& effect, int maskSlot)
     set(data.c,effect.patternWarp,effect.wavelength,effect.distance,effect.seed);
     set(data.d,effect.gradientOffset,effect.travelling,effect.phaseAngle,0);
     for(int i=0;i<4;++i) { data.noiseFraction[i]=float(effect.noiseFraction[i]); data.noiseBase[i]=effect.noiseBase[i]; }
-    color(data.back,effect.back); set(data.frame,effect.frameCenter.x(),effect.frameCenter.y(),0,0);
+    color(data.back,effect.back); set(data.frame,effect.frameCenter.x(),effect.frameCenter.y(),rasterSlot,effect.hue);
     const auto& m=effect.maskTransform;
     set(data.maskX,m.m11(),m.m21(),m.dx(),0); set(data.maskY,m.m12(),m.m22(),m.dy(),0);
     for(int i=0;i<effect.stops.size();++i) { color(data.stops[i],effect.stops[i]); data.positions[i/4][i%4]=float(effect.positions[i]); }
     for(int i=0;i<effect.sites.size();++i) { data.sites[i/2][i%2*2]=float(effect.sites[i].x()); data.sites[i/2][i%2*2+1]=float(effect.sites[i].y()); }
     return data;
+}
+
+QSet<qint64> imageKeys(const QVector<GpuEffect>& steps, QImage GpuEffect::*image)
+{
+    QSet<qint64> keys;
+    for(const auto& step:steps) if(!(step.*image).isNull()) keys.insert((step.*image).cacheKey());
+    return keys;
+}
+// Slot of an image in a texture array, or -1. An image keeps its slot while it is shown, so it is uploaded only once.
+int slotOf(const QImage& image, QImage::Format format, QVector<qint64>& slots_, const QSet<qint64>& wanted, QRhiTexture* texture, QRhiResourceUpdateBatch* updates)
+{
+    if(image.isNull()) return -1;
+    if(const auto found=slots_.indexOf(image.cacheKey());found>=0) return int(found);
+    for(int i=0;i<slots_.size();++i) if(!wanted.contains(slots_[i])) {
+        slots_[i]=image.cacheKey();
+        QRhiTextureSubresourceUploadDescription data(image.convertToFormat(format));
+        updates->uploadTexture(texture,QRhiTextureUploadDescription({QRhiTextureUploadEntry(i,0,data)}));
+        return i;
+    }
+    return -1;
 }
 
 // One layer with its mask, transparency and blending, as composeLighting().
@@ -87,8 +107,7 @@ std::optional<QVector<GpuEffect>> gpuLayers(const LightingState& state, double s
 {
     QVector<GpuEffect> result;
     for(const auto& layer:state.layers) if(layer.parentId.isNull() && !appendLayer(result,state,layer,seconds)) return {};
-    QSet<qint64> masks; for(const auto& step:result) if(!step.mask.isNull()) masks.insert(step.mask.cacheKey());
-    if(result.size()>entryLimit || masks.size()>maskLimit) return {};
+    if(result.size()>entryLimit || imageKeys(result,&GpuEffect::mask).size()>maskLimit || imageKeys(result,&GpuEffect::raster).size()>rasterLimit) return {};
     return result;
 }
 
@@ -98,9 +117,9 @@ GpuComposer::~GpuComposer() = default;
 void GpuComposer::release()
 {
     ledPipeline_.reset(); ledBindings_.reset(); ledInstances_.reset(); ledView_.reset();
-    pipeline_.reset(); bindings_.reset(); uniforms_.reset(); sampler_.reset(); maskSampler_.reset();
-    picture_.reset(); numbers_.reset(); masks_.reset();
-    rhi_=nullptr; leds_=ledCapacity_=0; numbersKey_=0; maskKeys_.clear();
+    pipeline_.reset(); bindings_.reset(); uniforms_.reset(); sampler_.reset(); maskSampler_.reset(); rasterSampler_.reset();
+    picture_.reset(); numbers_.reset(); masks_.reset(); rasters_.reset();
+    rhi_=nullptr; leds_=ledCapacity_=0; numbersKey_=0; maskKeys_.clear(); rasterKeys_.clear();
 }
 
 bool GpuComposer::initialize(QRhi* rhi, QRhiRenderPassDescriptor* pass, int samples)
@@ -115,11 +134,14 @@ bool GpuComposer::initialize(QRhi* rhi, QRhiRenderPassDescriptor* pass, int samp
     sampler_.reset(rhi->newSampler(QRhiSampler::Nearest,QRhiSampler::Nearest,QRhiSampler::None,QRhiSampler::ClampToEdge,QRhiSampler::ClampToEdge));
     masks_.reset(rhi->newTextureArray(QRhiTexture::R8,maskLimit,LightingDocument::canvasSize())); maskKeys_.fill(0,maskLimit);
     maskSampler_.reset(rhi->newSampler(QRhiSampler::Linear,QRhiSampler::Linear,QRhiSampler::None,QRhiSampler::Repeat,QRhiSampler::Repeat)); // linked masks wrap
-    if(!masks_->create() || !maskSampler_->create() || !picture_->create() || !numbers_->create() || !sampler_->create()) { release(); return false; }
+    rasters_.reset(rhi->newTextureArray(QRhiTexture::RGBA8,rasterLimit,LightingDocument::canvasSize())); rasterKeys_.fill(0,rasterLimit);
+    rasterSampler_.reset(rhi->newSampler(QRhiSampler::Linear,QRhiSampler::Linear,QRhiSampler::None,QRhiSampler::ClampToEdge,QRhiSampler::ClampToEdge)); // warp reads between pixels
+    if(!rasters_->create() || !rasterSampler_->create() || !masks_->create() || !maskSampler_->create() || !picture_->create() || !numbers_->create() || !sampler_->create()) { release(); return false; }
     bindings_.reset(rhi->newShaderResourceBindings());
     bindings_->setBindings({QRhiShaderResourceBinding::uniformBuffer(0,QRhiShaderResourceBinding::FragmentStage,uniforms_.get()),
         QRhiShaderResourceBinding::sampledTexture(1,QRhiShaderResourceBinding::FragmentStage,picture_.get(),sampler_.get()),
-        QRhiShaderResourceBinding::sampledTexture(2,QRhiShaderResourceBinding::FragmentStage,masks_.get(),maskSampler_.get())});
+        QRhiShaderResourceBinding::sampledTexture(2,QRhiShaderResourceBinding::FragmentStage,masks_.get(),maskSampler_.get()),
+        QRhiShaderResourceBinding::sampledTexture(3,QRhiShaderResourceBinding::FragmentStage,rasters_.get(),rasterSampler_.get())});
     pipeline_.reset(rhi->newGraphicsPipeline());
     pipeline_->setShaderStages({{QRhiShaderStage::Vertex,shader("effect.vert")},{QRhiShaderStage::Fragment,shader("effect.frag")}});
     QRhiGraphicsPipeline::TargetBlend over; over.enable=true; // premultiplied source over
@@ -151,20 +173,10 @@ void GpuComposer::prepare(QRhiResourceUpdateBatch* updates, const QVector<GpuEff
     int count=0;
     if(!picture.isNull()) updates->uploadTexture(picture_.get(),picture.convertToFormat(QImage::Format_RGBA8888_Premultiplied));
     else {
-        // A mask keeps its slot while it is shown, so a frame uploads none unless one was painted.
-        QSet<qint64> wanted; for(const auto& step:layers) if(!step.mask.isNull()) wanted.insert(step.mask.cacheKey());
-        for(const auto& step:layers.first(std::min(int(layers.size()),entryLimit))) {
-            int slot=-1;
-            if(!step.mask.isNull()) {
-                slot=int(maskKeys_.indexOf(step.mask.cacheKey()));
-                for(int i=0;slot<0 && i<maskLimit;++i) if(!wanted.contains(maskKeys_[i])) {
-                    slot=i; maskKeys_[i]=step.mask.cacheKey();
-                    QRhiTextureSubresourceUploadDescription data(step.mask.convertToFormat(QImage::Format_Grayscale8));
-                    updates->uploadTexture(masks_.get(),QRhiTextureUploadDescription({QRhiTextureUploadEntry(i,0,data)}));
-                }
-            }
-            scene->entries[count++]=uniforms(step,slot);
-        }
+        const auto masks=imageKeys(layers,&GpuEffect::mask),rasters=imageKeys(layers,&GpuEffect::raster);
+        for(const auto& step:layers.first(std::min(int(layers.size()),entryLimit)))
+            scene->entries[count++]=uniforms(step,slotOf(step.mask,QImage::Format_Grayscale8,maskKeys_,masks,masks_.get(),updates),
+                slotOf(step.raster,QImage::Format_RGBA8888_Premultiplied,rasterKeys_,rasters,rasters_.get(),updates));
     }
     set(scene->count,count,0,0,0);
     updates->updateDynamicBuffer(uniforms_.get(),0,quint32(offsetof(SceneUniforms,entries)+count*sizeof(EntryUniforms)),scene.get());

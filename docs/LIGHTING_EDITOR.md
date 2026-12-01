@@ -418,6 +418,17 @@ seven trail samples. This is a local performance measurement, not a 30 fps
 promise for 64 simultaneously animated layers. Playback skips stale time steps
 rather than queueing old frames. See CONTINUE.md for the latest measured result.
 
+### Preview on the graphics card
+
+Settings > Preview > "Draw the preview with the graphics card" (off by default, restart needed) draws the Effects and Layout
+canvases through Qt (Direct3D 11, Metal or OpenGL; any vendor). Colors, gradients, patterns, warp, masks, blending, groups
+and trails are computed there. Shapes, particles and images are drawn by the processor one layer at a time (640x400) and
+warped, masked and blended on the card. The picture is very similar to the processor's, not identical; LED colors always
+come from the processor. The processor draws the whole frame while something is dragged, a mask is edited, one channel or the separate
+hardware preview is shown, when no graphics device is usable, or with more than 64 steps, 16 masks or 16 layer pictures (a trailing
+shape or particle layer needs seven). Settings > "Show performance in the status bar" shows frames per second, time per
+frame, processor load (100 % = one core) and whether the GPU preview is on; off by default.
+
 ## Effects library and custom effects
 
 **Add effect** opens effect categories. Typing in the search field shows matching

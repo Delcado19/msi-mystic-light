@@ -17,7 +17,7 @@ struct Entry {
     vec4 noiseFraction; // moving part of the noise coordinate per octave ...
     ivec4 noiseBase;    // ... and its whole part: a float loses it after some hours
     vec4 back;     // color where a pattern does not cover
-    vec4 frame;    // center of the clip frame
+    vec4 frame;    // center of the clip frame, layer picture slot or -1, its hue rotation in turns
     vec4 maskX, maskY; // canvas point -> mask point
     vec4 stops[17];    // premultiplied
     vec4 positions[5]; // four per vector
@@ -29,8 +29,9 @@ layout(std140,binding=0) uniform Scene {
     vec4 count; // entries
     Entry entries[maxEntries];
 } u;
-layout(binding=1) uniform sampler2D picture; // canvas picture from the processor, for effects without a formula here
+layout(binding=1) uniform sampler2D picture; // the whole canvas picture from the processor
 layout(binding=2) uniform sampler2DArray masks;
+layout(binding=3) uniform sampler2DArray rasters; // pictures of single layers without a formula here
 const float pi=3.14159265358979;
 const float tau=6.28318530718;
 
@@ -69,8 +70,20 @@ vec2 warped(int e,vec2 point)
     vec2 at=point-0.5;
     return clamp(at-vec2(motion.x*sin(tau*(at.y/100.0+motion.z)),motion.y*sin(tau*(at.x/100.0+motion.z))),vec2(0.0),vec2(639.0,399.0))+0.5;
 }
+vec4 turnedHue(vec4 color,float turns)
+{
+    float high=max(max(color.r,color.g),color.b),low=min(min(color.r,color.g),color.b),range=high-low;
+    if(range<=0.0) return color; // gray has no hue
+    float hue=high==color.r ? (color.g-color.b)/range : high==color.g ? (color.b-color.r)/range+2.0 : (color.r-color.g)/range+4.0;
+    vec3 wheel=abs(mod(vec3(hue)+turns*6.0+vec3(0.0,4.0,2.0),6.0)-3.0)-1.0;
+    return vec4(low+range*clamp(wheel,0.0,1.0),color.a); // premultiplied: value and saturation scale alike
+}
 vec4 source(int e,vec2 point)
 {
+    if(u.entries[e].frame.z>-0.5) {
+        vec4 color=textureLod(rasters,vec3(point/vec2(640.0,400.0),u.entries[e].frame.z),0.0);
+        return u.entries[e].frame.w!=0.0 ? turnedHue(color,u.entries[e].frame.w) : color;
+    }
     int kind=int(u.entries[e].info.x);
     if(kind==0) return u.entries[e].back; // Static Color
     vec4 axes=u.entries[e].axes,shape=u.entries[e].shape,a=u.entries[e].a,b=u.entries[e].b,c=u.entries[e].c,d4=u.entries[e].d;

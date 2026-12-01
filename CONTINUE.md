@@ -39,8 +39,18 @@ sections below it are history.
    Row threads: the earlier claim that they cost more CPU than they save is NOT confirmed. Picture alone, 3 rounds, twice: Plasma
    28 ms / 26-27 ms processor without, 4.5 / 17 with; Star+Plasma+Pinwheel 40 / 39 without, 8.3 / 29 with. In the window without
    them 15.5 fps at 121 % instead of 30.3 at 198 (CPU), 26.5 at 87 instead of 30.3 at 120 (GPU). Why one thread is that much
-   slower is unknown; identical settings (helpers 3 and -1) differ by about 10 %. Proposal: keep them. Owner decision open.
-3. Codex 2026-12-01: queue ran one by one 08:30-10:08, stopped at the usage limit (again from 13:30). Finished, unreviewed:
+   slower is unknown; identical settings (helpers 3 and -1) differ by about 10 %. Owner 2026-12-01: keep them.
+   Stage 4 built, not run in a window: shapes, particles, images, Paint (and the two gradient cases refused before) come as a
+   picture of that layer from the processor into 16 texture slots; warp, intensity, image hue, masks, blending on the GPU. No
+   formulas for them, because they cost little (picture 640x400, no window, default settings): shapes 0.04-0.09 ms, image 0.13,
+   particles 0.3-0.4, Fireworks 4.9; corner cases 400 particles of size 20: 9-14 ms, Fireworks 36. The LED colors draw the
+   same layer a second time. 284 picture cases pass on WARP, RTX 5080 and AMD. Open: window
+   measurement (owner OK needed), then on by default (own commit), ZIP after stage 4 (owner). Still untested: Intel, CI.
+3. Codex 2026-12-01 13:50 (owner): small targeted jobs with Ponytail and TokenEconomizer, `build/session-tools/small` (run.sh,
+   queue.sh). First job 0.53 M tokens instead of 6-19 M. Gigabyte module finished and committed in its worktree (56f6845), 24/24
+   tests; Codex had inverted the color order to satisfy two wrong test rows, corrected here against OpenRGB SetStripColors. cx_q3,
+   q4, q6 are covered by OTHER_BOARD_VENDORS.md (q5 is complete); ASUS has no qualified board (SMBIOS manufacturer Unknown).
+   Before: queue ran one by one 08:30-10:08, stopped at the usage limit (again from 13:30). Finished, unreviewed:
    inventory (cd47270), ASUS (8af47cd). Cut off: other vendors (9914d55, cx_q5). Not started: cx_q4, cx_q3, cx_q6. Prompts and
    scripts: `build/session-tools` (also the Gigabyte brief `cx_giga*.md`). Continuing needs the owner's OK. Then: finish the
    Gigabyte module (tests exist, uncommitted in its worktree), ASUS, the rest; every result is reviewed here.

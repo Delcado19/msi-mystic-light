@@ -858,14 +858,32 @@ static EffectLayer evaluatedLayer(const EffectLayer& layer, double seconds)
     return evaluated;
 }
 
-static std::optional<GpuEffect> gpuSource(const EffectLayer& layer, double seconds)
+// A source before warp, hue rotation of images and intensity.
+static QImage unwarpedSource(const EffectLayer& evaluated, double seconds, const QVector<QPoint>* points = nullptr)
+{
+    auto image = renderBaseEffect(evaluated, seconds, points);
+    if(evaluated.effect==EffectKind::Paint && evaluated.cycleRate>0) {
+        QPainter painter(&image); painter.setCompositionMode(QPainter::CompositionMode_SourceIn); painter.fillRect(image.rect(),evaluated.color);
+    }
+    return image;
+}
+
+static GpuEffect gpuSource(const EffectLayer& layer, double seconds)
 {
     auto evaluated=evaluatedLayer(layer,seconds);
+    const auto unmoved=evaluated;
     evaluated.center={periodic(evaluated.center.x(),640),periodic(evaluated.center.y(),400)}; // as renderBaseEffect
     GpuEffect result; result.kind=layer.effect;
     result.warp=layer.warp; result.warpY=layer.warpY; result.warpTime=periodic(seconds,1);
     result.opacity=intensity(layer,seconds);
     if(layer.effect==EffectKind::StaticColor) { result.back=qPremultiply(evaluated.color.rgba()); return result; }
+    // Shapes, particles and images cost the processor well below a millisecond each (2026-12-01); Fireworks 5 ms.
+    const auto raster=[&] {
+        result.raster=unwarpedSource(unmoved,seconds);
+        if(layer.effect==EffectKind::Image) result.hue=periodic(layer.hueShift*seconds/360,1);
+        return result;
+    };
+    if(!isGradient(layer.effect)) return raster();
     const auto setup=gradientSetup(evaluated,seconds);
     result.cosine=setup.cosine; result.sine=setup.sine; result.origin=setup.origin; result.extent=evaluated.extent;
     result.phase=periodic(setup.phase,1); result.phaseAngle=periodic(setup.phase*4,2*pi); result.repetitions=layer.repetitions;
@@ -875,14 +893,14 @@ static std::optional<GpuEffect> gpuSource(const EffectLayer& layer, double secon
         result.origin=evaluated.center;
         result.gradientOffset=periodic((drift.x()*setup.cosine+drift.y()*setup.sine)/evaluated.extent.width(),1);
     }
-    if(std::abs(result.origin.x())>1e5 || std::abs(result.origin.y())>1e5) return {}; // beyond float precision
+    if(std::abs(result.origin.x())>1e5 || std::abs(result.origin.y())>1e5) return raster(); // beyond float precision
     result.clipToFrame=layer.clipToFrame; result.frameCenter=evaluated.center;
     if(layer.clipToFrame) {
-        // Wrapped copies of a frame that crosses the canvas edge are left to the CPU.
+        // Wrapped copies of a frame that crosses the canvas edge are left to the processor.
         QTransform geometry; geometry.translate(evaluated.center.x(),evaluated.center.y()); geometry.rotate(evaluated.rotation); geometry.scale(evaluated.extent.width(),evaluated.extent.height());
         const auto bounds=geometry.mapRect(QRectF(-.5,-.5,1,1));
         for(int x=-1;x<=1;++x) for(int y=-1;y<=1;++y)
-            if((x || y) && bounds.translated(x*640,y*400).intersects(QRectF(QPointF(),LightingDocument::canvasSize()))) return {};
+            if((x || y) && bounds.translated(x*640,y*400).intersects(QRectF(QPointF(),LightingDocument::canvasSize()))) return raster();
     }
     result.travelling=setup.travelling;
     result.width=layer.patternWidth; result.amplitude=layer.patternAmplitude; result.cells=layer.patternCells; result.fillOrder=layer.fillOrder;
@@ -898,15 +916,14 @@ static std::optional<GpuEffect> gpuSource(const EffectLayer& layer, double secon
 
 std::optional<QVector<GpuEffect>> gpuEffect(const EffectLayer& layer, double seconds)
 {
-    if((!isGradient(layer.effect) && layer.effect!=EffectKind::StaticColor) || !std::isfinite(seconds) || seconds<0 || seconds>86400) return {};
+    if(layer.effect==EffectKind::Chase || !std::isfinite(seconds) || seconds<0 || seconds>86400) return {};
     QVector<GpuEffect> result;
     for(int i=layer.trails==0 ? 0 : 6;i>=0;--i) { // the taps of renderedEffect()
         const double time=seconds-layer.trails*i/6;
         if(time<0) continue;
         auto source=gpuSource(layer,time);
-        if(!source) return {};
-        if(i>0) source->opacity*=(1-i/7.0)*0.35;
-        result.append(*source);
+        if(i>0) source.opacity*=(1-i/7.0)*0.35;
+        result.append(source);
     }
     return result;
 }
@@ -938,10 +955,7 @@ static QImage renderAtTime(const EffectLayer& layer, double seconds, const QVect
             neighbours.append({sample.left,sample.bottom});neighbours.append({sample.right,sample.bottom});
         }
     }
-    auto image = renderBaseEffect(evaluated, seconds, neighbours.isEmpty() ? points : &neighbours);
-    if(layer.effect==EffectKind::Paint && layer.cycleRate>0) {
-        QPainter painter(&image); painter.setCompositionMode(QPainter::CompositionMode_SourceIn); painter.fillRect(image.rect(),evaluated.color);
-    }
+    auto image = unwarpedSource(evaluated, seconds, neighbours.isEmpty() ? points : &neighbours);
     if ((layer.warp>0 || layer.warpY>0)) {
         if(!points) image=warpRaster(image,layer.warp,layer.warpY,seconds,Qt::transparent);
         else {

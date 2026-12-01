@@ -13,8 +13,8 @@ class QRhiTexture;
 class QRhiResourceUpdateBatch;
 class QRhiShaderResourceBindings;
 
-// The visible layers as GPU steps, or nothing when any of them needs the CPU renderer (shapes, particles, images) or there
-// are too many steps or masks. The whole frame then falls back, so a picture never mixes both.
+// The visible layers as GPU steps. Shapes, particles and images come as a picture of that one layer from the processor; the
+// GPU warps, masks and blends it. Nothing when there are too many steps, masks or layer pictures: the CPU draws that frame.
 std::optional<QVector<GpuEffect>> gpuLayers(const LightingState& state, double seconds);
 
 // One LED in logical pixels of the surface. The size is half its extent; the corner radius makes it a circle or a key.
@@ -42,9 +42,9 @@ private:
     QRhi* rhi_ = nullptr;
     int samples_ = 0, leds_ = 0, ledCapacity_ = 0;
     qint64 numbersKey_ = 0;
-    QVector<qint64> maskKeys_;
-    std::unique_ptr<QRhiTexture> picture_, numbers_, masks_;
-    std::unique_ptr<QRhiSampler> sampler_, maskSampler_;
+    QVector<qint64> maskKeys_, rasterKeys_;
+    std::unique_ptr<QRhiTexture> picture_, numbers_, masks_, rasters_;
+    std::unique_ptr<QRhiSampler> sampler_, maskSampler_, rasterSampler_;
     std::unique_ptr<QRhiBuffer> ledView_, ledInstances_;
     std::unique_ptr<QRhiShaderResourceBindings> ledBindings_;
     std::unique_ptr<QRhiGraphicsPipeline> ledPipeline_;

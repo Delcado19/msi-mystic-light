@@ -70,12 +70,14 @@ struct GpuEffect {
     QImage mask; // null: no mask
     bool maskLinked=false;
     QTransform maskTransform; // canvas point -> mask point
+    QImage raster; // canvas picture of a source without a formula in the shader, before warp and intensity; null: formula
+    double hue=0; // turns by which the colors of the raster rotate
     QRgb back=0; // premultiplied color where a pattern does not cover
     QVector<QRgb> stops; // premultiplied, at most 17
     QVector<double> positions;
     QVector<QPointF> sites;
 };
-// The steps of one layer's source (several with trails), or nothing when the GPU has no formula for it.
+// The steps of one layer's source (several with trails), or nothing at an invalid time or for Chase.
 std::optional<QVector<GpuEffect>> gpuEffect(const EffectLayer& layer, double seconds);
 // True when the mask changes nothing. Cached per image content; painting on a mask gives it a new key.
 bool whiteMask(const QImage& mask);

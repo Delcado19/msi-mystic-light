@@ -2,6 +2,7 @@
 #include "editor/GpuComposer.h"
 #include "editor/LightingCanvas.h"
 #include "editor/PerformanceReadout.h"
+#include <QPainter>
 #include <QtTest>
 #include <cmath>
 #include <functional>
@@ -93,6 +94,27 @@ private slots:
         row("folder",{layer(EffectKind::Waves),folder,inside},3.3);
         auto cells=layer(EffectKind::PixelFill); cells.fillOrder=2; cells.patternCells=9; row("spiral fill",{cells},2.2); cells.fillOrder=1; row("snake fill",{cells},2.2);
         for(int metric=0;metric<3;++metric) { auto v=layer(EffectKind::Voronoi); v.patternDistance=metric; v.patternSites=48; row(qPrintable(QString("voronoi distance %1").arg(metric)),{v},2.2); }
+        // Sources the processor draws, with everything the GPU adds to them.
+        QImage photo(300,200,QImage::Format_ARGB32); for(int y=0;y<200;++y) for(int x=0;x<300;++x) photo.setPixel(x,y,qRgba(x*255/299,y*255/199,(x+y)/2,255-y/2));
+        QImage strokes(640,400,QImage::Format_ARGB32_Premultiplied); strokes.fill(Qt::transparent);
+        { QPainter painter(&strokes); painter.setRenderHint(QPainter::Antialiasing); painter.setPen(QPen(QColor(255,160,0,180),30)); painter.drawLine(80,60,560,330); }
+        for(const auto& definition:effectDefinitions()) {
+            const auto kind=definition.kind; if(isGradient(kind) || kind==EffectKind::StaticColor || kind==EffectKind::Chase) continue;
+            const auto add=[&](const char* name,const std::function<void(EffectLayer&)>& change) {
+                auto item=layer(kind); item.extent={300,240}; item.particleSize=8;
+                if(kind==EffectKind::Image) item.image=photo;
+                if(kind==EffectKind::Paint) item.image=strokes;
+                change(item); row(qPrintable(definition.id+" "+name),{layer(EffectKind::Waves),item},kind==EffectKind::Lightning ? .2 : 2.6);
+            };
+            add("plain",[](auto&){});
+            add("rotated across the edge",[](auto& l){l.center={40,390};l.rotation=25;l.driftX=11;});
+            add("warp and intensity",[](auto& l){l.warp=24;l.warpY=13;l.pulse=.7;l.breathe=.3;l.transparency=20;l.blend=LayerBlend::Screen;});
+            add("linked mask with warp",[&](auto& l){l.mask=painted.mask;l.maskLinked=true;l.spin=20;l.warp=18;});
+            add("trails",[](auto& l){l.trails=1.2;l.spin=40;});
+            add("color animation",[](auto& l){l.cycleRate=.4;l.hueShift=70;});
+        }
+        auto wrapped=layer(EffectKind::Plasma); wrapped.clipToFrame=true; wrapped.center={5,5}; wrapped.extent={300,200}; row("clip to frame across the edge",{layer(EffectKind::Waves),wrapped},2);
+        auto far=layer(EffectKind::Plasma); far.driftX=500; row("drift beyond float precision",{layer(EffectKind::Waves),far},1000);
         auto below=layer(EffectKind::LavaLamp),above=layer(EffectKind::Pinwheel),hidden=layer(EffectKind::Star);
         above.transparency=45; above.warp=15; above.pulse=.5; hidden.visible=false;
         QTest::newRow("two layers, hidden CPU layer")<<QVector<EffectLayer>{below,hidden,above}<<9.1;
@@ -146,7 +168,7 @@ private slots:
     }
     void picture()
     {
-        // An effect without a GPU formula: the processor's picture is shown as it is.
+        // A whole picture from the processor is shown as it is.
         const auto frame=LightingDocument::render(state({layer(EffectKind::Plasma),layer(EffectKind::Star)}),2);
         const auto shown=gpu({},plain(),frame); int worst=0;
         for(int y=0;y<400;++y) for(int x=0;x<640;++x) {
@@ -199,7 +221,9 @@ private slots:
         LightingCanvas canvas(document,LightingCanvas::Context::Effects); canvas.enableGpu(); QVERIFY(canvas.showGpuFrame(1)); QVERIFY(canvas.gpuActive());
         canvas.setMaskTarget(true); QVERIFY(!canvas.showGpuFrame(1)); canvas.setMaskTarget(false);
         QVERIFY(canvas.showGpuFrame(1)); canvas.setPreviewFrame(document.render(1),1); QVERIFY(!canvas.gpuActive());
-        document.addLayer(EffectKind::Star); QVERIFY(!canvas.showGpuFrame(1)); // shapes are not on the GPU
+        document.addLayer(EffectKind::Star); QVERIFY(canvas.showGpuFrame(1));
+        for(int i=0;i<16;++i) document.addLayer(EffectKind::Star);
+        QVERIFY(!canvas.showGpuFrame(1)); // more layer pictures than the GPU holds
     }
     void performanceReadout()
     {
@@ -221,12 +245,9 @@ private slots:
             return !gpuLayers(state({layer(EffectKind::LavaLamp),changed}),1).has_value();
         };
         QVERIFY(!refused([](auto&){}));
-        QVERIFY(refused([](auto& l){l.effect=EffectKind::Star;}));
-        QVERIFY(refused([](auto& l){l.effect=EffectKind::Rain;}));
-        QVERIFY(refused([](auto& l){l.effect=EffectKind::Image;}));
-        QVERIFY(refused([](auto& l){l.clipToFrame=true;l.center={5,5};})); // its frame continues at the opposite edge
-        QVERIFY(refused([](auto& l){l.effect=EffectKind::Plasma;l.driftX=1e6;}));
-        QVERIFY(!refused([](auto& l){l.effect=EffectKind::Star;l.visible=false;}));
+        QVERIFY(!refused([](auto& l){l.effect=EffectKind::Star;}));
+        const auto stars=[](int count) { QVector<EffectLayer> list; for(int i=0;i<count;++i) list.append(layer(EffectKind::Star)); return gpuLayers(state(list),1).has_value(); };
+        QVERIFY(stars(16)); QVERIFY(!stars(17)); // layer pictures
         QVector<EffectLayer> many; for(int i=0;i<10;++i) { auto l=layer(EffectKind::Plasma); l.trails=1; many.append(l); }
         QVERIFY(!gpuLayers(state(many),5).has_value()); // 90 steps
     }
