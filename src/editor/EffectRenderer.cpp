@@ -705,8 +705,9 @@ static QVector<GlowParticle> glowParticles(const EffectLayer& layer,double secon
         p.dx=float(way.x()); p.dy=float(way.y()); p.length2=p.dx*p.dx+p.dy*p.dy;
         p.halo=float(1/(9*sigma*sigma)); p.spot=float(1/(9*spot*spot)); // (1-d^2/(3 sigma)^2)^4 looks like a bell curve, ends, and needs no exp()
         p.fade=float(std::min(.97,std::sqrt(double(p.length2))/(3*sigma))); p.reach=float(3*std::max(sigma,spot));
-        const double rgb[]{light(color.redF()),light(color.greenF()),light(color.blueF())},brightest=std::max({rgb[0],rgb[1],rgb[2]});
-        for(int k=0;k<3;++k) { p.color[k]=float(.75*strength*rgb[k]); p.core[k]=float(.6*strength*(rgb[k]+brightest)/2); } // a paler core
+        const double rgb[]{light(color.redF()),light(color.greenF()),light(color.blueF())};
+        // The core keeps the exact color: a core mixed towards white turned red stars pink (owner 2026-12-02).
+        for(int k=0;k<3;++k) { p.color[k]=float(.75*strength*rgb[k]); p.core[k]=float(.6*strength*rgb[k]); }
         // Wrapped copies, as for the other sources.
         for(int tileY=-1;tileY<=1;++tileY) for(int tileX=-1;tileX<=1;++tileX) {
             p.x=float(from.x()+tileX*640); p.y=float(from.y()+tileY*400);

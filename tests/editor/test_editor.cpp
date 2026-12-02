@@ -2454,6 +2454,11 @@ void EditorTest::glowingParticles()
             const auto picture=renderEffect(layer,3.7),atlas=renderEffectPoints(layer,leds,3.7); QCOMPARE(picture,renderEffect(layer,3.7));
             for(int i=0;i+1<leds.size();++i) QCOMPARE(reinterpret_cast<const QRgb*>(atlas.constScanLine(0))[i],reinterpret_cast<const QRgb*>(picture.constScanLine(leds[i].y()))[leds[i].x()]);
         }
+        // Colors stay saturated, also where lights overlap: a red palette gives no green or blue (owner 2026-12-02).
+        auto red=source; red.gradientColors.clear(); red.color=red.secondaryColor=QColor(255,0,0);
+        const auto redPicture=renderEffect(red,3.7); bool anyRed=false;
+        for(int y=0;y<redPicture.height();++y) for(int x=0;x<redPicture.width();++x) { const auto pixel=redPicture.pixel(x,y); QCOMPARE(qGreen(pixel)|qBlue(pixel),0); anyRed|=qRed(pixel)>200; }
+        QVERIFY2(anyRed,qPrintable(name));
         auto frozen=source; frozen.particleSpeed=0; QCOMPARE(renderEffect(frozen,0),renderEffect(frozen,10));
         auto clear=source; for(auto& color:clear.gradientColors) color.setAlpha(0); QImage empty(640,400,QImage::Format_ARGB32_Premultiplied); empty.fill(Qt::transparent); QCOMPARE(renderEffect(clear,3.7),empty);
         // Project file: 27 with glow (no Chase in it), as before without; an older number with glow keeps the hard dots.

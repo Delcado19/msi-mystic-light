@@ -420,7 +420,7 @@ history. Changing a seed changes the pattern. Particles have no hardware I/O.
 
 **Glow** (0..60 canvas pixels, slider to 40; Rain, Orbit, Fireflies, Burst and Starfield) turns each particle
 into a soft light with a tail: lights add up, the palette runs along a particle's life or path, and an LED
-brightens and fades instead of being hit for one or two frames (owner request 2026-12-01). Measured with three
+brightens and fades instead of being hit for one or two frames (owner request 2026-12-01). Each light keeps the exact palette color, its core is not whitened (owner 2026-12-02). Measured with three
 simulated 16-LED fans for a minute at 30 frames, default values: an LED was lit 0.7 to 2.5 % of the time without
 and 36 to 92 % with glow. New sources start with 16 and their own palette; sources saved before keep 0, the hard
 dots. Fireworks and Lightning draw their own glow. The LEDs are computed from the formula alone (500 LEDs 0.1 ms
