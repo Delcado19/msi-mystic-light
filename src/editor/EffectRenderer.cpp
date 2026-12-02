@@ -104,6 +104,23 @@ bool isParticle(EffectKind kind) { return (kind >= EffectKind::Rain && kind <= E
 bool canGlow(EffectKind kind) { return (kind>=EffectKind::Rain && kind<=EffectKind::Burst) || kind==EffectKind::Starfield; }
 // Images are not listed: they are always cut to their frame (renderClippedBaseEffect); owner 2026-12-02 after CodeRabbit.
 bool canClipToFrame(EffectKind kind) { return isGradient(kind) || isParticle(kind); }
+// Owner 2026-12-02: without "Limit source to its frame" a particle effect covers the whole canvas. Rain and Fireflies
+// flow over the canvas in its own (unturned) coordinates and wrap seamlessly at its edges; the frame's rotation only
+// turns the fall direction. The others spread out from their center on a round 755 x 755 field (the canvas diagonal),
+// drawn once: wrapped copies of a turned field would leave gaps or overlap.
+static bool spreads(const EffectLayer& layer) { return isParticle(layer.effect) && !layer.clipToFrame; }
+static bool flows(const EffectLayer& layer) { return spreads(layer) && (layer.effect==EffectKind::Rain || layer.effect==EffectKind::Fireflies); }
+static QSizeF spreadField(const EffectLayer& layer) { return flows(layer) ? QSizeF(LightingDocument::canvasSize()) : QSizeF(755,755); }
+// Fall direction of Rain in frame units per cycle: down in its frame, or the frame's rotation turned into the canvas.
+static QPointF fallDirection(const EffectLayer& layer)
+{
+    if(!flows(layer)) return {0,1};
+    const double turn=layer.rotation*3.14159265358979323846/180;
+    return {-std::sin(turn)*400/640,std::cos(turn)};
+}
+// Spread Starfield (owner 2026-12-02, variant C of four): far stars are brighter, so the canvas does not look empty.
+// Starting them further out was tried and left the canvas emptier: they left it before they were bright.
+static bool starBright(const EffectLayer& layer) { return spreads(layer); }
 const QVector<EffectParameter>& advancedParameters()
 {
     static const QVector<EffectParameter> parameters{
@@ -504,7 +521,7 @@ static QImage renderClippedBaseEffect(const EffectLayer& layer, double seconds, 
     }
     if (isParticle(layer.effect)) {
         QPainter painter(&image); painter.setRenderHint(QPainter::Antialiasing);
-        QTransform placement; placement.translate(layer.center.x(),layer.center.y()); placement.rotate(layer.rotation); placement.scale(layer.extent.width(),layer.extent.height());
+        QTransform placement; placement.translate(layer.center.x(),layer.center.y()); placement.rotate(flows(layer) ? 0 : layer.rotation); placement.scale(layer.extent.width(),layer.extent.height());
         painter.setTransform(placement); painter.setPen(Qt::NoPen);
         QRandomGenerator random(static_cast<quint32>(layer.particleSeed));
         const auto unit = [&] { return random.generateDouble(); };
@@ -568,7 +585,7 @@ static QImage renderClippedBaseEffect(const EffectLayer& layer, double seconds, 
                 const QPointF point=spiralled(layer,{x/depth,y/depth},std::hypot(x,y));
                 auto color=particleColor(unit());
                 if(wrappedCopy && std::max(std::abs(point.x()),std::abs(point.y()))>.5) continue;
-                color.setAlphaF(color.alphaF()*(1.05-depth)*starEdgeFade(point));painter.setBrush(color);
+                color.setAlphaF(color.alphaF()*(starBright(layer) ? std::min(1.,1.15-.7*depth) : 1.05-depth)*starEdgeFade(point));painter.setBrush(color);
                 const double radius=layer.particleSize*(.25+.2/depth);
                 ellipse(point,radius/layer.extent.width(),radius/layer.extent.height());
             }
@@ -616,13 +633,15 @@ static QImage renderClippedBaseEffect(const EffectLayer& layer, double seconds, 
             const double phase = seconds * layer.particleSpeed / 200;
             QPointF point;double opacity=1,sizeScale=1;
             switch (layer.effect) {
-            case EffectKind::Rain: point = {a - 0.5, wrap(b + phase) - 0.5}; break;
+            case EffectKind::Rain: { const auto fall=fallDirection(layer); point = {wrap(a + fall.x()*phase) - 0.5, wrap(b + fall.y()*phase) - 0.5}; break; }
             case EffectKind::Orbit: {
                 const double angle = 2*pi*(a + phase*(0.2 + b));
                 point = {0.45*std::sqrt(c)*std::cos(angle), 0.45*std::sqrt(c)*std::sin(angle)}; break;
             }
             case EffectKind::Fireflies:
-                point = {0.35*std::sin(2*pi*(a + phase*(0.1+c))), 0.35*std::sin(2*pi*(b + phase*0.17))}; break;
+                // Spread fireflies drift about 40 pixels around homes all over the canvas.
+                point = flows(layer) ? QPointF(wrap(a + .06*std::sin(2*pi*(c + phase*(0.1+c)))) - .5, wrap(b + .1*std::sin(2*pi*(c*1.7 + phase*0.17))) - .5)
+                    : QPointF(0.35*std::sin(2*pi*(a + phase*(0.1+c))), 0.35*std::sin(2*pi*(b + phase*0.17))); break;
             default: {
                 // A finite cohort has a lifetime and ballistic spread, rather than permanent radial spokes.
                 const double age=wrap(.2+phase-b*.18),angle=2*pi*a,velocity=.3+.3*c;
@@ -689,8 +708,9 @@ static QVector<GlowParticle> glowParticles(const EffectLayer& layer,double secon
     const auto wrap=[](double value) { return value-std::floor(value); };
     const auto rise=[](double value,double full) { value=std::clamp(value/full,0.,1.); return value*value*(3-2*value); };
     const auto light=[](double value) { return value*value; };
-    QTransform placement; placement.translate(layer.center.x(),layer.center.y()); placement.rotate(layer.rotation); placement.scale(layer.extent.width(),layer.extent.height());
+    QTransform placement; placement.translate(layer.center.x(),layer.center.y()); placement.rotate(flows(layer) ? 0 : layer.rotation); placement.scale(layer.extent.width(),layer.extent.height());
     const double phase=seconds*layer.particleSpeed/200;
+    const auto fall=fallDirection(layer);
     QVector<GlowParticle> result;
     for(int i=0;i<int(layer.particleCount);++i) {
         QPointF head,tail; double size=1,strength=1,position=0;
@@ -698,15 +718,15 @@ static QVector<GlowParticle> glowParticles(const EffectLayer& layer,double secon
             const double x=(unit()-.5)*.5,y=(unit()-.5)*.5,away=wrap(unit()-phase),near=1-away,variation=unit();
             const double depth=.06+.94*away,before=std::min(1.,depth*1.22+.02);
             head=spiralled(layer,{x/depth,y/depth},std::hypot(x,y)); tail=spiralled(layer,{x/before,y/before},std::hypot(x,y));
-            size=.3+1.1*near*near; strength=rise(near,.25)*rise(away,.08)*(.25+.75*near);
+            size=.3+1.1*near*near; strength=starBright(layer) ? rise(near,.1)*rise(away,.08)*(.55+.45*near) : rise(near,.25)*rise(away,.08)*(.25+.75*near);
             strength*=starEdgeFade(head); // fades out beyond its frame, no pop (CodeRabbit 2026-12-01)
             position=.85*near+.15*variation;
         } else {
             const double a=unit(),b=unit(),c=unit();
             switch(layer.effect) {
             case EffectKind::Rain: {
-                const double fallen=wrap(b+phase);
-                head={a-.5,fallen-.5}; tail=head-QPointF(0,.12);
+                const double fallen=wrap(b+fall.y()*phase);
+                head={wrap(a+fall.x()*phase)-.5,fallen-.5}; tail=head-.12*fall;
                 size=.6+.5*c; strength=rise(fallen,.06)*rise(1-fallen,.06); position=.65*c+.35*fallen; break;
             }
             case EffectKind::Orbit: {
@@ -715,7 +735,8 @@ static QVector<GlowParticle> glowParticles(const EffectLayer& layer,double secon
                 size=.6+.5*b; strength=.8; position=.5+.5*std::cos(angle); break;
             }
             case EffectKind::Fireflies: {
-                const auto at=[&](double time) { return QPointF(.35*std::sin(2*pi*(a+time*(.1+c))),.35*std::sin(2*pi*(b+time*.17))); };
+                const auto at=[&](double time) { return flows(layer) ? QPointF(wrap(a+.06*std::sin(2*pi*(c+time*(.1+c))))-.5,wrap(b+.1*std::sin(2*pi*(c*1.7+time*.17)))-.5)
+                    : QPointF(.35*std::sin(2*pi*(a+time*(.1+c))),.35*std::sin(2*pi*(b+time*.17))); };
                 const double blink=.5+.5*std::sin(2*pi*(phase*(.6+.6*b)+c));
                 head=at(phase); tail=at(phase-.06); strength=blink*blink; size=.7+.4*a; position=b; break;
             }
@@ -741,6 +762,7 @@ static QVector<GlowParticle> glowParticles(const EffectLayer& layer,double secon
         for(int k=0;k<3;++k) { p.color[k]=float(.75*strength*rgb[k]); p.core[k]=float(.6*strength*rgb[k]); }
         // Wrapped copies, as for the other sources.
         for(int tileY=-1;tileY<=1;++tileY) for(int tileX=-1;tileX<=1;++tileX) {
+            if((tileX || tileY) && spreads(layer) && !flows(layer)) continue; // drawn once, see spreads()
             p.x=float(from.x()+tileX*640); p.y=float(from.y()+tileY*400);
             p.left=std::min(p.x,p.x+p.dx)-p.reach; p.right=std::max(p.x,p.x+p.dx)+p.reach;
             p.top=std::min(p.y,p.y+p.dy)-p.reach; p.bottom=std::max(p.y,p.y+p.dy)+p.reach;
@@ -803,14 +825,14 @@ static QImage glowImage(const EffectLayer& layer,double seconds,const QVector<QP
     });
     return image;
 }
-static QImage renderBaseEffect(const EffectLayer& source,double seconds,const QVector<QPoint>* points = nullptr)
+static QImage renderBaseEffect(const EffectLayer& source,double seconds,const QVector<QPoint>* points = nullptr,bool cut = true)
 {
     // "Limit source to its frame" for particles and images (owner 2026-12-02): the unlimited picture keeps only the
     // pixels inside the frame and its wrapped copies, as clipped gradients do. A mask without antialiasing gives the
     // LED points exactly the picture's pixels.
-    if(source.clipToFrame && !isGradient(source.effect) && canClipToFrame(source.effect)) {
-        auto unlimited=source; unlimited.clipToFrame=false;
-        auto image=renderBaseEffect(unlimited,seconds,points);
+    if(cut && source.clipToFrame && !isGradient(source.effect) && canClipToFrame(source.effect)) {
+        // The source keeps its option while it is drawn: limited particles move in their frame, not over the canvas.
+        auto image=renderBaseEffect(source,seconds,points,false);
         QImage inside(LightingDocument::canvasSize(),QImage::Format_Alpha8); inside.fill(0);
         {
             QPainter painter(&inside); painter.setPen(Qt::NoPen); painter.setBrush(Qt::white);
@@ -842,6 +864,7 @@ static QImage renderBaseEffect(const EffectLayer& source,double seconds,const QV
     QPainterPath outsideFrame; outsideFrame.addRect(QRectF(QPointF(0,0),LightingDocument::canvasSize()));
     {QPainterPath frame; frame.addPolygon(geometry.map(QPolygonF(QRectF(-0.5,-0.5,1,1)))); frame.closeSubpath(); outsideFrame=outsideFrame.subtracted(frame);}
     for(const QPoint step:{QPoint(0,0),QPoint(-1,-1),QPoint(0,-1),QPoint(1,-1),QPoint(-1,0),QPoint(1,0),QPoint(-1,1),QPoint(0,1),QPoint(1,1)}) {
+        if(!step.isNull() && spreads(layer) && !flows(layer)) continue; // drawn once, see spreads()
         const QPointF offset(step.x()*640,step.y()*400);
         if(!bounds.translated(offset).intersects(QRectF(QPointF(0,0),LightingDocument::canvasSize()))) continue;
         auto tile=layer; tile.center+=offset;
@@ -1026,6 +1049,9 @@ static EffectLayer evaluatedLayer(const EffectLayer& layer, double seconds)
     // Evaluate from absolute time, without accumulating drift or editing undoable state.
     const double scale = 1 + layer.zoom/100 * std::sin(2*pi*seconds);
     if(!isGradient(layer.effect)) evaluated.center += QPointF(layer.driftX*seconds, layer.driftY*seconds);
+    // Owner 2026-12-02: a particle effect covers the whole canvas around its frame's center and rotation; its small frame
+    // only sets its size when "Limit source to its frame" is on (then the effect is drawn at frame size and cut to it).
+    if(spreads(layer)) evaluated.extent = spreadField(layer);
     evaluated.extent *= scale;
     evaluated.zoom = 0;
     if(!isGradient(layer.effect)) { evaluated.driftX = 0; evaluated.driftY = 0; }

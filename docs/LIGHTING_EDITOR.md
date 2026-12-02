@@ -269,9 +269,16 @@ is evaluated from original stored pixels during preview. Mask strokes edit store
 Gradient and pattern sources fill the whole canvas by default, so rotation never exposes edges.
 **Limit source to its frame** (Source tab, a row directly under Blend mode, off by default, saved as
 `advanced.clipToFrame`) draws the source only inside its frame. Since 2026-12-02 (owner, after an Impeccable
-critique) it also applies to particles (Rain, Orbit, Fireflies, Burst, Starfield, Fireworks, Lightning),
-which otherwise extend past the frame and continue across the canvas edges; the frame's wrapped copies
-count as inside, as for gradients. Shapes (their outline is the frame), Static Color, Paint and Chase do not
+critique) it also applies to particles (Rain, Orbit, Fireflies, Burst, Starfield, Fireworks, Lightning); the frame's
+wrapped copies count as inside, as for gradients. Particles (owner 2026-12-02, build R74): a new particle source gets
+a small 120 x 120 frame whose corners and rotation handle are easy to grab. Without the option the effect covers the
+whole canvas and the frame size is ignored: Rain and Fireflies flow over the canvas in its own coordinates and wrap
+seamlessly at its edges (the frame's rotation only turns the fall direction of Rain; Fireflies drift about 40 pixels
+around homes all over the canvas); Orbit, Burst, Starfield, Fireworks and Lightning spread out from the frame's center
+on a round 755 x 755 field (the canvas diagonal), drawn once, so a turned frame leaves no empty corners and Orbit is a
+circle. Spread Starfield draws far stars brighter (opacity min(1, 1.15 - 0.7 depth) instead of 1.05 - depth; variant C
+of four compared by the owner), because the canvas looked sparse. With the option the effect is drawn at frame size,
+as before, and cut to the frame. Shapes (their outline is the frame), Static Color, Paint and Chase do not
 offer it. Images are always cut to their frame: for them the row stays visible, checked and greyed out, so the
 inspector card does not move (owner 2026-12-02, after CodeRabbit found that the option changed nothing for images). A limited glowing source is drawn by the processor, not by the light pass on the graphics card. Legacy
 projects without the setting load with the option off.

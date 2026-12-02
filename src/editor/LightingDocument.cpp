@@ -230,7 +230,9 @@ static EffectLayer makeSource(EffectKind effect,const QUuid& parent={})
     layer.effect = effect;
     const auto& definition=effectDefinition(effect);
     layer.name = definition.label;layer.patternSpeed=definition.patternSpeed;layer.particleCount=definition.particleCount;layer.patternSites=definition.patternSites;
-    if (isGradient(effect) || effect==EffectKind::Fireworks || effect==EffectKind::Lightning || effect==EffectKind::Starfield) layer.extent = LightingDocument::canvasSize();
+    if (isGradient(effect)) layer.extent = LightingDocument::canvasSize();
+    // Particles cover the canvas anyway; a small frame keeps its corners and rotation handle easy to grab (owner 2026-12-02).
+    if (isParticle(effect)) layer.extent = {120,120};
     if(isPattern(effect)) { layer.gradientColors={QColor("#42d9ff"),QColor("#c65cff"),QColor("#050810")}; layer.secondaryColor=layer.gradientColors.last(); }
     if(effect==EffectKind::Aurora) layer.gradientColors={QColor("#30ffc2"),QColor("#715cff"),QColor("#020515")};
     if(effect==EffectKind::LavaLamp) layer.gradientColors={QColor("#100822"),QColor("#d83980"),QColor("#ffc474")};

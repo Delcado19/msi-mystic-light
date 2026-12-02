@@ -284,6 +284,7 @@ private slots:
     void glowingParticles();
     void starfieldSpiral();
     void limitToFrameForParticles();
+    void particlesCoverTheCanvas();
     void gripsBeyondTheCanvas();
     void bentStripsStayStrips();
     void componentEditorCleanup();
@@ -2433,9 +2434,10 @@ void EditorTest::glowingParticles()
         for(int i=0;i<16;++i) leds.append(center+QPoint(qRound(26*std::cos(i*.3926990817)),qRound(26*std::sin(i*.3926990817))));
     leds.append({-1,-1});
     QTemporaryDir dir;
-    for(const auto kind:{EffectKind::Rain,EffectKind::Orbit,EffectKind::Fireflies,EffectKind::Burst,EffectKind::Starfield}) {
-        const auto name=effectDefinition(kind).label;
-        auto source=LightingDocument::effectDefaults(kind); source.extent={640,400}; QCOMPARE(source.particleGlow,newParticleGlow);
+    for(const auto kind:{EffectKind::Rain,EffectKind::Orbit,EffectKind::Fireflies,EffectKind::Burst,EffectKind::Starfield}) for(bool spread:{false,true}) {
+        const auto name=effectDefinition(kind).label+(spread ? " spread" : "");
+        // The frame limit at canvas size keeps the measured R67 geometry; spread particles cover the canvas (owner 2026-12-02).
+        auto source=LightingDocument::effectDefaults(kind); source.extent={640,400}; source.clipToFrame=!spread; QCOMPARE(source.particleGlow,newParticleGlow);
         auto hard=source; hard.particleGlow=0;
         int jumps[2]{},lit[2]{}; QVector<QRgb> before[2];
         for(int frame=0;frame<300;++frame) for(int glow=0;glow<2;++glow) {
@@ -2448,6 +2450,8 @@ void EditorTest::glowingParticles()
             }
             QCOMPARE(now.last(),0u); before[glow]=now;
         }
+        qInfo("%s: lit %d -> %d, jumps %d -> %d",qPrintable(name),lit[0],lit[1],jumps[0],jumps[1]);
+        if(spread) continue;
         QVERIFY2(lit[1]>5*lit[0] && jumps[1]*5<jumps[0],qPrintable(QString("%1: lit %2 -> %3, jumps %4 -> %5").arg(name).arg(lit[0]).arg(lit[1]).arg(jumps[0]).arg(jumps[1])));
         // LEDs read what the picture shows, also across the edge, turned and distorted; the frame is reproducible.
         auto moved=source; moved.center={30,390}; moved.rotation=25; moved.extent={300,200};
@@ -2515,11 +2519,16 @@ void EditorTest::limitToFrameForParticles()
             for(int y=0;y<400;++y) for(int x=0;x<640;++x) {
                 // Pixels within one pixel of the frame edge are left out: only clearly outside or inside ones are checked.
                 int inside=0; for(const QPointF step:{QPointF(0,0),QPointF(-1,0),QPointF(1,0),QPointF(0,-1),QPointF(0,1)}) inside+=frame.contains(QPointF(x+.5,y+.5)+step);
-                const auto before=plain.pixel(x,y),after=cut.pixel(x,y);
+                const auto after=cut.pixel(x,y);
                 if(inside==0) { if(qAlpha(after)!=0) QFAIL(qPrintable(QString("%1 glow %2: lit outside at %3,%4").arg(definition.id).arg(glow).arg(x).arg(y))); }
-                else if(inside==5) { QCOMPARE(after,before); kept+=qAlpha(before)>0; }
+                else if(inside==5) kept+=qAlpha(after)>0;
             }
             QVERIFY2(kept>0 || kind==EffectKind::Lightning,qPrintable(definition.id));
+            // Owner 2026-12-02: without the option the effect covers the canvas whatever its frame size; with it, the frame sets the size.
+            auto wider=free; wider.extent={90,300}; QCOMPARE(renderEffect(wider,seconds),plain);
+            auto canvasFrame=free; canvasFrame.extent=LightingDocument::canvasSize(); QCOMPARE(renderEffect(canvasFrame,seconds),plain);
+            auto widerLimited=limited; widerLimited.extent={90,300}; if(kind!=EffectKind::Lightning) QVERIFY2(renderEffect(widerLimited,seconds)!=cut,qPrintable(definition.id));
+            QCOMPARE(LightingDocument::effectDefaults(kind).extent,QSizeF(120,120)); // small frame: corners and rotation handle easy to grab
             // LEDs read exactly what the picture shows.
             const auto atlas=renderEffectPoints(limited,points,seconds);
             for(int i=0;i+1<points.size();++i) QCOMPARE(reinterpret_cast<const QRgb*>(atlas.constScanLine(0))[i],reinterpret_cast<const QRgb*>(cut.constScanLine(points[i].y()))[points[i].x()]);
@@ -2543,11 +2552,55 @@ void EditorTest::limitToFrameForParticles()
     window.document().history()->setClean();
 }
 
+void EditorTest::particlesCoverTheCanvas()
+{
+    // Owner 2026-12-02: without the frame limit, particles cover the canvas; a turned frame left empty corners and Orbit
+    // was an ellipse. Lit pixels are collected over several moments, with glow 0 and with glow (the light pass).
+    const auto collect=[](EffectLayer layer,int moments) {
+        QImage lit(640,400,QImage::Format_Alpha8); lit.fill(0);
+        for(int m=0;m<moments;++m) { const auto image=renderEffect(layer,.37*m+.1);
+            for(int y=0;y<400;++y) for(int x=0;x<640;++x) if(qAlpha(image.pixel(x,y))>8) lit.scanLine(y)[x]=255; }
+        return lit;
+    };
+    // Fireflies drift around homes all over the canvas; the frame's rotation does not change them.
+    auto fireflies=LightingDocument::effectDefaults(EffectKind::Fireflies); fireflies.center={500,330}; auto turnedFireflies=fireflies; turnedFireflies.rotation=30;
+    for(double glow:{0.,16.}) { fireflies.particleGlow=turnedFireflies.particleGlow=glow; QCOMPARE(renderEffect(turnedFireflies,2.2),renderEffect(fireflies,2.2)); }
+    for(auto kind:{EffectKind::Rain}) for(double glow:{0.,16.}) {
+        auto layer=LightingDocument::effectDefaults(kind); layer.center={500,330}; layer.rotation=30; layer.particleGlow=glow;
+        const auto lit=collect(layer,glow>0 ? 6 : 12);
+        for(int by=0;by<400;by+=50) for(int bx=0;bx<640;bx+=64) { // every block of the canvas gets particles: no empty corner
+            bool any=false; for(int y=by;y<by+50 && !any;++y) for(int x=bx;x<bx+64;++x) if(lit.constScanLine(y)[x]) { any=true; break; }
+            QVERIFY2(any,qPrintable(QString("%1 glow %2: empty at %3,%4").arg(int(kind)).arg(glow).arg(bx).arg(by)));
+        }
+    }
+    // Rain falls along the turned frame: at 90 degrees a drop moves sideways, not down.
+    auto drop=LightingDocument::effectDefaults(EffectKind::Rain); drop.particleCount=1; drop.particleGlow=0; drop.rotation=90; drop.particleSize=4;
+    const auto centroid=[](const QImage& image) { double sx=0,sy=0,sum=0; for(int y=0;y<400;++y) for(int x=0;x<640;++x) { const double a=qAlpha(image.pixel(x,y)); sx+=a*x; sy+=a*y; sum+=a; } return QPointF(sx/sum,sy/sum); };
+    const auto before=centroid(renderEffect(drop,1)),after=centroid(renderEffect(drop,1.2));
+    QVERIFY2(std::abs(after.y()-before.y())<1 && std::abs(after.x()-before.x())>2,qPrintable(QString("%1,%2 -> %3,%4").arg(before.x()).arg(before.y()).arg(after.x()).arg(after.y())));
+    // Orbit is round: as wide as tall around its center (it was 288 x 180), and drawn once, without wrapped copies.
+    auto orbit=LightingDocument::effectDefaults(EffectKind::Orbit); orbit.center={320,200}; orbit.particleGlow=0; orbit.particleSize=2;
+    const auto ring=collect(orbit,12); double reach=0,wide=0;
+    for(int y=0;y<400;++y) for(int x=0;x<640;++x) if(ring.constScanLine(y)[x]) { const double dx=x+.5-320,dy=y+.5-200; reach=std::max(reach,std::hypot(dx,dy)); if(std::abs(dy)<40) wide=std::max(wide,std::abs(dx)); }
+    QVERIFY2(wide>300 && reach<.45*755+6,qPrintable(QString("wide %1 reach %2").arg(wide).arg(reach)));
+    // Spread Starfield shows far stars (variant C, owner 2026-12-02): a small (far, depth > .7) star has at least 39 %
+    // opacity; the frame-limited formula gives it at most 35 %.
+    auto star=LightingDocument::effectDefaults(EffectKind::Starfield); star.center={320,200}; star.particleGlow=0; star.particleCount=1; star.particleSize=20;
+    int far=0;
+    for(int frame=0;frame<300;++frame) {
+        const auto image=renderEffect(star,frame/30.0); int area=0,strongest=0;
+        for(int y=0;y<400;++y) for(int x=0;x<640;++x) { const int a=qAlpha(image.pixel(x,y)); area+=a>0; strongest=std::max(strongest,a); }
+        if(area==0 || area>=380) continue; ++far;
+        QVERIFY2(strongest>=100,qPrintable(QString("t %1: area %2, opacity %3").arg(frame/30.0).arg(area).arg(strongest)));
+    }
+    QVERIFY(far>=5);
+}
+
 void EditorTest::starfieldSpiral()
 {
     // Owner 2026-12-02: with Spiral 90, a star that starts at 20 degrees leaves the side of its frame at 110 degrees.
     // One star; its light centroid at the time it reaches the side (radius 120 of a 240 frame) is compared with Spiral 0.
-    auto star=LightingDocument::effectDefaults(EffectKind::Starfield); star.center={320,200}; star.extent={240,240};
+    auto star=LightingDocument::effectDefaults(EffectKind::Starfield); star.center={320,200}; star.extent={240,240}; star.clipToFrame=true; // the frame sets the size
     star.particleCount=1; star.particleSize=2; star.particleGlow=0;
     const auto centroid=[](const QImage& image) { double sx=0,sy=0,sum=0; for(int y=0;y<image.height();++y) for(int x=0;x<image.width();++x) { const double a=qAlpha(image.pixel(x,y)); sx+=a*(x+.5); sy+=a*(y+.5); sum+=a; } return sum>0 ? QPointF(sx/sum-320,sy/sum-200) : QPointF(); };
     // The star is checked when it reaches the side (max(|x|,|y|) = 120), also when it flies towards a corner (CodeRabbit 2026-12-02).
@@ -2565,14 +2618,18 @@ void EditorTest::starfieldSpiral()
     }
     QVERIFY(checked>=8); QVERIFY2(diagonal>=2,qPrintable(QString("%1 exits near a corner").arg(diagonal)));
     // Owner video 2026-12-02: a turned frame cut big hard stars into wedges. Without the cut a star keeps its area.
-    auto big=LightingDocument::effectDefaults(EffectKind::Starfield); big.center={320,200}; big.extent={120,120}; // stars reach 2.4 half frames plus 3.6 radii: they stay on the canvas
+    auto big=LightingDocument::effectDefaults(EffectKind::Starfield); big.center={320,200}; big.extent={120,120};
     big.particleCount=1; big.particleSize=13; big.particleGlow=0;
-    const auto area=[](const QImage& image) { int n=0; for(int y=0;y<image.height();++y) for(int x=0;x<image.width();++x) n+=qAlpha(image.pixel(x,y))>0; return n; };
-    auto turnedFrame=big; turnedFrame.rotation=30;
+    // Unlimited stars cover the canvas (owner 2026-12-02) and may leave it: only moments with the star fully on the canvas count.
+    const auto area=[](const QImage& image) { int n=0; for(int y=0;y<image.height();++y) for(int x=0;x<image.width();++x) { const bool lit=qAlpha(image.pixel(x,y))>0;
+        if(lit && (x==0 || y==0 || x==image.width()-1 || y==image.height()-1)) return -1; n+=lit; } return n; };
+    auto turnedFrame=big; turnedFrame.rotation=30; int compared=0;
     for(int frame=0;frame<300;frame+=3) {
         const int plain=area(renderEffect(big,frame/30.0)),turned=area(renderEffect(turnedFrame,frame/30.0));
+        if(plain<0 || turned<0) continue; ++compared;
         QVERIFY2(std::abs(plain-turned)<=std::max(12,plain/20),qPrintable(QString("t %1: %2 vs %3 pixels").arg(frame/30.0).arg(plain).arg(turned)));
     }
+    QVERIFY2(compared>=30,qPrintable(QString::number(compared)));
     // Project file 28 keeps the value; 27 must reject it.
     QTemporaryDir dir; const auto path=dir.filePath("spiral.json");
     LightingDocument document(catalog()); document.addLayer(EffectKind::Starfield); document.edit("spiral",[](auto& s){s.layers[0].particleSpiral=-120;}); document.save(path);
