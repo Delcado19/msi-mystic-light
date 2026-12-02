@@ -118,6 +118,11 @@ tIME) stripped from the tracked PNGs, pixel data unchanged. Older commits still 
 Material Symbols tool icons stay (Apache-2.0 notice required).
 
 Open, in the owner's priority order:
+0. Owner report 2026-12-02 on R73 (screenshot, not yet investigated): an imported image gets a frame the size of the
+   whole canvas, not of the image. With "Fit whole image" the picture sits letterboxed inside that canvas-sized frame,
+   so "Images always stay inside their frame" (R73, option row checked and greyed out) says nothing useful: the
+   frame should follow the image dimensions. Owner: "Limit source to its frame" is meant to keep effects inside their
+   bounding frame. Not changed yet; the owner first wants a question-and-answer round.
 1. CodeRabbit findings on PR #10: worked through 2026-11-30, see "After R53" for what is not fixed or deferred. Many
    threads were closed on 2026-11-30 (all 31). Not yet reviewed by CodeRabbit: the commits after 1d347cc
    (automatic reviews are off, fewer than 10 stars; each run needs a comment or the CLI, owner decision).
