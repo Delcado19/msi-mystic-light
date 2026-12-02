@@ -84,7 +84,7 @@ Branch `feat/lighting-studio-ux-redesign`, PR #10 (draft). GitHub
 holds the branch up to `bd4936c`; later commits are local. PR title and text describe R58;
 all CodeRabbit threads are closed. Working tree clean except the owner's untracked
 `scripts/boot_cpu_trace.ps1` (never commit it). Build: `build\r36-build.cmd`; tests: `build\r36-ctest.cmd` (23 tests,
-all green for R61). Last ZIP: `Downloads\LightingStudio-local-r69.zip` (GS-06-R69): glow cores keep the exact palette color (red stars were pink, owner 2026-12-02). R65: shape Frame replaces Fan (same points as Ring), owner request. R64: a reshaped strip (NV5, category PSU shrouds) showed the generic SVG symbol, bent Strips a stretched SVG; both use the strip tiles now (`bentStripsStayStrips`; not seen in the owner\'s editor).
+all green for R61). Last ZIP: `Downloads\LightingStudio-local-r70.zip` (GS-06-R70): glow 0 -> 1 without a jump (core 0.5 of the radius, tail grows to glow 8, Burst colors random; owner "viel besser" on a rendered sheet, not seen in the app). R69: glow cores keep the exact palette color (red stars were pink, owner 2026-12-02). Open: glow default 16 blurs 200 particles into one area; no LED flicker test below glow 16. R65: shape Frame replaces Fan (same points as Ring), owner request. R64: a reshaped strip (NV5, category PSU shrouds) showed the generic SVG symbol, bent Strips a stretched SVG; both use the strip tiles now (`bentStripsStayStrips`; not seen in the owner\'s editor).
 The installer deletes the modules folder before copying, so module interface 1.1 cannot meet an old DLL.
 
 Done 2026-11-28 (details in the sections below and in `git log`):

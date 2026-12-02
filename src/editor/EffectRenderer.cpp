@@ -694,13 +694,15 @@ static QVector<GlowParticle> glowParticles(const EffectLayer& layer,double secon
                 const double age=wrap(.2+phase-b*.18),angle=2*pi*a,velocity=.3+.3*c;
                 const auto at=[&](double time) { return QPointF(velocity*time*std::cos(angle),velocity*time*std::sin(angle)+.18*time*time); };
                 head=at(age); tail=at(std::max(0.,age-.12));
-                size=.55+.45*(1-age); strength=std::pow(1-age,1.5)*rise(age,.04); position=.85*age+.15*c; break;
+                size=.55+.45*(1-age); strength=std::pow(1-age,1.5)*rise(age,.04); position=c; break; // random per particle like the hard dots; a cohort shares its age (owner 2026-12-02)
             }
             }
         }
         const auto color=particleColor(layer,std::clamp(position,0.,1.)); strength*=color.alphaF();
         if(strength<.002) continue;
-        const double sigma=layer.particleGlow*size,spot=layer.particleSize*1.4*size;
+        // Glow 0 -> 1 must not jump (owner 2026-12-02): the core is about as wide as the hard dot, the tail grows with the glow.
+        tail=head+(tail-head)*std::min(1.,layer.particleGlow/8);
+        const double sigma=layer.particleGlow*size,spot=layer.particleSize*.5*size;
         GlowParticle p; const auto from=placement.map(head),way=placement.map(tail)-from;
         p.dx=float(way.x()); p.dy=float(way.y()); p.length2=p.dx*p.dx+p.dy*p.dy;
         p.halo=float(1/(9*sigma*sigma)); p.spot=float(1/(9*spot*spot)); // (1-d^2/(3 sigma)^2)^4 looks like a bell curve, ends, and needs no exp()
