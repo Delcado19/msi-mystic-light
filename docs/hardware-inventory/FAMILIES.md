@@ -19,7 +19,7 @@ A directory may contain several protocols; exact model comparison can change gro
 | P1 | JGINYUEInternalUSBController | MOTHERBOARD | HID | not implemented | 1 |
 | P1 | JGINYUEInternalUSBV2Controller | MOTHERBOARD | HID | not implemented | 1 |
 | P1 | LGMonitorController | MONITOR | HID | not implemented | 1 |
-| P1 | LenovoMotherboardController | MOTHERBOARD | HID | lenovo.motherboard: native zones only, hardware unverified | 1 |
+| P1 | LenovoMotherboardController | MOTHERBOARD | HID | lenovo.motherboard: removed 2026-12-02 (native zones only, out of scope) | 1 |
 | P1 | LianLiController | COOLER, LEDSTRIP, MONITOR | HID | not implemented | 11 |
 | P1 | MSIMonitorController | MONITOR | HID | not implemented | 1 |
 | P1 | MSIMotherboardController | MOTHERBOARD | HID | msi.gen1: B850 profile only; other generations not covered | 124 |

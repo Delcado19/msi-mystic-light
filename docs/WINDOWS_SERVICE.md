@@ -158,8 +158,8 @@ of our devices, or be a known lighting program with its own verified stop path.
 Family members with higher rights are refused with "stop it manually". No client file/DLL/module/register/shell API exists.
 
 Program Files and state ACLs protect runtime/configuration from normal-user writes.
-The six installed module DLLs (`msi_gen1`, `peripherals`, `auxiliary`,
-`asrock_polychrome`, `lenovo_motherboard` and `hp_omen`, each with the
+The five installed module DLLs (`msi_gen1`, `peripherals`, `auxiliary`,
+`asrock_polychrome` and `hp_omen`, each with the
 `_module.dll` suffix) are hashed in protected service.json and
 verified before loading; unexpected module DLLs fail closed. Editor plugins are
 not copied into privileged execution. SYSTEM already has PawnIO access under the

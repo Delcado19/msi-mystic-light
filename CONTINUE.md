@@ -117,6 +117,15 @@ its CC BY notice and Help > Artwork credits removed; unused ice banner removed; 
 tIME) stripped from the tracked PNGs, pixel data unchanged. Older commits still hold the originals.
 Material Symbols tool icons stay (Apache-2.0 notice required).
 
+Board scope rule (owner 2026-12-02): only boards that can play our effects live are supported; boards with only
+built-in effects are out of scope (vendor software covers them). Done the same day: `lenovo.motherboard` removed
+(native only, USB zones not addressable per OpenRGB #2999); ASRock Polychrome profile moved to
+`modules/asrock-polychrome/` and no longer shipped until a Direct path exists (owner: "vorerst ausblenden"); HP Omen
+30L kept (one live color per zone counts as live). Flash-persistence research for ASRock/EVGA/Lenovo: OpenRGB
+`Commit()` (0x12) exists but is never called and SignalRGB streams ASRock without a save command, so plain ASRock
+writes are probably volatile (inference, unproven); EVGA ACX30 "saves with each update" stays the original author's
+unrefuted claim. Applies to the Codex board inventory too: native-only families are out of scope, not deferred.
+
 Open, in the owner's priority order:
 0. Owner report 2026-12-02 on R73 (screenshot, not yet investigated): an imported image gets a frame the size of the
    whole canvas, not of the image. With "Fit whole image" the picture sits letterboxed inside that canvas-sized frame,

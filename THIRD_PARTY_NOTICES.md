@@ -53,13 +53,6 @@ docs/OPENRGB_HARDWARE_PORT_PLAN.md for the comparison and the deliberately
 narrowed scope (no RGSwap color-order config, no combined-buffer per-LED
 Direct/Chroma streaming). Source comments retain provenance.
 
-The Lenovo motherboard module (`modules/lenovo-motherboard`,
-`src/protocol/LenovoMotherboardProtocol.*`) is a from-scratch
-reimplementation of OpenRGB's GPL-2.0-or-later `LenovoMotherboardController`/
-`RGBController_LenovoMotherboard` feature-report protocol, written by
-reading OpenRGB's source (not copied from it). Source comments retain
-provenance.
-
 RAM support directly calls the installed official PawnIOLib ABI. ENE register
 encoding and AMD SMBus transfer layout follow OpenRGB's GPL-2.0-or-later
 ENESMBusController/ENESMBusInterface and i2c_smbus_pawnio references; source

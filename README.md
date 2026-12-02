@@ -37,9 +37,14 @@ to add a device). No vendor RGB application is required for any of these:
 | `msi.gen1` | MSI mainboard JARGB headers (e.g. MPG B850 Edge TI) | Yes |
 | auxiliary backends | MSI I/O shield, Gigabyte AERO OC (NVAPI), ADATA XPG RAM (via PawnIO) | Yes |
 | `lighting.peripherals` | Roccat Vulcan 100/120 Aimo, Roccat Kone Aimo, Razer Basilisk V3, SteelSeries Apex 3 | Not yet |
-| `asrock.polychrome-usb` | ASRock Polychrome USB motherboards | Not yet |
-| `lenovo.motherboard` | Lenovo motherboard RGB | Not yet |
+| `asrock.polychrome-usb` | ASRock Polychrome USB motherboards (profile hidden, not shipped; see below) | Not yet |
 | `hp.omen30l` | HP Omen 30L | Not yet |
+
+Lighting Studio only supports devices that can play its effects live. Boards that only offer
+a fixed set of built-in effects are out of scope: their vendor software already covers that
+(owner decision 2026-12-02). The Lenovo motherboard module was removed for this reason; the
+ASRock Polychrome module stays in the source tree, but its profile is no longer shipped until a
+live (Direct) output path exists.
 
 "Hardware-confirmed" means the owner has observed real output on that device; everything else
 is implemented and covered by software tests only. See [release notes](docs/RELEASE_NOTES_0.1.0.md)

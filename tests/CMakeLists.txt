@@ -48,18 +48,9 @@ target_include_directories(test_asrock_polychrome PRIVATE .)
 target_link_libraries(test_asrock_polychrome PRIVATE lighting_modules Qt6::Test)
 target_compile_definitions(test_asrock_polychrome PRIVATE
     TEST_MODULE_PATH="$<TARGET_FILE:asrock_polychrome_module>"
-    TEST_PROFILE_PATH="${PROJECT_SOURCE_DIR}/profiles/asrock-polychrome-usb.json")
+    TEST_PROFILE_PATH="${PROJECT_SOURCE_DIR}/modules/asrock-polychrome/asrock-polychrome-usb.json")
 add_dependencies(test_asrock_polychrome asrock_polychrome_module)
 add_test(NAME asrock_polychrome COMMAND test_asrock_polychrome)
-
-add_executable(test_lenovo_motherboard modules/test_lenovo_motherboard.cpp)
-target_include_directories(test_lenovo_motherboard PRIVATE .)
-target_link_libraries(test_lenovo_motherboard PRIVATE lighting_modules Qt6::Test)
-target_compile_definitions(test_lenovo_motherboard PRIVATE
-    TEST_MODULE_PATH="$<TARGET_FILE:lenovo_motherboard_module>"
-    TEST_PROFILE_PATH="${PROJECT_SOURCE_DIR}/profiles/lenovo-motherboard.json")
-add_dependencies(test_lenovo_motherboard lenovo_motherboard_module)
-add_test(NAME lenovo_motherboard COMMAND test_lenovo_motherboard)
 
 add_executable(test_hp_omen modules/test_hp_omen.cpp)
 target_include_directories(test_hp_omen PRIVATE .)
@@ -137,7 +128,7 @@ set_tests_properties(output_ui PROPERTIES TIMEOUT 30
 
 if(WIN32)
     # Test executables must run without inheriting a Qt SDK PATH from the shell.
-    foreach(test_target IN ITEMS test_ajazz_ak35i_v4 test_msi_protocol test_hid_backend test_modules test_asrock_polychrome test_lenovo_motherboard test_components test_startup test_editor test_gpu_preview test_output test_scheduler test_output_ui)
+    foreach(test_target IN ITEMS test_ajazz_ak35i_v4 test_msi_protocol test_hid_backend test_modules test_asrock_polychrome test_components test_startup test_editor test_gpu_preview test_output test_scheduler test_output_ui)
         add_custom_command(TARGET ${test_target} POST_BUILD
             COMMAND ${CMAKE_COMMAND} -E copy_if_different
                 $<TARGET_RUNTIME_DLLS:${test_target}> $<TARGET_FILE_DIR:${test_target}>
