@@ -126,6 +126,18 @@ built-in effects are out of scope (vendor software covers them). Done the same d
 writes are probably volatile (inference, unproven); EVGA ACX30 "saves with each update" stays the original author's
 unrefuted claim. Applies to the Codex board inventory too: native-only families are out of scope, not deferred.
 
+Next session (owner 2026-12-02, "für morgen"):
+A. Add support for other boards, but only where it is beyond doubt (live-capable, see the scope rule above). Proposed
+   criteria to confirm with the owner first: exact SMBIOS manufacturer + board model from a source; OpenRGB and
+   SignalRGB agree on channels, LED counts, color order and packet layout; no save/flash/calibration command needed;
+   HID only (no SMBus/SuperIO broker). First candidates to check: the four Gigabyte Fusion2 USB boards in
+   `../msi-mystic-light-gigabyte` (`56f6845`, module built, not merged, not hardware-tested) and more MSI boards for
+   the existing `msi.gen1` module (inventory work order 1). Read the Codex inventory in `../msi-mystic-light-inventory`
+   against the criteria; ASUS stays out (no exact SMBIOS manufacturer string, conflicting overrides).
+B. A separate compatibility list (new doc, e.g. `docs/COMPATIBILITY.md`): manufacturer, board model, driver status
+   (e.g. hardware-confirmed / built, not hardware-tested / hidden). Generate it from the profiles rather than by
+   hand, so it cannot drift (to decide with the owner).
+
 Open, in the owner's priority order:
 0. Owner report 2026-12-02 on R73 (screenshot, not yet investigated): an imported image gets a frame the size of the
    whole canvas, not of the image. With "Fit whole image" the picture sits letterboxed inside that canvas-sized frame,
