@@ -102,7 +102,8 @@ bool isGradient(EffectKind kind) { return (kind >= EffectKind::LinearGradient &&
 bool canCreateEffect(EffectKind kind) { return kind!=EffectKind::Aurora; }
 bool isParticle(EffectKind kind) { return (kind >= EffectKind::Rain && kind <= EffectKind::Burst) || kind==EffectKind::Fireworks || kind==EffectKind::Lightning || kind==EffectKind::Starfield; }
 bool canGlow(EffectKind kind) { return (kind>=EffectKind::Rain && kind<=EffectKind::Burst) || kind==EffectKind::Starfield; }
-bool canClipToFrame(EffectKind kind) { return isGradient(kind) || isParticle(kind) || kind==EffectKind::Image; }
+// Images are not listed: they are always cut to their frame (renderClippedBaseEffect); owner 2026-12-02 after CodeRabbit.
+bool canClipToFrame(EffectKind kind) { return isGradient(kind) || isParticle(kind); }
 const QVector<EffectParameter>& advancedParameters()
 {
     static const QVector<EffectParameter> parameters{
@@ -427,16 +428,20 @@ static auto preparedGradient(const EffectLayer& layer, double seconds)
     };
 }
 
-// Starfield spiral (owner 2026-12-02): a star that starts at distance `start` from the center turns by
-// spiral * (r - start) / (.5 - start), so it leaves the side of its frame `spiral` degrees from its start angle.
-// Beyond the frame the turn eases out (same slope at the side, at most one more `spiral`) instead of circling the frame.
+// Starfield spiral (owner 2026-12-02): a star leaves the side of its frame `spiral` degrees from its start angle.
+// Progress is measured by the square "radius" max(|x|,|y|) (the frame side is at .5), not the distance: a star that flies
+// towards a corner reaches the side later than one along an axis (CodeRabbit 2026-12-02). The turned star keeps that
+// square radius, so it crosses the side exactly once, at the full turn. Beyond the frame the turn eases out instead of
+// circling the frame.
 static QPointF spiralled(const EffectLayer& layer,const QPointF& point,double start)
 {
-    if(layer.particleSpiral==0) return point;
-    const double way=(std::hypot(point.x(),point.y())-start)/(.5-start),eased=way<=1 ? way : 2-std::exp(1-way);
-    const double turn=layer.particleSpiral*pi/180*eased;
-    const double c=std::cos(turn),s=std::sin(turn);
-    return {point.x()*c-point.y()*s,point.x()*s+point.y()*c};
+    const double r=std::hypot(point.x(),point.y());
+    if(layer.particleSpiral==0 || r==0) return point;
+    const auto side=[](double angle) { return std::max(std::abs(std::cos(angle)),std::abs(std::sin(angle))); };
+    const double angle=std::atan2(point.y(),point.x()),square=r*side(angle),from=start*side(angle);
+    const double way=(square-from)/(.5-from),eased=way<=1 ? way : 2-std::exp(1-way);
+    const double turned=angle+layer.particleSpiral*pi/180*eased,reach=square/side(turned);
+    return {reach*std::cos(turned),reach*std::sin(turned)};
 }
 // Stars leave their frame and fade out between 1.6 and 2.4 times its half size (frame units .8 to 1.2), as the glowing
 // stars did since CodeRabbit 2026-12-01; the hard stars were cut at the frame edge instead (owner video 2026-12-02).

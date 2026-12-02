@@ -269,10 +269,11 @@ is evaluated from original stored pixels during preview. Mask strokes edit store
 Gradient and pattern sources fill the whole canvas by default, so rotation never exposes edges.
 **Limit source to its frame** (Source tab, a row directly under Blend mode, off by default, saved as
 `advanced.clipToFrame`) draws the source only inside its frame. Since 2026-12-02 (owner, after an Impeccable
-critique) it also applies to particles (Rain, Orbit, Fireflies, Burst, Starfield, Fireworks, Lightning) and
-images, which otherwise extend past the frame and continue across the canvas edges; the frame's wrapped copies
+critique) it also applies to particles (Rain, Orbit, Fireflies, Burst, Starfield, Fireworks, Lightning),
+which otherwise extend past the frame and continue across the canvas edges; the frame's wrapped copies
 count as inside, as for gradients. Shapes (their outline is the frame), Static Color, Paint and Chase do not
-offer it. A limited glowing source is drawn by the processor, not by the light pass on the graphics card. Legacy
+offer it. Images are always cut to their frame: for them the row stays visible, checked and greyed out, so the
+inspector card does not move (owner 2026-12-02, after CodeRabbit found that the option changed nothing for images). A limited glowing source is drawn by the processor, not by the light pass on the graphics card. Legacy
 projects without the setting load with the option off.
 
 ## Effects and direct tools
@@ -1461,8 +1462,9 @@ projects moving stars through depth, creating perspective acceleration and size
 changes rather than a translated 2D particle field; it lives in Particles. Count,
 speed, size, seed and palette remain normal particle controls. **Spiral** (-360..360
 degrees, Starfield only, schema 28) turns each star on its way out: with 90, a star that
-starts at 20 degrees leaves the side of its frame at 110 degrees; beyond the frame the turn
-eases out to at most one more spiral (owner 2026-12-02). Object rotation still turns the whole
+starts at 20 degrees leaves the side of its frame at 110 degrees, also towards a corner: the turn
+follows the square distance max(|x|,|y|) to the frame side, not the round one (CodeRabbit 2026-12-02); beyond the
+frame the turn eases out to at most one more spiral (owner 2026-12-02). Object rotation still turns the whole
 field. Stars are not cut at their frame: like glowing stars they fly past it and fade out
 between 1.6 and 2.4 half frames, and only stars inside the frame wrap around the canvas
 (a turned frame had cut big stars into wedges). Both are independent root sources. Neither imports upstream scripts or requires new dependencies.

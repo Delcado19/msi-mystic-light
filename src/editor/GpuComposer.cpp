@@ -227,7 +227,8 @@ bool GpuComposer::prepare(QRhiResourceUpdateBatch* updates, const QVector<GpuEff
     set(scene->count,count,0,0,0);
     updates->updateDynamicBuffer(uniforms_.get(),0,quint32(offsetof(SceneUniforms,entries)+count*sizeof(EntryUniforms)),scene.get());
     if(lightRanges_.isEmpty()) return true;
-    if((lights_->pixelSize()!=lightSize || lights_->arraySize()<lightRanges_.size()) && !resizeLights(std::max(2,int(lightRanges_.size())),lightSize)) { lightRanges_.clear(); return false; }
+    // A failed resizeLights leaves no targets but keeps the texture size: rebuild then too (CodeRabbit 2026-12-02).
+    if((lights_->pixelSize()!=lightSize || lights_->arraySize()<lightRanges_.size() || qsizetype(lightTargets_.size())<lightRanges_.size()) && !resizeLights(std::max(2,int(lightRanges_.size())),lightSize)) { lightRanges_.clear(); return false; }
     if(instances.size()>lightCapacity_) {
         lightCapacity_=int(instances.size())+64;
         lightInstances_.reset(rhi_->newBuffer(QRhiBuffer::Dynamic,QRhiBuffer::VertexBuffer,quint32(lightCapacity_*sizeof(LightInstance))));

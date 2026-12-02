@@ -283,7 +283,7 @@ private slots:
     void moonIsCentred();
     void glowingParticles();
     void starfieldSpiral();
-    void limitToFrameForParticlesAndImages();
+    void limitToFrameForParticles();
     void gripsBeyondTheCanvas();
     void bentStripsStayStrips();
     void componentEditorCleanup();
@@ -2483,22 +2483,27 @@ void EditorTest::glowingParticles()
     window.document().history()->setClean();
 }
 
-void EditorTest::limitToFrameForParticlesAndImages()
+void EditorTest::limitToFrameForParticles()
 {
     // Owner 2026-12-02: "Limit source to its frame" for every source where it makes sense, not for shapes.
     for(const auto& definition:effectDefinitions()) {
         const auto kind=definition.kind;
-        QCOMPARE(canClipToFrame(kind),isGradient(kind) || isParticle(kind) || kind==EffectKind::Image);
+        QCOMPARE(canClipToFrame(kind),isGradient(kind) || isParticle(kind));
     }
-    for(auto kind:{EffectKind::Circle,EffectKind::Star,EffectKind::StaticColor,EffectKind::Paint,EffectKind::Chase}) QVERIFY(!canClipToFrame(kind));
-    QImage photo(300,200,QImage::Format_ARGB32); photo.fill(QColor(255,120,0));
+    for(auto kind:{EffectKind::Circle,EffectKind::Star,EffectKind::StaticColor,EffectKind::Paint,EffectKind::Chase,EffectKind::Image}) QVERIFY(!canClipToFrame(kind));
+    // Images are always cut to their frame (owner 2026-12-02): the option changes nothing for them.
+    QImage photo(300,100,QImage::Format_ARGB32); photo.fill(QColor(255,120,0));
+    auto picture=LightingDocument::effectDefaults(EffectKind::Image); picture.image=photo; picture.imageFill=true; picture.center={320,200}; picture.extent={200,200}; picture.rotation=0;
+    auto cutPicture=picture; cutPicture.clipToFrame=true;
+    const auto pictureImage=renderEffect(picture,1);
+    QCOMPARE(renderEffect(cutPicture,1),pictureImage);
+    QCOMPARE(qAlpha(pictureImage.pixel(230,200)),255); QCOMPARE(qAlpha(pictureImage.pixel(210,200)),0); // the filled photo (600 wide) is cut at its frame (220..420)
     QVector<QPoint> points; for(int i=0;i<400;++i) points.append({(i*53)%640,(i*37)%400}); points.append({-1,-1});
     for(const auto& definition:effectDefinitions()) {
         const auto kind=definition.kind; if(!canClipToFrame(kind) || isGradient(kind)) continue;
         for(double glow:{0.,16.}) {
             if(glow>0 && !canGlow(kind)) continue;
             auto free=LightingDocument::effectDefaults(kind); free.center={600,380}; free.extent={260,200}; free.rotation=30; free.particleGlow=glow;
-            if(kind==EffectKind::Image) free.image=photo;
             auto limited=free; limited.clipToFrame=true;
             const double seconds=kind==EffectKind::Lightning ? .1 : 2.6;
             const auto plain=renderEffect(free,seconds),cut=renderEffect(limited,seconds);
@@ -2528,7 +2533,13 @@ void EditorTest::limitToFrameForParticlesAndImages()
     QVERIFY(clip->toolTip().contains("this source"));
     clip->setChecked(true); QVERIFY(window.document().state().layers[0].clipToFrame);
     addEffect(window,EffectKind::Circle); QVERIFY(!clip->isVisible());
-    addEffect(window,EffectKind::Plasma); QVERIFY(clip->isVisible()); QVERIFY(!clip->isChecked());
+    addEffect(window,EffectKind::Plasma); QVERIFY(clip->isVisible()); QVERIFY(!clip->isChecked()); QVERIFY(clip->isEnabled());
+    // Image: the row stays (the card does not move), checked and greyed out.
+    const int plasmaRowY=clip->mapTo(&window,QPoint()).y()-blend->mapTo(&window,QPoint()).y();
+    addEffect(window,EffectKind::Image); QVERIFY(clip->isVisible()); QVERIFY(clip->isChecked()); QVERIFY(!clip->isEnabled());
+    QCOMPARE(clip->mapTo(&window,QPoint()).y()-blend->mapTo(&window,QPoint()).y(),plasmaRowY);
+    QVERIFY(!window.document().state().layers.last().clipToFrame);
+    addEffect(window,EffectKind::Plasma); QVERIFY(clip->isEnabled()); QVERIFY(!clip->isChecked());
     window.document().history()->setClean();
 }
 
@@ -2539,18 +2550,20 @@ void EditorTest::starfieldSpiral()
     auto star=LightingDocument::effectDefaults(EffectKind::Starfield); star.center={320,200}; star.extent={240,240};
     star.particleCount=1; star.particleSize=2; star.particleGlow=0;
     const auto centroid=[](const QImage& image) { double sx=0,sy=0,sum=0; for(int y=0;y<image.height();++y) for(int x=0;x<image.width();++x) { const double a=qAlpha(image.pixel(x,y)); sx+=a*(x+.5); sy+=a*(y+.5); sum+=a; } return sum>0 ? QPointF(sx/sum-320,sy/sum-200) : QPointF(); };
-    int checked=0;
-    for(double spiral:{90.,-45.}) {
-        auto turned=star; turned.particleSpiral=spiral;
+    // The star is checked when it reaches the side (max(|x|,|y|) = 120), also when it flies towards a corner (CodeRabbit 2026-12-02).
+    int checked=0,diagonal=0;
+    for(double seed:{1.,2.,3.,4.,5.,6.,7.,8.}) for(double spiral:{90.,-45.}) {
+        auto plain=star; plain.particleSeed=seed; auto turned=plain; turned.particleSpiral=spiral;
         for(int frame=0;frame<400;++frame) {
-            const double seconds=frame/30.0; const auto straight=centroid(renderEffect(star,seconds));
-            if(std::abs(std::hypot(straight.x(),straight.y())-120)>2) continue;
-            const auto spun=centroid(renderEffect(turned,seconds));
-            const double turn=std::remainder(std::atan2(spun.y(),spun.x())-std::atan2(straight.y(),straight.x()),6.283185307179586)*57.29577951308232;
-            QVERIFY2(std::abs(turn-spiral)<4,qPrintable(QString("spiral %1 turned %2").arg(spiral).arg(turn))); ++checked;
+            const double seconds=frame/30.0; const auto spun=centroid(renderEffect(turned,seconds));
+            if(std::abs(std::max(std::abs(spun.x()),std::abs(spun.y()))-120)>1.5) continue;
+            const auto straight=centroid(renderEffect(plain,seconds)); if(std::hypot(straight.x(),straight.y())<20) continue;
+            const double start=std::atan2(straight.y(),straight.x()),turn=std::remainder(std::atan2(spun.y(),spun.x())-start,6.283185307179586)*57.29577951308232;
+            QVERIFY2(std::abs(turn-spiral)<4,qPrintable(QString("seed %1 spiral %2 turned %3").arg(seed).arg(spiral).arg(turn))); ++checked;
+            const double fromAxis=std::abs(std::remainder(std::atan2(spun.y(),spun.x()),1.5707963267948966))*57.29577951308232; diagonal+=fromAxis>25;
         }
     }
-    QVERIFY(checked>=2);
+    QVERIFY(checked>=8); QVERIFY2(diagonal>=2,qPrintable(QString("%1 exits near a corner").arg(diagonal)));
     // Owner video 2026-12-02: a turned frame cut big hard stars into wedges. Without the cut a star keeps its area.
     auto big=LightingDocument::effectDefaults(EffectKind::Starfield); big.center={320,200}; big.extent={120,120}; // stars reach 2.4 half frames plus 3.6 radii: they stay on the canvas
     big.particleCount=1; big.particleSize=13; big.particleGlow=0;
