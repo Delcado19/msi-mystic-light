@@ -102,6 +102,7 @@ bool isGradient(EffectKind kind) { return (kind >= EffectKind::LinearGradient &&
 bool canCreateEffect(EffectKind kind) { return kind!=EffectKind::Aurora; }
 bool isParticle(EffectKind kind) { return (kind >= EffectKind::Rain && kind <= EffectKind::Burst) || kind==EffectKind::Fireworks || kind==EffectKind::Lightning || kind==EffectKind::Starfield; }
 bool canGlow(EffectKind kind) { return (kind>=EffectKind::Rain && kind<=EffectKind::Burst) || kind==EffectKind::Starfield; }
+bool canClipToFrame(EffectKind kind) { return isGradient(kind) || isParticle(kind) || kind==EffectKind::Image; }
 const QVector<EffectParameter>& advancedParameters()
 {
     static const QVector<EffectParameter> parameters{
@@ -799,6 +800,28 @@ static QImage glowImage(const EffectLayer& layer,double seconds,const QVector<QP
 }
 static QImage renderBaseEffect(const EffectLayer& source,double seconds,const QVector<QPoint>* points = nullptr)
 {
+    // "Limit source to its frame" for particles and images (owner 2026-12-02): the unlimited picture keeps only the
+    // pixels inside the frame and its wrapped copies, as clipped gradients do. A mask without antialiasing gives the
+    // LED points exactly the picture's pixels.
+    if(source.clipToFrame && !isGradient(source.effect) && canClipToFrame(source.effect)) {
+        auto unlimited=source; unlimited.clipToFrame=false;
+        auto image=renderBaseEffect(unlimited,seconds,points);
+        QImage inside(LightingDocument::canvasSize(),QImage::Format_Alpha8); inside.fill(0);
+        {
+            QPainter painter(&inside); painter.setPen(Qt::NoPen); painter.setBrush(Qt::white);
+            const QPointF center(periodic(source.center.x(),640),periodic(source.center.y(),400));
+            for(int y=-1;y<=1;++y) for(int x=-1;x<=1;++x) {
+                QTransform frame; frame.translate(center.x()+x*640,center.y()+y*400); frame.rotate(source.rotation); frame.scale(source.extent.width(),source.extent.height());
+                painter.drawPolygon(frame.map(QPolygonF(QRectF(-.5,-.5,1,1))));
+            }
+        }
+        const auto outside=[&](int x,int y) { return inside.constScanLine(y)[x]==0; };
+        if(points) {
+            auto* row=reinterpret_cast<QRgb*>(image.scanLine(0));
+            for(int i=0;i<points->size();++i) { const auto point=points->at(i); if(point.x()>=0 && outside(point.x(),point.y())) row[i]=0; }
+        } else for(int y=0;y<image.height();++y) { auto* row=reinterpret_cast<QRgb*>(image.scanLine(y)); for(int x=0;x<image.width();++x) if(outside(x,y)) row[x]=0; }
+        return image;
+    }
     auto layer=source; layer.center={periodic(layer.center.x(),640),periodic(layer.center.y(),400)};
     // Frame-clipped gradients need the same wrap-around tiling as other sources.
     if(layer.effect==EffectKind::StaticColor || (isGradient(layer.effect) && !layer.clipToFrame)) return renderClippedBaseEffect(layer,seconds,points);
@@ -1069,7 +1092,8 @@ static GpuEffect gpuSource(const EffectLayer& layer, double seconds)
         if(layer.effect==EffectKind::Image) result.hue=periodic(layer.hueShift*seconds/360,1);
         return result;
     };
-    if(glows(evaluated)) { result.glow=true; result.lights=glowParticles(evaluated,seconds); return result; }
+    // A limited glowing source comes as the processor picture: the light pass on the graphics card does not clip.
+    if(glows(evaluated) && !layer.clipToFrame) { result.glow=true; result.lights=glowParticles(evaluated,seconds); return result; }
     if(!isGradient(layer.effect)) return raster();
     const auto setup=gradientSetup(evaluated,seconds);
     result.cosine=setup.cosine; result.sine=setup.sine; result.origin=setup.origin; result.extent=evaluated.extent;

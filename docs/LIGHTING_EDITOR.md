@@ -267,8 +267,12 @@ edits resample the linked mask; undo restores the prior pixels. Spatial motion
 is evaluated from original stored pixels during preview. Mask strokes edit stored mask pixels while the live composition retains linked projection and animation. No mask data is discarded.
 
 Gradient and pattern sources fill the whole canvas by default, so rotation never exposes edges.
-**Limit source to its frame** (Source tab, off by default, saved as
-`advanced.clipToFrame`) draws the pattern only inside its frame. Legacy
+**Limit source to its frame** (Source tab, a row directly under Blend mode, off by default, saved as
+`advanced.clipToFrame`) draws the source only inside its frame. Since 2026-12-02 (owner, after an Impeccable
+critique) it also applies to particles (Rain, Orbit, Fireflies, Burst, Starfield, Fireworks, Lightning) and
+images, which otherwise extend past the frame and continue across the canvas edges; the frame's wrapped copies
+count as inside, as for gradients. Shapes (their outline is the frame), Static Color, Paint and Chase do not
+offer it. A limited glowing source is drawn by the processor, not by the light pass on the graphics card. Legacy
 projects without the setting load with the option off.
 
 ## Effects and direct tools

@@ -283,6 +283,7 @@ private slots:
     void moonIsCentred();
     void glowingParticles();
     void starfieldSpiral();
+    void limitToFrameForParticlesAndImages();
     void gripsBeyondTheCanvas();
     void bentStripsStayStrips();
     void componentEditorCleanup();
@@ -2479,6 +2480,55 @@ void EditorTest::glowingParticles()
     auto* glow=window.findChild<QDoubleSpinBox*>("particleGlow"); QVERIFY(glow->isVisible()); QCOMPARE(glow->value(),newParticleGlow);
     glow->setValue(8); QCOMPARE(window.document().state().layers[0].particleGlow,8.0);
     addEffect(window,EffectKind::Fireworks); QVERIFY(!glow->isVisible());
+    window.document().history()->setClean();
+}
+
+void EditorTest::limitToFrameForParticlesAndImages()
+{
+    // Owner 2026-12-02: "Limit source to its frame" for every source where it makes sense, not for shapes.
+    for(const auto& definition:effectDefinitions()) {
+        const auto kind=definition.kind;
+        QCOMPARE(canClipToFrame(kind),isGradient(kind) || isParticle(kind) || kind==EffectKind::Image);
+    }
+    for(auto kind:{EffectKind::Circle,EffectKind::Star,EffectKind::StaticColor,EffectKind::Paint,EffectKind::Chase}) QVERIFY(!canClipToFrame(kind));
+    QImage photo(300,200,QImage::Format_ARGB32); photo.fill(QColor(255,120,0));
+    QVector<QPoint> points; for(int i=0;i<400;++i) points.append({(i*53)%640,(i*37)%400}); points.append({-1,-1});
+    for(const auto& definition:effectDefinitions()) {
+        const auto kind=definition.kind; if(!canClipToFrame(kind) || isGradient(kind)) continue;
+        for(double glow:{0.,16.}) {
+            if(glow>0 && !canGlow(kind)) continue;
+            auto free=LightingDocument::effectDefaults(kind); free.center={600,380}; free.extent={260,200}; free.rotation=30; free.particleGlow=glow;
+            if(kind==EffectKind::Image) free.image=photo;
+            auto limited=free; limited.clipToFrame=true;
+            const double seconds=kind==EffectKind::Lightning ? .1 : 2.6;
+            const auto plain=renderEffect(free,seconds),cut=renderEffect(limited,seconds);
+            // The frame crosses the right and bottom canvas edges: its wrapped copies count as inside, as for gradients.
+            QPainterPath frame; for(int y=-1;y<=1;++y) for(int x=-1;x<=1;++x) {
+                QTransform t; t.translate(600+x*640,380+y*400); t.rotate(30); t.scale(260,200); frame.addPolygon(t.map(QPolygonF(QRectF(-.5,-.5,1,1))));
+            }
+            int kept=0;
+            for(int y=0;y<400;++y) for(int x=0;x<640;++x) {
+                // Pixels within one pixel of the frame edge are left out: only clearly outside or inside ones are checked.
+                int inside=0; for(const QPointF step:{QPointF(0,0),QPointF(-1,0),QPointF(1,0),QPointF(0,-1),QPointF(0,1)}) inside+=frame.contains(QPointF(x+.5,y+.5)+step);
+                const auto before=plain.pixel(x,y),after=cut.pixel(x,y);
+                if(inside==0) { if(qAlpha(after)!=0) QFAIL(qPrintable(QString("%1 glow %2: lit outside at %3,%4").arg(definition.id).arg(glow).arg(x).arg(y))); }
+                else if(inside==5) { QCOMPARE(after,before); kept+=qAlpha(before)>0; }
+            }
+            QVERIFY2(kept>0 || kind==EffectKind::Lightning,qPrintable(definition.id));
+            // LEDs read exactly what the picture shows.
+            const auto atlas=renderEffectPoints(limited,points,seconds);
+            for(int i=0;i+1<points.size();++i) QCOMPARE(reinterpret_cast<const QRgb*>(atlas.constScanLine(0))[i],reinterpret_cast<const QRgb*>(cut.constScanLine(points[i].y()))[points[i].x()]);
+        }
+    }
+    // The option sits directly under Blend mode, for particles and images too, and is hidden for shapes.
+    LightingWindow window(catalog(),[]{return QVector<ProfileCandidate>{};}); window.resize(1440,960); addEffect(window,EffectKind::Starfield); window.show(); QVERIFY(QTest::qWaitForWindowExposed(&window));
+    auto* clip=window.findChild<QCheckBox*>("clipToFrame"); auto* blend=window.findChild<QComboBox*>("layerBlendMode");
+    QVERIFY(clip->isVisible()); QVERIFY(clip->mapTo(&window,QPoint()).y()>blend->mapTo(&window,QPoint()).y());
+    QVERIFY(clip->mapTo(&window,QPoint()).y()-blend->mapTo(&window,QPoint()).y()<2*blend->height()+20);
+    QVERIFY(clip->toolTip().contains("this source"));
+    clip->setChecked(true); QVERIFY(window.document().state().layers[0].clipToFrame);
+    addEffect(window,EffectKind::Circle); QVERIFY(!clip->isVisible());
+    addEffect(window,EffectKind::Plasma); QVERIFY(clip->isVisible()); QVERIFY(!clip->isChecked());
     window.document().history()->setClean();
 }
 

@@ -40,6 +40,9 @@ const QVector<EffectParameter>& advancedParameters();
 bool isParticle(EffectKind kind);
 // Particles that can be soft lights. Fireworks and Lightning draw their own glow.
 bool canGlow(EffectKind kind);
+// Sources that "Limit source to its frame" applies to: gradients and patterns, particles and images (owner 2026-12-02).
+// Not shapes (their outline is the frame), Static Color, Paint (canvas-sized) or Chase (LED addresses).
+bool canClipToFrame(EffectKind kind);
 constexpr double newParticleGlow=16; // of new sources: a little wider than the LED distance on a fan (owner 2026-12-01)
 QTransform effectTransform(const EffectLayer& layer, double seconds = 0);
 QImage renderMask(const EffectLayer& layer, double seconds);
