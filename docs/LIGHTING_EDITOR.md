@@ -473,7 +473,7 @@ objects copies only intensity and color animation when Chase is the source or th
 ## Project files and boundaries
 
 Current `.lighting.json` files use schema 25 for component references and
-schema 26 when a Chase source is present, 27 when a source has particle glow (an older
+schema 26 when a Chase source is present, 27 when a source has particle glow, 28 with a Starfield spiral (an older
 editor or service rejects that file instead of showing hard dots). Project files store placement IDs,
 component references, transforms, wiring and effects including PNG masks and
 images. Opening earlier layouts migrates embedded component definitions into the
@@ -1455,8 +1455,13 @@ per-flash geometry and an explicit flash lifetime; Organic and noise contains it
 Bolt count (1..12), flash rate, width, seed and palette are editable. **Starfield**
 projects moving stars through depth, creating perspective acceleration and size
 changes rather than a translated 2D particle field; it lives in Particles. Count,
-speed, size, seed and palette remain normal particle controls. Both are independent
-root sources. Neither imports upstream scripts or requires new dependencies.
+speed, size, seed and palette remain normal particle controls. **Spiral** (-360..360
+degrees, Starfield only, schema 28) turns each star on its way out: with 90, a star that
+starts at 20 degrees leaves the side of its frame at 110 degrees; beyond the frame the turn
+eases out to at most one more spiral (owner 2026-12-02). Object rotation still turns the whole
+field. Stars are not cut at their frame: like glowing stars they fly past it and fade out
+between 1.6 and 2.4 half frames, and only stars inside the frame wrap around the canvas
+(a turned frame had cut big stars into wedges). Both are independent root sources. Neither imports upstream scripts or requires new dependencies.
 
 Schema 20 adds their IDs. Schemas 1..19 remain readable; files assigning the new
 IDs to older schemas reject atomically. Existing Aurora IDs remain readable.

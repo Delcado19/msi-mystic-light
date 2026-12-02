@@ -282,6 +282,7 @@ private slots:
     void stripFixedTiles();
     void moonIsCentred();
     void glowingParticles();
+    void starfieldSpiral();
     void gripsBeyondTheCanvas();
     void bentStripsStayStrips();
     void componentEditorCleanup();
@@ -2478,6 +2479,50 @@ void EditorTest::glowingParticles()
     auto* glow=window.findChild<QDoubleSpinBox*>("particleGlow"); QVERIFY(glow->isVisible()); QCOMPARE(glow->value(),newParticleGlow);
     glow->setValue(8); QCOMPARE(window.document().state().layers[0].particleGlow,8.0);
     addEffect(window,EffectKind::Fireworks); QVERIFY(!glow->isVisible());
+    window.document().history()->setClean();
+}
+
+void EditorTest::starfieldSpiral()
+{
+    // Owner 2026-12-02: with Spiral 90, a star that starts at 20 degrees leaves the side of its frame at 110 degrees.
+    // One star; its light centroid at the time it reaches the side (radius 120 of a 240 frame) is compared with Spiral 0.
+    auto star=LightingDocument::effectDefaults(EffectKind::Starfield); star.center={320,200}; star.extent={240,240};
+    star.particleCount=1; star.particleSize=2; star.particleGlow=0;
+    const auto centroid=[](const QImage& image) { double sx=0,sy=0,sum=0; for(int y=0;y<image.height();++y) for(int x=0;x<image.width();++x) { const double a=qAlpha(image.pixel(x,y)); sx+=a*(x+.5); sy+=a*(y+.5); sum+=a; } return sum>0 ? QPointF(sx/sum-320,sy/sum-200) : QPointF(); };
+    int checked=0;
+    for(double spiral:{90.,-45.}) {
+        auto turned=star; turned.particleSpiral=spiral;
+        for(int frame=0;frame<400;++frame) {
+            const double seconds=frame/30.0; const auto straight=centroid(renderEffect(star,seconds));
+            if(std::abs(std::hypot(straight.x(),straight.y())-120)>2) continue;
+            const auto spun=centroid(renderEffect(turned,seconds));
+            const double turn=std::remainder(std::atan2(spun.y(),spun.x())-std::atan2(straight.y(),straight.x()),6.283185307179586)*57.29577951308232;
+            QVERIFY2(std::abs(turn-spiral)<4,qPrintable(QString("spiral %1 turned %2").arg(spiral).arg(turn))); ++checked;
+        }
+    }
+    QVERIFY(checked>=2);
+    // Owner video 2026-12-02: a turned frame cut big hard stars into wedges. Without the cut a star keeps its area.
+    auto big=LightingDocument::effectDefaults(EffectKind::Starfield); big.center={320,200}; big.extent={120,120}; // stars reach 2.4 half frames plus 3.6 radii: they stay on the canvas
+    big.particleCount=1; big.particleSize=13; big.particleGlow=0;
+    const auto area=[](const QImage& image) { int n=0; for(int y=0;y<image.height();++y) for(int x=0;x<image.width();++x) n+=qAlpha(image.pixel(x,y))>0; return n; };
+    auto turnedFrame=big; turnedFrame.rotation=30;
+    for(int frame=0;frame<300;frame+=3) {
+        const int plain=area(renderEffect(big,frame/30.0)),turned=area(renderEffect(turnedFrame,frame/30.0));
+        QVERIFY2(std::abs(plain-turned)<=std::max(12,plain/20),qPrintable(QString("t %1: %2 vs %3 pixels").arg(frame/30.0).arg(plain).arg(turned)));
+    }
+    // Project file 28 keeps the value; 27 must reject it.
+    QTemporaryDir dir; const auto path=dir.filePath("spiral.json");
+    LightingDocument document(catalog()); document.addLayer(EffectKind::Starfield); document.edit("spiral",[](auto& s){s.layers[0].particleSpiral=-120;}); document.save(path);
+    QFile file(path); QVERIFY(file.open(QIODevice::ReadOnly)); auto json=QJsonDocument::fromJson(file.readAll()).object(); file.close();
+    QCOMPARE(json.value("schemaVersion").toInt(),28);
+    LightingDocument loaded(catalog()); loaded.load(path); QCOMPARE(loaded.state().layers[0].particleSpiral,-120.0); QCOMPARE(loaded.render(2),document.render(2));
+    json["schemaVersion"]=27; QVERIFY(file.open(QIODevice::WriteOnly)); file.write(QJsonDocument(json).toJson()); file.close();
+    LightingDocument older(catalog()); older.load(path); QCOMPARE(older.state().layers[0].particleSpiral,0.0); // 27 does not know it
+    auto invalid=big; invalid.particleSpiral=361; QVERIFY_EXCEPTION_THROWN(validateEffect(invalid),std::invalid_argument);
+    LightingWindow window(catalog(),[]{return QVector<ProfileCandidate>{};}); window.resize(1440,960); addEffect(window,EffectKind::Starfield); window.show(); QVERIFY(QTest::qWaitForWindowExposed(&window));
+    auto* spiral=window.findChild<QDoubleSpinBox*>("particleSpiral"); QVERIFY(spiral->isVisible()); QCOMPARE(spiral->value(),0.0);
+    spiral->setValue(90); QCOMPARE(window.document().state().layers[0].particleSpiral,90.0);
+    addEffect(window,EffectKind::Rain); QVERIFY(!spiral->isVisible());
     window.document().history()->setClean();
 }
 

@@ -134,7 +134,8 @@ const QVector<EffectParameter>& advancedParameters()
         {"chaseSpeed", "Speed (addresses/s)", &EffectLayer::chaseSpeed, 0, 500, 26},
         {"chaseLength", "Length (addresses)", &EffectLayer::chaseLength, 1, 65535, 26},
         {"chaseReverse", "Reverse direction", &EffectLayer::chaseReverse, 0, 1, 26},
-        {"particleGlow", "Glow", &EffectLayer::particleGlow, 0, 60, 27}
+        {"particleGlow", "Glow", &EffectLayer::particleGlow, 0, 60, 27},
+        {"particleSpiral", "Spiral", &EffectLayer::particleSpiral, -360, 360, 28}
     };
     return parameters;
 }
@@ -425,6 +426,24 @@ static auto preparedGradient(const EffectLayer& layer, double seconds)
     };
 }
 
+// Starfield spiral (owner 2026-12-02): a star that starts at distance `start` from the center turns by
+// spiral * (r - start) / (.5 - start), so it leaves the side of its frame `spiral` degrees from its start angle.
+// Beyond the frame the turn eases out (same slope at the side, at most one more `spiral`) instead of circling the frame.
+static QPointF spiralled(const EffectLayer& layer,const QPointF& point,double start)
+{
+    if(layer.particleSpiral==0) return point;
+    const double way=(std::hypot(point.x(),point.y())-start)/(.5-start),eased=way<=1 ? way : 2-std::exp(1-way);
+    const double turn=layer.particleSpiral*pi/180*eased;
+    const double c=std::cos(turn),s=std::sin(turn);
+    return {point.x()*c-point.y()*s,point.x()*s+point.y()*c};
+}
+// Stars leave their frame and fade out between 1.6 and 2.4 times its half size (frame units .8 to 1.2), as the glowing
+// stars did since CodeRabbit 2026-12-01; the hard stars were cut at the frame edge instead (owner video 2026-12-02).
+static double starEdgeFade(const QPointF& point)
+{
+    const double value=std::clamp((1.2-std::max(std::abs(point.x()),std::abs(point.y())))/.4,0.,1.);
+    return value*value*(3-2*value);
+}
 // Palette color of a particle, 0..1.
 static QColor particleColor(const EffectLayer& layer, double position)
 {
@@ -534,12 +553,16 @@ static QImage renderClippedBaseEffect(const EffectLayer& layer, double seconds, 
             return image;
         }
         if(layer.effect==EffectKind::Starfield) {
-            painter.setClipRect(QRectF(-.5,-.5,1,1));
+            // No hard clip at the frame: a big star crossing a turned frame edge was cut into wedges (owner video 2026-12-02).
+            // As with glow, only stars inside the frame wrap around the canvas; renderBaseEffect normalizes the original center.
+            const bool wrappedCopy=layer.center.x()<0 || layer.center.x()>=640 || layer.center.y()<0 || layer.center.y()>=400;
             for(int i=0;i<int(layer.particleCount);++i) {
                 const double x=(unit()-.5)*.5,y=(unit()-.5)*.5,offset=unit();
                 const double depth=.06+.94*wrap(offset-seconds*layer.particleSpeed/200);
-                const QPointF point(x/depth,y/depth);
-                auto color=particleColor(unit());color.setAlphaF(color.alphaF()*(1.05-depth));painter.setBrush(color);
+                const QPointF point=spiralled(layer,{x/depth,y/depth},std::hypot(x,y));
+                auto color=particleColor(unit());
+                if(wrappedCopy && std::max(std::abs(point.x()),std::abs(point.y()))>.5) continue;
+                color.setAlphaF(color.alphaF()*(1.05-depth)*starEdgeFade(point));painter.setBrush(color);
                 const double radius=layer.particleSize*(.25+.2/depth);
                 ellipse(point,radius/layer.extent.width(),radius/layer.extent.height());
             }
@@ -668,9 +691,9 @@ static QVector<GlowParticle> glowParticles(const EffectLayer& layer,double secon
         if(layer.effect==EffectKind::Starfield) {
             const double x=(unit()-.5)*.5,y=(unit()-.5)*.5,away=wrap(unit()-phase),near=1-away,variation=unit();
             const double depth=.06+.94*away,before=std::min(1.,depth*1.22+.02);
-            head={x/depth,y/depth}; tail={x/before,y/before};
+            head=spiralled(layer,{x/depth,y/depth},std::hypot(x,y)); tail=spiralled(layer,{x/before,y/before},std::hypot(x,y));
             size=.3+1.1*near*near; strength=rise(near,.25)*rise(away,.08)*(.25+.75*near);
-            strength*=rise(1.2-std::max(std::abs(head.x()),std::abs(head.y())),.4); // fades out beyond its frame, no pop (CodeRabbit 2026-12-01)
+            strength*=starEdgeFade(head); // fades out beyond its frame, no pop (CodeRabbit 2026-12-01)
             position=.85*near+.15*variation;
         } else {
             const double a=unit(),b=unit(),c=unit();
@@ -782,7 +805,8 @@ static QImage renderBaseEffect(const EffectLayer& source,double seconds,const QV
     if(glows(layer)) return glowImage(layer,seconds,points);
     QImage result(points ? QSize(points->size(),1) : LightingDocument::canvasSize(),QImage::Format_ARGB32_Premultiplied); result.fill(Qt::transparent);
     QTransform geometry; geometry.translate(layer.center.x(),layer.center.y()); geometry.rotate(layer.rotation); geometry.scale(layer.extent.width(),layer.extent.height());
-    const double margin=isParticle(layer.effect) ? layer.particleSize : 0; // only particles reach beyond the frame
+    // Only particles reach beyond the frame; stars fly up to .7 frame sizes past its edge and grow to 3.6 times their radius.
+    const double margin=layer.effect==EffectKind::Starfield ? .7*std::max(layer.extent.width(),layer.extent.height())+3.6*layer.particleSize : isParticle(layer.effect) ? layer.particleSize : 0;
     const auto bounds=geometry.mapRect(QRectF(-0.5,-0.5,1,1)).adjusted(-margin,-margin,margin,margin);
     QPainter painter(&result);
     // Original tile first; wrapped copies of a clipped gradient are kept out of the original frame, so a

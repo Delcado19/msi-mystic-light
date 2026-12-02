@@ -511,6 +511,7 @@ void installParameterTooltips(QWidget* root)
         {"particleSpeed","Particle movement speed. Zero freezes movement within the effect."},
         {"particleGlow","Soft light around each particle and its tail, in canvas pixels. About the distance between LEDs or more gives flowing colors; zero draws hard dots."},
         {"particleSize","Particle radius in canvas pixels before effect rotation and scaling."},
+        {"particleSpiral","Degrees a star turns on its way out: with 90, a star that starts at 20 degrees leaves the side of its frame at 110 degrees. Negative turns the other way; zero flies straight."},
         {"previewTime","Absolute preview time in seconds. Editing time pauses playback; it does not change the saved effect."},
         {"effectRepetitions","Number of repeated stripes or waves across the effect width."},
         {"channelRate","Channel playback speed in percent. 100% is normal; 0% holds the offset frame."},

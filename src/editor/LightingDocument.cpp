@@ -1030,7 +1030,9 @@ void LightingDocument::save(const QString& fileName, bool markClean, const Light
     const bool chase = std::any_of(saved.layers.cbegin(),saved.layers.cend(),[](const auto& layer) { return layer.effect==EffectKind::Chase; });
     // Version 27 adds glowing particles; an older service must reject them rather than show hard dots.
     const bool glow = std::any_of(saved.layers.cbegin(),saved.layers.cend(),[](const auto& layer) { return layer.particleGlow>0; });
-    const int schema = glow ? 27 : chase ? 26 : 0; // 0: no parameter newer than 22
+    // Version 28 adds the Starfield spiral (owner 2026-12-02).
+    const bool spiral = std::any_of(saved.layers.cbegin(),saved.layers.cend(),[](const auto& layer) { return layer.particleSpiral!=0; });
+    const int schema = spiral ? 28 : glow ? 27 : chase ? 26 : 0; // 0: no parameter newer than 22
     // The older full-catalog format embeds the shipped parts too; past 256 entries load() rejects it, so such a
     // project uses the reference format (CodeRabbit PR #10: 213 shipped + 50 own parts could not be reopened).
     const bool references = !libraryPath_.isEmpty() || playbackDefinitions || chase || saved.components.size() > 256;
@@ -1141,7 +1143,7 @@ void LightingDocument::load(const QString& fileName, const QJsonArray& playbackD
     const auto root = parsed.object();
     const double schema = root.value("schemaVersion").toDouble(-1);
     if (error.error != QJsonParseError::NoError || !parsed.isObject() ||
-        (schema != 1 && schema != 2 && schema != 3 && schema != 4 && schema != 5 && schema != 6 && schema != 7 && schema != 8 && schema != 9 && schema != 10 && schema != 11 && schema != 12 && schema != 13 && schema != 14 && schema != 15 && schema != 16 && schema != 17 && schema != 18 && schema != 19 && schema != 20 && schema != 21 && schema != 22 && schema != 23 && schema != 24 && schema != 25 && schema != 26 && schema != 27) || root.value("width").toDouble(-1) != 640 ||
+        (schema != 1 && schema != 2 && schema != 3 && schema != 4 && schema != 5 && schema != 6 && schema != 7 && schema != 8 && schema != 9 && schema != 10 && schema != 11 && schema != 12 && schema != 13 && schema != 14 && schema != 15 && schema != 16 && schema != 17 && schema != 18 && schema != 19 && schema != 20 && schema != 21 && schema != 22 && schema != 23 && schema != 24 && schema != 25 && schema != 26 && schema != 27 && schema != 28) || root.value("width").toDouble(-1) != 640 ||
         root.value("height").toDouble(-1) != 400 || !root.value("layers").isArray() || !root.value("placements").isArray())
         throw std::invalid_argument("Invalid lighting document header");
     const auto layerArray = root.value("layers").toArray();
