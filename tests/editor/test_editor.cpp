@@ -5100,6 +5100,18 @@ void EditorTest::untestedHardwareNeedsOptIn()
     QSettings().remove(untestedHardwareSetting);
     const auto cleanup=qScopeGuard([]{QSettings().remove(untestedHardwareSetting);});
     auto profile=channelProfile();profile.untested=true;profile.name="MSI TEST BOARD";
+    // An I/O shield is attached automatically on tested boards; on an untested one it must wait for the user.
+    ChannelProfile shield;shield.id="IOShield";shield.maxLeds=6;shield.direct=true;shield.address={{"componentId","test.strip"}};
+    profile.channels.append(shield);
+    {
+        auto control=profile;control.untested=false;
+        LightingWindow window(catalog(),[control] {
+            ProfileCandidate candidate;candidate.profileId=control.id;candidate.device.path="fake://board";return QVector<ProfileCandidate>{candidate};
+        },nullptr,{control});
+        window.show();QVERIFY(QTest::qWaitForWindowExposed(&window));
+        window.findChild<QPushButton*>("refreshHeaders")->click();QCOMPARE(window.document().state().assignments.size(),1);
+        window.document().history()->setClean();
+    }
     auto tested=channelProfile();tested.id="tested.board";tested.name="MSI TESTED BOARD";
     QVERIFY(DeviceProfile::fromJson([] { auto json=QJsonDocument::fromJson(R"({"schemaVersion":1,"id":"a","driverId":"d","name":"n","untested":true,
         "match":{"vendorId":1,"productId":2},"channels":[{"id":"c","maxLeds":1,"direct":true,"nativeModes":[],"address":{}}]})").object(); return json; }()).untested);
@@ -5126,7 +5138,7 @@ void EditorTest::untestedHardwareNeedsOptIn()
     again.confirm=[&warned](const QStringList&) { warned=true; return false; };
     again.accept();QVERIFY(!warned);QCOMPARE(again.result(),int(QDialog::Accepted));
     QSettings().setValue(untestedHardwareSetting,QStringList{profile.id});
-    refresh->click();QCOMPARE(window.discoveredHardware().size(),1);
+    refresh->click();QCOMPARE(window.discoveredHardware().size(),1);QVERIFY(window.document().state().assignments.isEmpty());
     // Turned off again, but the project uses the board: it stays detected.
     window.document().edit("Attach",[&](LightingState& state) {
         ChannelAssignment assignment;assignment.endpoint="fake://board";assignment.profileId=profile.id;assignment.channelId="Direct";

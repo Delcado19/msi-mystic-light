@@ -189,7 +189,10 @@ A. Add support for other boards, but only where it is beyond doubt (live-capable
    unless the project already uses that profile (all profiles stay loaded: unloading them made saved projects fail to
    open, `assignmentProfile` throws). Service unchanged (always loads all, drives only assigned channels). README and
    LIGHTING_EDITOR warnings. Tests: `untestedHardwareNeedsOptIn`, `test_new_profiles_are_untested_unless_listed`
-   (allowlist; the Gigabyte worktree profiles need the flag at merge). Not seen by the owner in the real window.
+   (allowlist; the Gigabyte worktree profiles need the flag at merge). No automatic IOShield assignment for untested
+   boards (Z890 Carbon / Edge TI would otherwise get output right after enabling); the legacy settings import uses the
+   same gate. 23/23 CTest. Seen as offscreen grabs only (list, check boxes, warning body; not the title bar); not seen by
+   the owner in the real window.
    ASUS controller profiles: NOT built - needs a new ASUS Aura USB protocol module (none exists; service allowlist has
    5 modules); own plan and GO first.
 B. A separate compatibility list (new doc, e.g. `docs/COMPATIBILITY.md`): manufacturer, board model, driver status

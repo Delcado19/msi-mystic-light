@@ -90,6 +90,8 @@ protected:
 private:
     void refresh();
     void scanHeaders();
+    // Scan results the editor may show: drops untested devices the user has not enabled (owner 2026-12-03).
+    QVector<ProfileCandidate> detectable(QVector<ProfileCandidate> candidates) const;
     void refreshHeader();
     QString offlineProfile_;
     void addHeaderComponents(const QString& preselect = {});

@@ -745,7 +745,10 @@ The gate is in the editor's hardware scan: an untested device that is not enable
 nothing can be attached to it. Exception: a device the project already uses (a non-offline assignment
 with that profile) stays detected, so an existing setup keeps working and its saved project still opens.
 The installed service is unaffected: it reads no per-user setting and drives only what a project assigns.
-All profiles stay loaded, so offline planning still lists them; planning sends nothing.
+An enabled untested board never gets the automatic I/O shield assignment that tested boards get (Z890 Carbon and
+Z890 Edge TI have one): enabling alone sends nothing until the user attaches parts. Restoring the old app's
+settings goes through the same gate. All profiles stay loaded, so offline planning still lists them; planning
+sends nothing.
 `tests/docs/test_msi_gen1_inventory.py` fails when a profile without the flag appears that is not on its
 short allowlist.
 

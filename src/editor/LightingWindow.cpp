@@ -2031,7 +2031,7 @@ void LightingWindow::updateLayer(const QString& label, const std::function<void(
 void LightingWindow::restoreLegacyHardware(const QString& path)
 {
     try {
-        const auto notes=importLegacyHardware(document_,path,scan_());
+        const auto notes=importLegacyHardware(document_,path,detectable(scan_()));
         findChild<QLabel*>("hardwareStatus")->setText(notes.join("\n"));
         statusBar()->showMessage(notes.first(),15000);
     } catch(const std::exception& error) { findChild<QLabel*>("hardwareStatus")->setText("Restore failed: "+QString::fromUtf8(error.what())); }
@@ -2042,24 +2042,29 @@ void LightingWindow::hardwareChanged()
     if(scanned_) rescan_->start();
 }
 
+QVector<ProfileCandidate> LightingWindow::detectable(QVector<ProfileCandidate> candidates) const
+{
+    // The service also reports devices of experimental profiles this editor has not opted into.
+    // Untested profiles count only when enabled in File > Untested hardware, or when the project already uses
+    // that device: hiding it would break the saved setup, and the service drives it anyway (owner 2026-12-03).
+    const auto enabledUntested=QSettings().value(untestedHardwareSetting).toStringList();
+    candidates.removeIf([this,&enabledUntested](const ProfileCandidate& candidate) {
+        const auto profile=std::find_if(document_.profiles().cbegin(),document_.profiles().cend(),[&](const DeviceProfile& p){return p.id==candidate.profileId;});
+        if(profile==document_.profiles().cend()) return true;
+        if(!profile->untested || enabledUntested.contains(profile->id)) return false;
+        return std::none_of(document_.state().assignments.cbegin(),document_.state().assignments.cend(),[&](const ChannelAssignment& a) {
+            // By profile, not path: the move handling in scanHeaders must still see a board found at another port.
+            return a.profileId==candidate.profileId && !a.endpoint.startsWith("offline:");
+        });
+    });
+    return candidates;
+}
+
 void LightingWindow::scanHeaders()
 {
     scanned_=true;
     try {
-        discovered_=scan_();
-        // The service also reports devices of experimental profiles this editor has not opted into.
-        // Untested profiles count only when enabled in File > Untested hardware, or when the project already uses
-        // that device: hiding it would break the saved setup, and the service drives it anyway (owner 2026-12-03).
-        const auto enabledUntested=QSettings().value(untestedHardwareSetting).toStringList();
-        discovered_.removeIf([this,&enabledUntested](const ProfileCandidate& candidate) {
-            const auto profile=std::find_if(document_.profiles().cbegin(),document_.profiles().cend(),[&](const DeviceProfile& p){return p.id==candidate.profileId;});
-            if(profile==document_.profiles().cend()) return true;
-            if(!profile->untested || enabledUntested.contains(profile->id)) return false;
-            return std::none_of(document_.state().assignments.cbegin(),document_.state().assignments.cend(),[&](const ChannelAssignment& a) {
-                // By profile, not path: the move handling below must still see a board found at another port.
-                return a.profileId==candidate.profileId && !a.endpoint.startsWith("offline:");
-            });
-        });
+        discovered_=detectable(scan_());
         // Without its own serial number a USB device gets another path at another port. If exactly one is missing and
         // exactly one of the same kind is new, it is that device: keep its setup (owner decision 2026-11-30). Must run
         // before the loop below, which would add a second, default setup for the new path.
@@ -2086,7 +2091,8 @@ void LightingWindow::scanHeaders()
                 bool configured=false;
                 for(const auto& assignment:document_.state().assignments) if(assignment.endpoint==candidate.device.path && assignment.channelId==channel.id) configured=true;
                 const auto componentId=channel.address.value("componentId").toString();
-                if(configured || (!dedicated && channel.id!="IOShield")) continue;
+                // Never for an untested board: enabling it must not send anything until the user attaches parts.
+                if(configured || profile.untested || (!dedicated && channel.id!="IOShield")) continue;
                 if(!document_.catalog().contains(componentId) && document_.installedCatalog().contains(componentId))
                     document_.defineComponent(document_.installedCatalog()[componentId]);
                 if(!document_.catalog().contains(componentId)) continue;
