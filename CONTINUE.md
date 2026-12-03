@@ -142,6 +142,21 @@ A. Add support for other boards, but only where it is beyond doubt (live-capable
    shared with the RAM SPD). Checked for the owner: discovery only lists USB devices; board headers are never assigned
    automatically (only peripherals and the IO shield, `LightingWindow.cpp:2061`); once the user attaches a part and output
    runs, the service writes without a further question.
+   Inventory check against these criteria (started 2026-12-03, owner GO): `../msi-mystic-light-inventory/docs/
+   OTHER_BOARD_VENDORS.md` read completely (378 lines). Its findings per family: exact SMBIOS manufacturer is Unknown for
+   almost every family; Gigabyte Fusion2 USB uses the literal `Gigabyte Technology Co., Ltd.` (OpenRGB Gigabyte SMBus/
+   Super-I/O detectors) - the four Gigabyte boards stay the HID candidates. Gigabyte Fusion2 SMBus (IT8295, address 68) has
+   an exact DMI manufacturer and a 21-board whitelist, but the protocol is OpenRGB only (SignalRGB none) and zones are one
+   shared color each: fails criterion 1. MSI 162-byte family (PIDs 1720/7B17/7B18/7B85/B926) has dedicated SignalRGB plugins
+   and OpenRGB tables, but its direct output is per zone, the HID SMBIOS manufacturer is Unknown, and presence/address
+   conflicts must be reconciled per board: candidate to check. Out by the doc's own verdicts: EVGA (saves on every update),
+   ASRock USB (automatic save claim, layout conflicts), Lenovo (automatic-save flags), JGINYUE, NZXT, Acer, Dell, Framework,
+   Biostar/Colorful/Intel; ENE/ASRock SMBus/Gigabyte legacy and Super-I/O need a broker change.
+   MOTHERBOARD_COVERAGE.md read completely (405 lines): work order 1 is the MSI761 subset of the existing `msi.gen1`
+   (40 explicit OpenRGB/SignalRGB name pairs, 78 records); 76 MSI profiles already ship (R59, not hardware-tested), so it
+   is open how many of the 78 are still missing. Stopped before the rest: OTHER_BOARD_VENDOR_MODELS.md (1.18 MB) and
+   motherboards-all.csv (2.1 MB) are far too large to read whole (the estimate of 60-100k tokens was wrong); waiting for
+   the owner on a script filter per candidate family.
 B. A separate compatibility list (new doc, e.g. `docs/COMPATIBILITY.md`): manufacturer, board model, driver status
    (e.g. hardware-confirmed / built, not hardware-tested / hidden). Generate it from the profiles rather than by
    hand, so it cannot drift (to decide with the owner).
