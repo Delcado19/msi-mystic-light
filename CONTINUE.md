@@ -170,6 +170,11 @@ A. Add support for other boards, but only where it is beyond doubt (live-capable
    PID + firmware read-back, without an exact board list. MSI761: 76 of the 78 inventory records are already shipped
    profiles; the 2 others (PRO X870E-S EVO WIFI, PRO B850-S EVO WIFI) have one source and no PID. ASRock and NZXT are
    blocked by protocol issues (automatic save, channel disputes), not by identity, so no identity search was done for them.
+   Owner 2026-12-03: ASUS middle way approved in principle (not built): a profile per controller, not per board - exact
+   manufacturer `ASUSTeK COMPUTER INC.` + controller VID/PID, no board model; the channel list is read from the firmware
+   once, only after the user switched the controller on (opt-in), never during discovery; disputed channels omitted; no
+   save/commit/shutdown-bank writes. Our matcher already treats boardManufacturer/boardModel as optional
+   (`DeviceProfile.cpp:130`); the exact-board rule was policy, not code.
    Idea not yet checked: the kernel's `drivers/platform/x86/gigabyte-wmi.c` may list exact Gigabyte board names.
 B. A separate compatibility list (new doc, e.g. `docs/COMPATIBILITY.md`): manufacturer, board model, driver status
    (e.g. hardware-confirmed / built, not hardware-tested / hidden). Generate it from the profiles rather than by
