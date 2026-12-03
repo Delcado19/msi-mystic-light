@@ -139,6 +139,11 @@ B. A separate compatibility list (new doc, e.g. `docs/COMPATIBILITY.md`): manufa
    hand, so it cannot drift (to decide with the owner).
 
 Open, in the owner's priority order:
+000. CodeRabbit CLI 2026-12-03 over 6d2a9db..f1453db (3 findings): fixed, in no ZIP: spread Rain with a turned frame lost its
+   wrapped side copies (tile culling used the rotation the field does not have); a spread Firefly crossing an edge drew a
+   canvas-long glow streak (head and tail wrapped apart). Test `flowingParticlesWrapCleanly`, both parts red before.
+   Refuted: "upgrade leaves the Lenovo DLL and its service.json entry" - the installer deletes `modules` and rewrites
+   `service.json` with the five modules. GPU picture tests ran on WARP only (GPU_TEST_HARDWARE not set).
 00. Owner report 2026-12-03, fixed locally, in no ZIP: with one output chosen in the preview scope, the other outputs'
    artwork dimmed but their LEDs kept a full white outline and a bright number. Now the outline fades to the artwork's
    .18 and dimmed LEDs show no number (also dimmed disconnected devices). Test `scopedPreviewDimsForeignLeds` (red

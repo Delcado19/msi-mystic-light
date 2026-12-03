@@ -738,7 +738,10 @@ static QVector<GlowParticle> glowParticles(const EffectLayer& layer,double secon
                 const auto at=[&](double time) { return flows(layer) ? QPointF(wrap(a+.06*std::sin(2*pi*(c+time*(.1+c))))-.5,wrap(b+.1*std::sin(2*pi*(c*1.7+time*.17)))-.5)
                     : QPointF(.35*std::sin(2*pi*(a+time*(.1+c))),.35*std::sin(2*pi*(b+time*.17))); };
                 const double blink=.5+.5*std::sin(2*pi*(phase*(.6+.6*b)+c));
-                head=at(phase); tail=at(phase-.06); strength=blink*blink; size=.7+.4*a; position=b; break;
+                head=at(phase); tail=at(phase-.06); strength=blink*blink; size=.7+.4*a; position=b;
+                // Flowing positions wrap one by one: across an edge the tail must take the short way, not a canvas-long streak
+                // (CodeRabbit 2026-12-03). Unwrapped tails are far shorter than half a frame, so they stay as they are.
+                tail-=QPointF(std::round(tail.x()-head.x()),std::round(tail.y()-head.y())); break;
             }
             default: { // Burst, the same cohort as the hard dots
                 const double age=wrap(.2+phase-b*.18),angle=2*pi*a,velocity=.3+.3*c;
@@ -854,7 +857,9 @@ static QImage renderBaseEffect(const EffectLayer& source,double seconds,const QV
     if(layer.effect==EffectKind::StaticColor || (isGradient(layer.effect) && !layer.clipToFrame)) return renderClippedBaseEffect(layer,seconds,points);
     if(glows(layer)) return glowImage(layer,seconds,points);
     QImage result(points ? QSize(points->size(),1) : LightingDocument::canvasSize(),QImage::Format_ARGB32_Premultiplied); result.fill(Qt::transparent);
-    QTransform geometry; geometry.translate(layer.center.x(),layer.center.y()); geometry.rotate(layer.rotation); geometry.scale(layer.extent.width(),layer.extent.height());
+    // Flowing particles draw an unturned field (see the particle placement), so their tiles are culled unturned too; a turned
+    // bound dropped the side copies and cut Rain at the left and right edges (CodeRabbit 2026-12-03).
+    QTransform geometry; geometry.translate(layer.center.x(),layer.center.y()); geometry.rotate(flows(layer) ? 0 : layer.rotation); geometry.scale(layer.extent.width(),layer.extent.height());
     // Only particles reach beyond the frame; stars fly up to .7 frame sizes past its edge and grow to 3.6 times their radius.
     const double margin=layer.effect==EffectKind::Starfield ? .7*std::max(layer.extent.width(),layer.extent.height())+3.6*layer.particleSize : isParticle(layer.effect) ? layer.particleSize : 0;
     const auto bounds=geometry.mapRect(QRectF(-0.5,-0.5,1,1)).adjusted(-margin,-margin,margin,margin);

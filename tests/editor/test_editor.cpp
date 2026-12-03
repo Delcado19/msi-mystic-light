@@ -283,6 +283,7 @@ private slots:
     void stripFixedTiles();
     void moonIsCentred();
     void glowingParticles();
+    void flowingParticlesWrapCleanly();
     void starfieldSpiral();
     void limitToFrameForParticles();
     void particlesCoverTheCanvas();
@@ -2458,6 +2459,25 @@ void EditorTest::gripsBeyondTheCanvas()
     const auto corner=canvas.viewportPoint({770,480}).toPoint();
     QTest::mousePress(&canvas,Qt::LeftButton,Qt::NoModifier,corner); QTest::mouseMove(&canvas,corner-QPoint(40,25)); QTest::mouseRelease(&canvas,Qt::LeftButton,Qt::NoModifier,corner-QPoint(40,25));
     QVERIFY2(document.state().layers[0].extent.width()<880,qPrintable(QString::number(document.state().layers[0].extent.width())));
+}
+
+// CodeRabbit 2026-12-03: flowing particles (spread Rain and Fireflies) cross the canvas edges without artefacts.
+void EditorTest::flowingParticlesWrapCleanly()
+{
+    // A turned Rain draws an unturned field; its wrapped side copies were culled with the frame's rotation and cut drops at
+    // the left and right edges. At time 0 the fall direction moves nothing, so both pictures must be equal.
+    auto rain=LightingDocument::effectDefaults(EffectKind::Rain); rain.clipToFrame=false; rain.particleGlow=0;
+    rain.particleCount=400; rain.particleSize=8;
+    auto turned=rain; turned.rotation=90;
+    QCOMPARE(renderEffect(turned,0),renderEffect(rain,0));
+    // A Firefly crossing an edge wrapped head and tail apart: a glow streak across the whole canvas.
+    auto flies=LightingDocument::effectDefaults(EffectKind::Fireflies); flies.clipToFrame=false; flies.particleCount=400;
+    double longest=0;
+    for(int frame=0;frame<200;++frame) {
+        const auto steps=gpuEffect(flies,frame*.37); QVERIFY(steps);
+        for(const auto& step:*steps) for(const auto& light:step.lights) longest=std::max(longest,double(light.length2));
+    }
+    QVERIFY2(longest>0 && longest<40*40,qPrintable(QString::number(std::sqrt(longest))));
 }
 
 void EditorTest::glowingParticles()
