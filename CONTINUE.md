@@ -175,6 +175,12 @@ A. Add support for other boards, but only where it is beyond doubt (live-capable
    once, only after the user switched the controller on (opt-in), never during discovery; disputed channels omitted; no
    save/commit/shutdown-bank writes. Our matcher already treats boardManufacturer/boardModel as optional
    (`DeviceProfile.cpp:130`); the exact-board rule was policy, not code.
+   Owner decisions 2026-12-03 (not built): (a) fixed rule: never a trial write to find out a controller's family or
+   format (OpenRGB/SignalRGB send SET 51/727 or SET 53/725 to unknown MSI controllers; both warn it can brick the lighting
+   controller); families that cannot be told apart by reads alone stay out (MSI 112/162/185 for now). (b) The 75 MSI
+   msi.gen1 profiles not tested on hardware move behind the same opt-in with warning as new boards; the owner's MS-7E62
+   stays enabled without opt-in. Our msi.gen1 sends 0x50 (290 bytes, save off) and 0x51 (727) only to an exactly matched
+   board while output runs (`modules/msi-gen1/MsiModule.cpp:68-95`).
    Idea not yet checked: the kernel's `drivers/platform/x86/gigabyte-wmi.c` may list exact Gigabyte board names.
 B. A separate compatibility list (new doc, e.g. `docs/COMPATIBILITY.md`): manufacturer, board model, driver status
    (e.g. hardware-confirmed / built, not hardware-tested / hidden). Generate it from the profiles rather than by
