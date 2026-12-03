@@ -157,6 +157,12 @@ A. Add support for other boards, but only where it is beyond doubt (live-capable
    is open how many of the 78 are still missing. Stopped before the rest: OTHER_BOARD_VENDOR_MODELS.md (1.18 MB) and
    motherboards-all.csv (2.1 MB) are far too large to read whole (the estimate of 60-100k tokens was wrong); waiting for
    the owner on a script filter per candidate family.
+   Owner 2026-12-03: identity evidence may come from any source, not only lighting code. Found: Linux kernel
+   `drivers/hwmon/asus-ec-sensors.c` (torvalds/master, fetched 2026-12-03) matches ASUS boards with
+   DMI_EXACT_MATCH(DMI_BOARD_VENDOR, "ASUSTeK COMPUTER INC.") plus DMI_EXACT_MATCH(DMI_BOARD_NAME, ...) for 62 exact board
+   names (Linux board_vendor/board_name = Windows BaseBoard Manufacturer/Product, per OpenRGB dmiinfo). dmidecode dumps
+   on openbenchmarking.org show the same vendor string (e.g. ROG STRIX Z490-F GAMING). Next: compare these names with the
+   ASUS override names of OpenRGB/SignalRGB; look for the same kind of source for ASRock and NZXT.
 B. A separate compatibility list (new doc, e.g. `docs/COMPATIBILITY.md`): manufacturer, board model, driver status
    (e.g. hardware-confirmed / built, not hardware-tested / hidden). Generate it from the profiles rather than by
    hand, so it cannot drift (to decide with the owner).
