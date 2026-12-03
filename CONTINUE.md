@@ -139,6 +139,10 @@ B. A separate compatibility list (new doc, e.g. `docs/COMPATIBILITY.md`): manufa
    hand, so it cannot drift (to decide with the owner).
 
 Open, in the owner's priority order:
+00. Owner report 2026-12-03, fixed locally, in no ZIP: with one output chosen in the preview scope, the other outputs'
+   artwork dimmed but their LEDs kept a full white outline and a bright number. Now the outline fades to the artwork's
+   .18 and dimmed LEDs show no number (also dimmed disconnected devices). Test `scopedPreviewDimsForeignLeds` (red
+   before, green after), 23/23 CTest; not seen in the real window.
 0. Owner report 2026-12-02 on R73 (screenshot, not yet investigated): an imported image gets a frame the size of the
    whole canvas, not of the image. With "Fit whole image" the picture sits letterboxed inside that canvas-sized frame,
    so "Images always stay inside their frame" (R73, option row checked and greyed out) says nothing useful: the

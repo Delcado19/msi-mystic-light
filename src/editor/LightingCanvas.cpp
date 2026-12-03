@@ -590,8 +590,9 @@ void LightingCanvas::paintComponents(QPainter& painter,const QImage& frame,const
         painter.setOpacity(1); // LED markers must darken even over a same-color effect raster.
         const bool keyboard=hardwareCategory(definition)=="Keyboards" && definition.positions.size()-definition.nonPhysicalSlots.size()>20;
         const double ledRadius=keyboard ? 6. : hardwarePreviewLedRadius(definition,placement.scale);
-        painter.setPen(QPen(selectedPlacement(placement.id) ? QColor("#a9c2ff") : Qt::white,
-                            std::min(1.5/zoom_,ledRadius*.3)));
+        QColor outline=selectedPlacement(placement.id) ? QColor("#a9c2ff") : QColor(Qt::white);
+        if(dimmed) outline.setAlphaF(.18); // like the artwork: a full white ring kept other outputs visible (owner 2026-12-03)
+        painter.setPen(QPen(outline,std::min(1.5/zoom_,ledRadius*.3)));
         const auto keyBody=hardwareBodyBounds(definition);
         const QSizeF keySize(20*placement.scale.width()*keyBody.width()*.2/6.75,
                             20*placement.scale.height()*keyBody.height()*.2/2.25);
@@ -634,7 +635,7 @@ void LightingCanvas::paintComponents(QPainter& painter,const QImage& frame,const
             {
                 // Every LED and keyboard key shows its number once it is large enough to read; same number = same output.
                 const double screenRadius=keyboard ? std::min(keySize.width(),keySize.height())*zoom_/2 : ledRadius*zoom_;
-                if(!previewOnly_ && screenRadius>=6) {
+                if(!previewOnly_ && !dimmed && screenRadius>=6) { // a dimmed LED's bright number stood out (owner 2026-12-03)
                     // Drawn in screen pixels so numbers stay readable at every zoom level.
                     painter.save();const auto center=painter.transform().map(point);painter.resetTransform();
                     auto numberFont=font();numberFont.setPixelSize(int(std::clamp(screenRadius*1.05,8.,14.)));numberFont.setBold(true);painter.setFont(numberFont);

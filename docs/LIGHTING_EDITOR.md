@@ -1552,6 +1552,8 @@ invalid selections do not create an edit.
 
 Preview scope affects the canvases and separate hardware preview only. Other
 channels' housings fade and their displayed LED markers darken directly, even
-over an equally colored raster. Canonical output frames, sampled channel values
+over an equally colored raster; their outlines fade like the housing and they show
+no LED numbers (owner report 2026-12-03: full white rings and numbers kept other
+outputs visible). Dimmed disconnected devices look the same. Canonical output frames, sampled channel values
 and the undo history do not change. Global effects can legitimately look identical
 on multiple channels; scope does not retarget layers or stop output.

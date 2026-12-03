@@ -248,6 +248,7 @@ private slots:
     void hardwareLibrary();
     void visualWorkspace();
     void channelScopesAndClocks();
+    void scopedPreviewDimsForeignLeds();
     void sessionRecovery();
     void recoveryDuringContinuousEdits();
     void recoveryTimerFailureAndCleanState();
@@ -880,6 +881,40 @@ void EditorTest::channelScopesAndClocks()
     QVERIFY(visibleAll!=visibleScoped);QCOMPARE(window.document().render(),global);
     QCOMPARE(window.document().sampleChannels(global,0),output);QCOMPARE(window.document().history()->index(),index);
     window.document().history()->setClean();
+}
+
+// Owner report 2026-12-03: with one output in the preview scope, the other outputs' artwork dimmed but their LEDs kept a
+// full white outline and a bright number. The whole LED of another output must stay dark.
+void EditorTest::scopedPreviewDimsForeignLeds()
+{
+    const auto profile=channelProfile(); LightingDocument document(catalog(),nullptr,{profile});
+    const auto first=document.addComponent("test.strip"), second=document.addComponent("test.strip");
+    ChannelAssignment a; a.endpoint="first"; a.profileId=profile.id; a.channelId="Direct"; a.software=true; a.placements={first};
+    auto b=a; b.id=QUuid::createUuid(); b.endpoint="second"; b.placements={second};
+    document.assignChannel(a); document.assignChannel(b);
+    document.addLayer(); document.addLayer();
+    document.edit("Black for the first, white for the second",[&](LightingState& state) {
+        state.layers[0].color=Qt::black; state.layers[0].allChannels=false; state.layers[0].channelTargets={a.id};
+        state.layers[1].color=Qt::white; state.layers[1].allChannels=false; state.layers[1].channelTargets={b.id};
+        // Large LEDs, so their numbers are drawn too; LEDs at origin + 0, 120, 240.
+        for(auto& placement:state.placements) { placement.scale={6,6}; placement.origin=placement.id==second ? QPointF(360,200) : QPointF(40,200); }
+    });
+    LightingCanvas canvas(document,LightingCanvas::Context::Layout); canvas.resize(900,600); canvas.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&canvas));
+    QImage image;
+    const auto brightest=[&](QPointF world) {
+        // Inside the LED only: the faded artwork around it may be light.
+        const double unit=QLineF(canvas.viewportPoint({0,0}),canvas.viewportPoint({1,0})).length();
+        const double ratio=image.devicePixelRatio(), radius=(hardwarePreviewLedRadius(document.catalog()["test.strip"],{6,6})*unit-1)*ratio;
+        const auto center=canvas.viewportPoint(world)*ratio; int most=0;
+        for(int y=int(center.y()-radius);y<=int(center.y()+radius);++y) for(int x=int(center.x()-radius);x<=int(center.x()+radius);++x)
+            if(image.rect().contains(x,y) && QLineF(center,QPointF(x,y)).length()<=radius) most=std::max(most,image.pixelColor(x,y).lightness());
+        return most;
+    };
+    canvas.setPreviewFrame(document.render(),0); image=canvas.grab().toImage();
+    QVERIFY(brightest({480,200})>200); // unscoped, the second output's middle LED is white
+    canvas.setPreviewFrame(document.render(),0,a.id); image=canvas.grab().toImage();
+    QVERIFY2(brightest({480,200})<128,qPrintable(QString::number(brightest({480,200}))));
 }
 
 void EditorTest::sessionRecovery()
