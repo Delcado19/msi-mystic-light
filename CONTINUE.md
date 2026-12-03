@@ -134,6 +134,14 @@ A. Add support for other boards, but only where it is beyond doubt (live-capable
    `../msi-mystic-light-gigabyte` (`56f6845`, module built, not merged, not hardware-tested) and more MSI boards for
    the existing `msi.gen1` module (inventory work order 1). Read the Codex inventory in `../msi-mystic-light-inventory`
    against the criteria; ASUS stays out (no exact SMBIOS manufacturer string, conflicting overrides).
+   Owner decisions 2026-12-03 on the criteria: (1) the exact board in OpenRGB OR SignalRGB, the protocol (commands, packet
+   layout, color order) in both - the four Gigabyte boards qualify (SignalRGB has no entry for these boards, only the shared
+   Fusion2 protocol, `docs/GIGABYTE_FUSION2_USB.md:59`); (2) boards nobody here can test ship as opt-in with a clearly
+   visible warning (like the AJAZZ setting), plus a warning and a disclaimer of any liability in the docs (GPL-2.0 already
+   excludes warranty); (3) SMBus/Super-I/O boards are collected as candidates too, building them needs a separate GO (bus
+   shared with the RAM SPD). Checked for the owner: discovery only lists USB devices; board headers are never assigned
+   automatically (only peripherals and the IO shield, `LightingWindow.cpp:2061`); once the user attaches a part and output
+   runs, the service writes without a further question.
 B. A separate compatibility list (new doc, e.g. `docs/COMPATIBILITY.md`): manufacturer, board model, driver status
    (e.g. hardware-confirmed / built, not hardware-tested / hidden). Generate it from the profiles rather than by
    hand, so it cannot drift (to decide with the owner).
