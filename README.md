@@ -34,7 +34,8 @@ to add a device). No vendor RGB application is required for any of these:
 
 | Module | Devices | Hardware-confirmed? |
 | --- | --- | --- |
-| `msi.gen1` | MSI mainboard JARGB headers (e.g. MPG B850 Edge TI) | Yes |
+| `msi.gen1` | MSI MPG B850 EDGE TI WIFI (MS-7E62) JARGB headers | Yes |
+| `msi.gen1` | 75 further MSI boards of the same protocol family, only after opt-in (see below) | No |
 | auxiliary backends | MSI I/O shield, Gigabyte AERO OC (NVAPI), ADATA XPG RAM (via PawnIO) | Yes |
 | `lighting.peripherals` | Roccat Vulcan 100/120 Aimo, Roccat Kone Aimo, Razer Basilisk V3, SteelSeries Apex 3 | Not yet |
 | `asrock.polychrome-usb` | ASRock Polychrome USB motherboards (profile hidden, not shipped; see below) | Not yet |
@@ -47,7 +48,19 @@ ASRock Polychrome module stays in the source tree, but its profile is no longer 
 live (Direct) output path exists.
 
 "Hardware-confirmed" means the owner has observed real output on that device; everything else
-is implemented and covered by software tests only. See [release notes](docs/RELEASE_NOTES_0.1.0.md)
+is implemented and covered by software tests only.
+
+### ⚠️ Untested hardware
+
+Profiles marked `"untested": true` were derived from other projects' data and never checked on
+real hardware. Lighting Studio does not detect such a device until you enable it in
+**File > Untested hardware...** and confirm a warning. Enabling it alone sends nothing; data is
+sent only once you attach parts to the device and output runs.
+
+**Use untested profiles at your own risk.** Wrong data can disturb the lighting or, in the worst
+case, damage the lighting controller. The software is provided without warranty (see
+[LICENSE](LICENSE), GPL-2.0-or-later, sections 11 and 12), and the authors accept no liability for
+any damage. See [release notes](docs/RELEASE_NOTES_0.1.0.md)
 for the detailed, current qualification status and limits.
 
 ## Getting started

@@ -169,8 +169,8 @@ void applyStudioStyle(QWidget* window)
         QSlider::handle:horizontal { background: @text; width: 12px; margin: -5px 0; border-radius: 6px; }
         QSlider { min-height: 24px; }
         QCheckBox { spacing: 8px; padding: 4px 0; }
-        QCheckBox::indicator { width: 15px; height: 15px; border: 1px solid @border; border-radius: 3px; background: @panel; }
-        QCheckBox::indicator:checked { background: @accent; border-color: @text; }
+        QCheckBox::indicator, #untestedProfiles::indicator { width: 15px; height: 15px; border: 1px solid @border; border-radius: 3px; background: @panel; }
+        QCheckBox::indicator:checked, #untestedProfiles::indicator:checked { background: @accent; border-color: @text; }
         QRadioButton::indicator { width: 13px; height: 13px; border: 1px solid @border; border-radius: 7px; background: @panel; }
         QRadioButton::indicator:checked { background: @accent; border-color: @text; }
         QLabel { background: transparent; }

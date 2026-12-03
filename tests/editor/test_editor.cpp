@@ -22,6 +22,7 @@
 #include "editor/StudioWidgets.h"
 #include "editor/StudioTheme.h"
 #include "editor/HardwarePicker.h"
+#include "editor/UntestedHardware.h"
 #include "editor/LegacyHardware.h"
 #include "components/ComponentLibrary.h"
 #include <QStackedWidget>
@@ -366,6 +367,7 @@ private slots:
     void sessionRestoresWorkspaceTab();
     void panelsSurviveMinimizeAndClose();
     void disconnectedDevicesHidden();
+    void untestedHardwareNeedsOptIn();
     void portChangeKeepsSetup();
     void cornerCursorOnWideParts();
     void devicesPreviewNeedsNoCanvas();
@@ -5089,6 +5091,50 @@ void EditorTest::disconnectedDevicesHidden()
     // The project keeps both devices whatever the canvas shows.
     QCOMPARE(window.document().state().placements.size(),2);
     QSettings().remove("editor/disconnectedDevices");window.document().history()->setClean();
+}
+
+// Untested profiles (owner decision 2026-12-03): detected only after opt-in with a confirmed warning, or when the
+// project already uses the device; the dialog warns only about newly enabled ones.
+void EditorTest::untestedHardwareNeedsOptIn()
+{
+    QSettings().remove(untestedHardwareSetting);
+    const auto cleanup=qScopeGuard([]{QSettings().remove(untestedHardwareSetting);});
+    auto profile=channelProfile();profile.untested=true;profile.name="MSI TEST BOARD";
+    auto tested=channelProfile();tested.id="tested.board";tested.name="MSI TESTED BOARD";
+    QVERIFY(DeviceProfile::fromJson([] { auto json=QJsonDocument::fromJson(R"({"schemaVersion":1,"id":"a","driverId":"d","name":"n","untested":true,
+        "match":{"vendorId":1,"productId":2},"channels":[{"id":"c","maxLeds":1,"direct":true,"nativeModes":[],"address":{}}]})").object(); return json; }()).untested);
+    QCOMPARE(profileManufacturer(profile),QString("MSI"));QCOMPARE(profileModel(profile),QString("TEST BOARD"));
+    QCOMPARE(profileCategory(profile),QString("Controllers"));
+    LightingWindow window(catalog(),[profile] {
+        ProfileCandidate candidate;candidate.profileId=profile.id;candidate.device.path="fake://board";return QVector<ProfileCandidate>{candidate};
+    },nullptr,{profile,tested});
+    window.show();QVERIFY(QTest::qWaitForWindowExposed(&window));
+    auto* refresh=window.findChild<QPushButton*>("refreshHeaders");
+    refresh->click();QVERIFY(window.discoveredHardware().isEmpty());
+    // The dialog lists only the untested profile; declining the warning stores nothing.
+    UntestedHardwareDialog dialog(window.document().profiles(),{});
+    auto* list=dialog.findChild<QListWidget*>("untestedProfiles");
+    QListWidgetItem* row=nullptr;for(int i=0;i<list->count();++i) if(list->item(i)->data(Qt::UserRole).toString()==profile.id) row=list->item(i);
+    QVERIFY(row);for(int i=0;i<list->count();++i) QVERIFY(list->item(i)->data(Qt::UserRole).toString()!=tested.id);
+    row->setCheckState(Qt::Checked);
+    QStringList asked;dialog.confirm=[&asked](const QStringList& names) { asked=names; return false; };
+    dialog.accept();QCOMPARE(dialog.result(),int(QDialog::Rejected));QCOMPARE(asked,QStringList{"MSI TEST BOARD"});
+    dialog.confirm=[](const QStringList&) { return true; };
+    dialog.accept();QCOMPARE(dialog.result(),int(QDialog::Accepted));QCOMPARE(dialog.enabled(),QSet<QString>{profile.id});
+    // Already enabled: no second warning.
+    UntestedHardwareDialog again(window.document().profiles(),{profile.id});bool warned=false;
+    again.confirm=[&warned](const QStringList&) { warned=true; return false; };
+    again.accept();QVERIFY(!warned);QCOMPARE(again.result(),int(QDialog::Accepted));
+    QSettings().setValue(untestedHardwareSetting,QStringList{profile.id});
+    refresh->click();QCOMPARE(window.discoveredHardware().size(),1);
+    // Turned off again, but the project uses the board: it stays detected.
+    window.document().edit("Attach",[&](LightingState& state) {
+        ChannelAssignment assignment;assignment.endpoint="fake://board";assignment.profileId=profile.id;assignment.channelId="Direct";
+        assignment.software=false;assignment.native.id="steady";state.assignments={assignment};
+    });
+    QSettings().remove(untestedHardwareSetting);
+    refresh->click();QCOMPARE(window.discoveredHardware().size(),1);
+    window.document().history()->setClean();
 }
 
 void EditorTest::panelsSurviveMinimizeAndClose()

@@ -3,6 +3,7 @@
   "id": "msi.pro-b850m-a-wifi-pz",
   "driverId": "msi.gen1",
   "name": "MSI PRO B850M-A WIFI PZ (MS-7E78)",
+  "untested": true,
   "match": {
     "vendorId": 3504,
     "productId": 118,

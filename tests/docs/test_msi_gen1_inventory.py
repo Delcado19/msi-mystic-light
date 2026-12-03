@@ -9,6 +9,17 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 class MsiGen1InventoryTest(unittest.TestCase):
+    def test_new_profiles_are_untested_unless_listed(self):
+        # Fail closed (owner decision 2026-12-03): a profile without "untested": true is detected without the
+        # warning in File > Untested hardware. Only these files may do so; a new or merged profile (e.g. the
+        # Gigabyte boards) must carry the flag or be added here after a hardware test.
+        free = {"apex3-161a.json", "basilisk-0099.json", "gigabyte-aero-5080.json", "hp-omen-30l.json",
+                "kone-2e27.json", "kone-2e2c.json", "vulcan-307a.json", "vulcan-3098.json", "xpg-ram-71.json",
+                "xpg-ram-73.json", "msi-mpg-b850-edge-ti-wifi.json", "ajazz-ak35i-v4.json"}
+        unflagged = {p.name for p in (ROOT / "profiles").rglob("*.json")
+                     if json.loads(p.read_text(encoding="utf-8")).get("untested") is not True}
+        self.assertEqual(unflagged, free)
+
     def test_inventory_and_profiles_stay_in_sync(self):
         with (ROOT / "docs/hardware-inventory/msi-gen1-boards.csv").open(encoding="utf-8", newline="") as source:
             rows = list(csv.DictReader(source))

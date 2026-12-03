@@ -182,6 +182,16 @@ A. Add support for other boards, but only where it is beyond doubt (live-capable
    stays enabled without opt-in. Our msi.gen1 sends 0x50 (290 bytes, save off) and 0x51 (727) only to an exactly matched
    board while output runs (`modules/msi-gen1/MsiModule.cpp:68-95`).
    Idea not yet checked: the kernel's `drivers/platform/x86/gigabyte-wmi.c` may list exact Gigabyte board names.
+   BUILT 2026-12-03 (local, in no ZIP), decision (b): profiles carry `"untested": true` (75 msi.gen1, not the owner's
+   MS-7E62); File > Untested hardware... (same layout as Attach: type, manufacturer, search, grouped rows `model ·
+   category`, check boxes) stores `devices/untestedEnabled`; newly enabled rows need a `⚠️ WARNING` Yes/No/Cancel box
+   (No default) with risk and no-liability text. Gate: the editor's hardware scan drops an untested, not-enabled device
+   unless the project already uses that profile (all profiles stay loaded: unloading them made saved projects fail to
+   open, `assignmentProfile` throws). Service unchanged (always loads all, drives only assigned channels). README and
+   LIGHTING_EDITOR warnings. Tests: `untestedHardwareNeedsOptIn`, `test_new_profiles_are_untested_unless_listed`
+   (allowlist; the Gigabyte worktree profiles need the flag at merge). Not seen by the owner in the real window.
+   ASUS controller profiles: NOT built - needs a new ASUS Aura USB protocol module (none exists; service allowlist has
+   5 modules); own plan and GO first.
 B. A separate compatibility list (new doc, e.g. `docs/COMPATIBILITY.md`): manufacturer, board model, driver status
    (e.g. hardware-confirmed / built, not hardware-tested / hidden). Generate it from the profiles rather than by
    hand, so it cannot drift (to decide with the owner).

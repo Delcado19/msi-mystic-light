@@ -727,6 +727,28 @@ the service gets the definitions with the project (playback definitions).
   it to the component folder and attaches it; **Open in editor…** opens the Component Editor with a
   banner, where **Save & attach** saves it and brings the dialog back with the new component selected.
 
+## Untested hardware
+
+A device profile with `"untested": true` was never checked on real hardware (75 MSI boards; the owner's
+MPG B850 EDGE TI WIFI is the confirmed one). **File > Untested hardware...** lists them like the Attach dialog:
+type and manufacturer filters, a model search, rows grouped by manufacturer showing `model · category`
+(`Motherboards` when the profile names a board model, `Controllers` when it matches on manufacturer and
+USB ID only). Each row has a check box.
+
+**Save** asks for confirmation only when it enables a device that was off: a warning box titled
+`⚠️ WARNING` lists the newly enabled devices, states the risk and that the authors accept no liability,
+and offers Yes / No / Cancel (No is the default; Esc cancels). Turning a device off needs no
+confirmation. The choice is a per-user setting (`devices/untestedEnabled`, profile IDs) and takes effect
+at the next hardware scan (Save rescans when a scan has run).
+
+The gate is in the editor's hardware scan: an untested device that is not enabled is not detected, so
+nothing can be attached to it. Exception: a device the project already uses (a non-offline assignment
+with that profile) stays detected, so an existing setup keeps working and its saved project still opens.
+The installed service is unaffected: it reads no per-user setting and drives only what a project assigns.
+All profiles stay loaded, so offline planning still lists them; planning sends nothing.
+`tests/docs/test_msi_gen1_inventory.py` fails when a profile without the flag appears that is not on its
+short allowlist.
+
 ## Staged channel configuration
 
 In Layout, scan supported devices, explicitly choose a profile/endpoint and one

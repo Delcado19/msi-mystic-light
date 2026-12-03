@@ -32,6 +32,9 @@ struct DeviceProfile {
     QString id, driverId, name;
     QJsonObject match;
     QVector<ChannelProfile> channels;
+    // "untested": true in the file: never checked on real hardware. The editor detects such a device only after
+    // the user enables it in File > Untested hardware (owner decision 2026-12-03); the service is unaffected.
+    bool untested = false;
 
     // Descriptor matching only: never opens a device or sends probe reports.
     bool matches(const DeviceIdentity& device) const;

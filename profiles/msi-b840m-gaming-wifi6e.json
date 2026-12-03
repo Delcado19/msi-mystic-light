@@ -3,6 +3,7 @@
   "id": "msi.b840m-gaming-wifi6e",
   "driverId": "msi.gen1",
   "name": "MSI B840M GAMING WIFI6E (MS-7E76)",
+  "untested": true,
   "match": {
     "vendorId": 3504,
     "productId": 118,

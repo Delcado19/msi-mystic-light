@@ -15,6 +15,7 @@
 #include <QAbstractSpinBox>
 #include <QScreen>
 #include "HardwarePicker.h"
+#include "UntestedHardware.h"
 #include "LegacyHardware.h"
 #include <QStandardPaths>
 #include <QDir>
@@ -446,6 +447,17 @@ LightingWindow::LightingWindow(ComponentCatalog catalog,
         QSettings().setValue("editor/performanceReadout",performance->isChecked());
         static_cast<PerformanceReadout*>(findChild<QLabel*>("previewPerformance"))->setRunning(performance->isChecked());
         refresh(); // A setting is not a document change, so nothing else repaints the canvases.
+    });
+    // Untested device profiles are detected only after an explicit opt-in with a warning (owner decision 2026-12-03).
+    auto* untestedAction=new QAction("Untested hardware...",this);untestedAction->setObjectName("untestedHardware");
+    fileMenu->insertAction(settingsAction,untestedAction); // Settings stays the last File entry
+    connect(untestedAction,&QAction::triggered,this,[this] {
+        const auto stored=QSettings().value(untestedHardwareSetting).toStringList();
+        UntestedHardwareDialog dialog(document_.profiles(),QSet<QString>(stored.cbegin(),stored.cend()),this);
+        if(dialog.exec()!=QDialog::Accepted) return;
+        const auto enabled=dialog.enabled(); QStringList ids(enabled.cbegin(),enabled.cend()); ids.sort();
+        QSettings().setValue(untestedHardwareSetting,ids);
+        if(scanned_) scanHeaders();
     });
     auto* toolbar = studioHeaderToolbar("History",this);addToolBar(toolbar); toolbar->setObjectName("historyToolbar");
     toolbar->setMovable(false);
@@ -2036,8 +2048,17 @@ void LightingWindow::scanHeaders()
     try {
         discovered_=scan_();
         // The service also reports devices of experimental profiles this editor has not opted into.
-        discovered_.removeIf([this](const ProfileCandidate& candidate) {
-            return std::none_of(document_.profiles().cbegin(),document_.profiles().cend(),[&](const DeviceProfile& profile){return profile.id==candidate.profileId;});
+        // Untested profiles count only when enabled in File > Untested hardware, or when the project already uses
+        // that device: hiding it would break the saved setup, and the service drives it anyway (owner 2026-12-03).
+        const auto enabledUntested=QSettings().value(untestedHardwareSetting).toStringList();
+        discovered_.removeIf([this,&enabledUntested](const ProfileCandidate& candidate) {
+            const auto profile=std::find_if(document_.profiles().cbegin(),document_.profiles().cend(),[&](const DeviceProfile& p){return p.id==candidate.profileId;});
+            if(profile==document_.profiles().cend()) return true;
+            if(!profile->untested || enabledUntested.contains(profile->id)) return false;
+            return std::none_of(document_.state().assignments.cbegin(),document_.state().assignments.cend(),[&](const ChannelAssignment& a) {
+                // By profile, not path: the move handling below must still see a board found at another port.
+                return a.profileId==candidate.profileId && !a.endpoint.startsWith("offline:");
+            });
         });
         // Without its own serial number a USB device gets another path at another port. If exactly one is missing and
         // exactly one of the same kind is new, it is that device: keep its setup (owner decision 2026-11-30). Must run

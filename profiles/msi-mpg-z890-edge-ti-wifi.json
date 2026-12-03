@@ -3,6 +3,7 @@
   "id": "msi.mpg-z890-edge-ti-wifi",
   "driverId": "msi.gen1",
   "name": "MSI MPG Z890 EDGE TI WIFI (MS-7E19)",
+  "untested": true,
   "match": {
     "vendorId": 3504,
     "productId": 118,

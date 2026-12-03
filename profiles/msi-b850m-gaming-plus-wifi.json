@@ -3,6 +3,7 @@
   "id": "msi.b850m-gaming-plus-wifi",
   "driverId": "msi.gen1",
   "name": "MSI B850M GAMING PLUS WIFI (MS-7E66)",
+  "untested": true,
   "match": {
     "vendorId": 3504,
     "productId": 118,

@@ -3,6 +3,7 @@
   "id": "msi.pro-b840-p-wifi",
   "driverId": "msi.gen1",
   "name": "MSI PRO B840-P WIFI (MS-7E57)",
+  "untested": true,
   "match": {
     "vendorId": 3504,
     "productId": 118,

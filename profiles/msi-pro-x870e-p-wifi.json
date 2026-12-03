@@ -3,6 +3,7 @@
   "id": "msi.pro-x870e-p-wifi",
   "driverId": "msi.gen1",
   "name": "MSI PRO X870E-P WIFI (MS-7E70)",
+  "untested": true,
   "match": {
     "vendorId": 3504,
     "productId": 118,
