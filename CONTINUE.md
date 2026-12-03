@@ -147,7 +147,11 @@ Open, in the owner's priority order:
    whole canvas, not of the image. With "Fit whole image" the picture sits letterboxed inside that canvas-sized frame,
    so "Images always stay inside their frame" (R73, option row checked and greyed out) says nothing useful: the
    frame should follow the image dimensions. Owner: "Limit source to its frame" is meant to keep effects inside their
-   bounding frame. Not changed yet; the owner first wants a question-and-answer round.
+   bounding frame. Cause in code: `LightingDocument::importImage` sets `extent = canvasSize()`.
+   Owner decisions 2026-12-03 (question round, not built): a new import gets a frame in the image's aspect ratio, as large
+   as fits into 640x400, centered; corner resize stays as it is (keeps the frame's ratio, Shift free, Alt from the
+   center); "Fit whole image / Fill and crop" stays (matters only after a free Shift resize); saved projects keep their
+   canvas-sized image frames unchanged (no schema change). Crop already shrinks the frame to the cut.
 1. CodeRabbit findings on PR #10: worked through 2026-11-30, see "After R53" for what is not fixed or deferred. Many
    threads were closed on 2026-11-30 (all 31). Not yet reviewed by CodeRabbit: the commits after 1d347cc
    (automatic reviews are off, fewer than 10 stars; each run needs a comment or the CLI, owner decision).
