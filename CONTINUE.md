@@ -163,6 +163,14 @@ A. Add support for other boards, but only where it is beyond doubt (live-capable
    names (Linux board_vendor/board_name = Windows BaseBoard Manufacturer/Product, per OpenRGB dmiinfo). dmidecode dumps
    on openbenchmarking.org show the same vendor string (e.g. ROG STRIX Z490-F GAMING). Next: compare these names with the
    ASUS override names of OpenRGB/SignalRGB; look for the same kind of source for ASRock and NZXT.
+   Compared by script (CSV columns only, not read whole): ASUS has 46 rows; the named ones are 16 OVERRIDE boards (special
+   layouts), not a list of supported boards - Aura USB works per controller PID (0B05:18F3/1939/19AF/1AA6/1BED and the
+   ARGB 1867/1872/18A3/18A5) with the topology read from the firmware (EC B0). Only ROG CROSSHAIR VIII HERO is in both the
+   overrides and the kernel list. So ASUS needs an owner decision: match manufacturer `ASUSTeK COMPUTER INC.` + controller
+   PID + firmware read-back, without an exact board list. MSI761: 76 of the 78 inventory records are already shipped
+   profiles; the 2 others (PRO X870E-S EVO WIFI, PRO B850-S EVO WIFI) have one source and no PID. ASRock and NZXT are
+   blocked by protocol issues (automatic save, channel disputes), not by identity, so no identity search was done for them.
+   Idea not yet checked: the kernel's `drivers/platform/x86/gigabyte-wmi.c` may list exact Gigabyte board names.
 B. A separate compatibility list (new doc, e.g. `docs/COMPATIBILITY.md`): manufacturer, board model, driver status
    (e.g. hardware-confirmed / built, not hardware-tested / hidden). Generate it from the profiles rather than by
    hand, so it cannot drift (to decide with the owner).
