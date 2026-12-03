@@ -334,7 +334,10 @@ QUuid LightingDocument::importImage(const QString& fileName, const QUuid& parent
     EffectLayer layer;layer.parentId=parent;
     layer.effect = EffectKind::Image; layer.name = "Image";
     layer.image = image.convertToFormat(QImage::Format_ARGB32_Premultiplied);
-    layer.extent = canvasSize(); layer.mask = whiteMask();
+    // The frame follows the image's aspect ratio, as large as fits the canvas: a canvas-sized frame letterboxed the
+    // picture (owner 2026-12-03). Saved projects keep their frames. Renderer bounds: 1..10000 per side.
+    const auto fitted = QSizeF(image.size()).scaled(QSizeF(canvasSize()), Qt::KeepAspectRatio);
+    layer.extent = {std::max(1.0, fitted.width()), std::max(1.0, fitted.height())}; layer.mask = whiteMask();
     edit("Import image", [&](LightingState& state) { state.layers.append(layer); });
     return layer.id;
 }

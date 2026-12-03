@@ -5438,9 +5438,11 @@ void EditorTest::imageImportAndCrop()
     LightingDocument document(catalog());
     const auto id = document.importImage(source);
     QCOMPARE(document.state().layers[0].id, id);
+    QCOMPARE(document.state().layers[0].extent, QSizeF(640, 320)); // the image's 2:1, fitted into 640x400 (owner 2026-12-03)
     QCOMPARE(document.render().pixelColor(320, 10).alpha(), 0);
     QCOMPARE(document.render().pixelColor(320, 200).alpha(), 128);
-    document.edit("Crop", [](auto& state) { state.layers[0].imageFill = true; });
+    // Fill matters once the frame no longer has the image's ratio (a free Shift resize).
+    document.edit("Crop", [](auto& state) { state.layers[0].extent = LightingDocument::canvasSize(); state.layers[0].imageFill = true; });
     QCOMPARE(document.render().pixelColor(320, 10).alpha(), 128);
     document.save(project);
     QVERIFY(QFile::remove(source));
@@ -5464,6 +5466,12 @@ void EditorTest::imageImportAndCrop()
     gifFile.write(QByteArray::fromBase64("R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==")); gifFile.close();
     document.importImage(gif);
     QCOMPARE(document.state().layers.last().image.size(), QSize(1,1));
+    QCOMPARE(document.state().layers.last().extent, QSizeF(400,400));
+    QImage portrait(100, 150, QImage::Format_RGB32); portrait.fill(Qt::white); QVERIFY(portrait.save(source));
+    document.importImage(source); QCOMPARE(document.state().layers.last().extent, QSizeF(400*100/150.0,400));
+    QImage line(4096, 1, QImage::Format_RGB32); line.fill(Qt::white); QVERIFY(line.save(source));
+    document.importImage(source); QCOMPARE(document.state().layers.last().extent, QSizeF(640,1)); // never below 1
+    document.render(); // the clamped frame stays renderable
     QFile broken(project); QVERIFY(broken.open(QIODevice::ReadOnly));
     auto root = QJsonDocument::fromJson(broken.readAll()).object(); broken.close();
     auto layers = root.value("layers").toArray(); auto entry = layers[0].toObject();

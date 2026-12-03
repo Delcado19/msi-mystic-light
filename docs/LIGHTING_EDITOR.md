@@ -367,10 +367,14 @@ Import image creates a new Image layer from PNG, JPEG, WebP, GIF or BMP. JPEG
 orientation is applied. Animated GIF/WebP inputs import their first frame only;
 image animation/video decoding is not part of the authoring feature set.
 Decoded pixels are embedded losslessly, so source removal does not affect a
-project. An empty Image layer is transparent.
+project. An empty Image layer is transparent. A new import gets a frame in the
+image's aspect ratio, as large as fits the 640 x 400 canvas, centered (owner
+2026-12-03; before, the frame was the whole canvas and the picture sat
+letterboxed in it). Projects saved earlier keep their frames.
 
 Fit whole image preserves aspect ratio with transparent margins. Fill and crop
-preserves aspect ratio and clips opposite edges equally. Enable Crop image in
+preserves aspect ratio and clips opposite edges equally. Both look the same
+until the frame is resized freely (Shift on a corner). Enable Crop image in
 the left toolbar with an editable image selected. Drag a pending rectangle over
 the visible image; move it or resize its corners. Enter or double-click applies
 one undoable crop; Escape discards the pending frame. Crop is disabled for other

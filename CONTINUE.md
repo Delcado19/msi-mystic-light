@@ -152,6 +152,8 @@ Open, in the owner's priority order:
    as fits into 640x400, centered; corner resize stays as it is (keeps the frame's ratio, Shift free, Alt from the
    center); "Fit whole image / Fill and crop" stays (matters only after a free Shift resize); saved projects keep their
    canvas-sized image frames unchanged (no schema change). Crop already shrinks the frame to the cut.
+   Built 2026-12-03, local, in no ZIP: `importImage` fits the frame to the image (each side at least 1); tests in
+   `imageImportAndCrop` (landscape, portrait, 1x1, 4096x1), 23/23 CTest; not seen in the real window.
 1. CodeRabbit findings on PR #10: worked through 2026-11-30, see "After R53" for what is not fixed or deferred. Many
    threads were closed on 2026-11-30 (all 31). Not yet reviewed by CodeRabbit: the commits after 1d347cc
    (automatic reviews are off, fewer than 10 stars; each run needs a comment or the CLI, owner decision).
