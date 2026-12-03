@@ -103,8 +103,9 @@ The build also needs matching Release and Debug WebP image-format plugins
 (`qwebp(d).dll`). If your Qt install already includes the ImageFormats addon, nothing further
 is needed; otherwise run `tools/build-webp.ps1` once to build them from the pinned Qt
 ImageFormats source — see [third-party notices](THIRD_PARTY_NOTICES.md) for details. RAM
-lighting additionally needs the separately installed official [PawnIO](https://pawnio.eu) 2.x
-runtime; see `third_party/pawnio/README.md`.
+lighting additionally needs the official [PawnIO](https://pawnio.eu) 2.x runtime; the service
+installer installs the bundled official PawnIO 2.2.0 installer when it is missing, the portable app
+needs it installed separately. See `third_party/pawnio/README.md`.
 
 `.github/workflows/ci.yml` builds the project and runs the full hardware-free CTest suite on
 every push; see [`CONTINUE.md`](CONTINUE.md) for current implementation status and the

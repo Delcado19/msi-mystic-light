@@ -17,7 +17,8 @@ RUNTIME = (
 def package(root: Path, runtime: Path, archive: Path, top: str = "LightingStudio", checksum: bool = True) -> str:
     files = {name: runtime / name for name in RUNTIME}
     for name in ("LICENSE", "PORTABLE_README.txt", "THIRD_PARTY_NOTICES.md",
-                 "third_party/pawnio/SmbusPIIX4.bin", "third_party/pawnio/source-0.2.11.zip"):
+                 "third_party/pawnio/SmbusPIIX4.bin", "third_party/pawnio/source-0.2.11.zip",
+                 "third_party/pawnio/PawnIO_setup.exe"):
         files[name] = root / name
     for name in ("Install.cmd", "Install-LightingStudio.ps1", "Uninstall.cmd", "Uninstall-LightingStudio.ps1"):
         files["installer/" + name] = root / "installer" / name

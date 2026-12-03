@@ -115,6 +115,8 @@ it expressly permits redistribution of the installer. This is not blanket
 permission to repackage modified official driver binaries. Review exact installer
 terms before bundling. The current project redistributes only the signed module
 and corresponding source, not PawnIO's installer/driver/library.
+Update 2026-12-03: the unchanged official 2.2.0 installer is now bundled as well (owner
+decision); driver and library are still never shipped on their own.
 
 One elevated application installer can provision our service and prerequisites;
 actual one-prompt behavior remains to be tested against the official installer,

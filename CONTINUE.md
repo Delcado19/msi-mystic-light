@@ -195,6 +195,18 @@ A. Add support for other boards, but only where it is beyond doubt (live-capable
    the owner in the real window.
    ASUS controller profiles: NOT built - needs a new ASUS Aura USB protocol module (none exists; service allowlist has
    5 modules); own plan and GO first.
+C. PawnIO installer bundled (owner GO 2026-12-03, local, in no ZIP): the unchanged signed official PawnIO 2.2.0
+   installer ships as `third_party/pawnio/PawnIO_setup.exe` (SHA-256 `1f519a22...3032`, same pin as before); the
+   service installer's download and its `-PawnIOSetup` parameter were removed. Package test and installer plan test
+   guard it. Not run on a clean Windows (PawnIO install path itself unchanged). Checked the same day: 2.2.0 is still
+   the latest installer; PawnIO.Modules 0.2.12 ships a byte-identical `SmbusPIIX4.bin`.
+D. Analysis assistant ("board not detected", stages 0-3), planning only, nothing built. Decided: ship the unchanged
+   signed USBPcap 1.5.4.0 installer (SHA-256 `87a7edf9...cb622`, same version Wireshark 4.6 installs; driver GPLv2 ->
+   ship source of tag 1.5.4.0, USBPcapCMD BSD-2-Clause); reboot after install; warning must mention the open BSOD
+   report desowin/usbpcap#146 (Windows 11 25H2, unconfirmed). Intel boards would need PawnIO `SmbusI801.bin`, Radeon
+   GPU RGB goes through AMD ADL I2C (OpenRGB `i2c_smbus_amdadl`), not PawnIO `RadeonSMU` (power/clock mailbox, never
+   use). OpenRGB's ASRock/EVGA/Gigabyte SMBus detectors probe with `write_quick` - a trial write, not allowed here.
+   Open research: how OpenRGB evaluates user captures; which vendor SDKs are public (information only, never driven).
 B. A separate compatibility list (new doc, e.g. `docs/COMPATIBILITY.md`): manufacturer, board model, driver status
    (e.g. hardware-confirmed / built, not hardware-tested / hidden). Generate it from the profiles rather than by
    hand, so it cannot drift (to decide with the owner).

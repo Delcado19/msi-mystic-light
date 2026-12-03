@@ -25,11 +25,12 @@ Failed installs terminate with an error; an interrupted
 update can leave the service stopped. Correct the reported cause and rerun from
 an administrator console. Existing playback data and user projects are retained.
 
-If PawnIO is absent, the installer downloads the unchanged official 2.2.0 installer,
+If PawnIO is absent, the installer runs the unchanged official 2.2.0 installer shipped in the
+package as `third_party/pawnio/PawnIO_setup.exe` (no download since 2026-12-03; owner decision),
 checks SHA-256 `1f519a22e47187f70a1379a48ca604981c4fcf694f4e65b734aaa74a9fba3032`,
 and invokes `-install -silent` from the already elevated parent. The flags were
-verified against the pinned installer binary's embedded usage text; `/S` is not its CLI. `-PawnIOSetup <path>`
-accepts the same official file for offline setup. No unsigned/custom driver or
+verified against the pinned installer binary's embedded usage text; `/S` is not its CLI. Installation
+works offline; the former `-PawnIOSetup <path>` parameter was removed with the download. No unsigned/custom driver or
 certificate is installed. Driver repairs and protected updates can require UAC
 again. The exact one-prompt flow still needs observation on clean Windows, including
 reboot/policy conditions. Shared PawnIO device permissions are not changed.
