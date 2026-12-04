@@ -289,3 +289,49 @@ External references (read for comparison, not license-free copy):
 - Verify current source and license before importing any external code. Prefer independent implementation from owner captures; record provenance/required notices. No need to fork any project for Lighting Studio MVP.
 
 Open items: exact model discrimination across shared PID; initial Direct RGB arming/exit and minimum delays; V1.09 parity; physical channel order, intensity scaling, all 105 positions; native effect names and flag semantics; readback behavior on V4 after flash; wireless control descriptors; TFT details. The fixtures are sufficient to build a candidate offline encoder, not to bypass hardware acceptance.
+
+## Deep firmware teardown 2026-12-04 (static only, nothing sent to hardware)
+
+Goal: a live-colour path over 2.4 GHz / Bluetooth that never writes the flash. Status: a candidate found,
+not yet proven. All artifacts are local-only under `build/` (git-ignored), not committed.
+
+### Artifacts (build/, local only)
+- `build/ajazz-fw/SN32F290_V1.09_20260112.bin` — firmware image V1.09 (SHA-256 afe96707...684f2d59), from the
+  German driver package `(988974).rar` -> Inno installer (innoextract 1.9, not run) -> `app/firmware/...V1.09...exe`
+  RCDATA 4000. `..._hex.zip` is the same image as Intel HEX. `updater_..._DO_NOT_RUN.exe.bin` is the updater (never run).
+- `build/research/ak35i-ghidra/decomp_v109.c` — Ghidra 12.1.3 headless decompile, 386 functions (script
+  `build/research/ghidra-scripts/FirmwareDump.java`, project `build/research/ak35i-ghidra`).
+- `build/research/ajazz-app/decomp_devicedriver.c` — decompile of the vendor app `DeviceDriver.exe` Beta 1.0.0.2,
+  5655 functions (script `DumpAll.java`). Not yet analysed.
+- `dat_values_v109.txt` — every DAT_ literal-pool pointer resolved to its u32. `switch_targets.txt` — see below.
+- `f1_findings.md`, `f2_findings.md`, `w1_findings.md` — Codex analysis rounds (reviewed here; "Unknown" means the
+  decompile does not show it, not that it is absent).
+
+### Key findings (OBSERVED unless marked)
+- Dropout mechanism (f1/f2): RGB transaction state lives in struct RGBTX at RAM 0x200000b8. `FUN_00001be8` only
+  accepts colour data when state==2 and the active byte !=0. A 2000-count timeout in `FUN_000048ec` resets exactly
+  that state; a separate countdown clears the RGB enable. SysTick reload = 23999 (`0x00007F64`); core clock in Hz
+  unknown, so the timeout in seconds is Unknown. Root cause of the dropout: still Unknown.
+- Our driver sends the 8 colour chunks without checking the firmware accepted the 04 20 header
+  (`modules/peripherals/PeripheralModule.cpp:69`); a positive header ACK does not prove the colour stream was armed.
+- Flash-safe wireless candidate (w1): radio music opcode `0b` (2.4 GHz, frame header 0x81, byte-sum check) writes
+  only RAM in its dispatcher (verified: no flash call in C:L7140-L7166) — 22 independent column heights 0..6, two
+  region colour selectors `c[3]`/`c[4]`, supersedable RAM timeout (30 ticks), no flash save at expiry. Full zero-write
+  proof blocked by the unrecovered colour renderer at 0x68a8. No BLE vendor-command input path was found (only 2.4 GHz).
+- DO-NOT-USE per frame (immediate flash writes or resets): opcodes 03,05,07,09,0d,10,12,14 (flash), and
+  0f,1f,7f,80-8f,ab,ff (reset / SPI upload / unknown). Per-key `14` writes flash on every frame — not usable for live RGB.
+
+### Jump tables resolved (the recurring blocker)
+Ghidra could not recover 31 switch jump tables; all route through `__ARM_common_switch8 @ 0x000147ee`. Layout decoded
+and self-verified (28/28 valid, all targets even in-window Thumb, none at empty memory), in `switch_targets.txt`:
+  count = byte[site+4]; offset table at site+5; target = ((site+5) + offset*2) & ~1.
+Resolved case counts incl. the two that matter: music renderer `0x68c6` (FUN_000068a8) = 12 schemes (targets
+0x68d8..0x6a16); RGBTX state dispatch `0x48ac` (FUN_000048a4) = 7 states (0x48ba..0x48e6). Script to feed these back
+into Ghidra for a clean re-decompile: `build/research/ghidra-scripts/SwitchFix.java` (written, NOT yet run).
+
+### Next (needs a session, not started)
+1. Run `SwitchFix.java` -> clean decompile of the 28 switches; then read the 12 music schemes (0x68d8..) and the
+   7-state RGBTX machine (0x48ba..) for flash writes and real colour capability -> prove or reject the `0b` path.
+2. Analyse `decomp_devicedriver.c`: which 2.4 GHz/BT commands the vendor app actually sends (ground truth).
+3. Still blocked: BLE input path, exact timeout in seconds (core clock), ASUS HAL (encrypted package, see below).
+Never flash, never send trial commands to the keyboard.
