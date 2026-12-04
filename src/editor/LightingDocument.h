@@ -38,6 +38,8 @@ struct EffectLayer {
     double driftX = 0, driftY = 0, zoom = 0, warp = 0, breathe = 0, trails = 0, cycleRate = 0;
     double warpY = 0; // Vertical displacement; zero disables this axis independently.
     double particleCount = 80, particleSeed = 1, particleSpeed = 60, particleSize = 3;
+    double particleGlow = 0; // Schema 27: soft light around each particle, canvas pixels; zero keeps the hard dots of older projects.
+    double particleSpiral = 0; // Schema 28, Starfield: degrees a star turns between its start and the frame side (owner 2026-12-02).
     QVector<QColor> colorCycle{Qt::red, Qt::green, Qt::blue};
     QVector<double> colorCyclePositions; // Empty preserves evenly spaced timing from schemas 1..14.
     double patternSpeed=.25, patternWidth=.08, patternAmplitude=.25;
@@ -156,10 +158,14 @@ public:
     // Per-instance wire order, opaque RGB over black; optional placement previews never mutate undo history.
     QMap<QUuid, QVector<QColor>> sampleComponents(const QImage& frame, const QVector<ComponentPlacement>* placements = nullptr) const;
     void assignChannel(const ChannelAssignment& assignment);
+    // Output without a canvas raster; shares address mapping and channel rules with frame sampling.
+    QMap<QUuid, QVector<QColor>> sampleChannels(double seconds, const QVector<ComponentPlacement>* placements = nullptr) const;
     QMap<QUuid, QVector<QColor>> sampleChannels(const QImage& frame, double seconds = 0, const QVector<ComponentPlacement>* placements = nullptr) const;
     // Colors each component shows in Layout, derived from the channel output: components sharing
     // output positions show the shared colors, native channels their first firmware color.
     // channelFrame: global composition for default-clock channels when frame shows one selected channel.
+    // Without a frame: connected parts only, a loose one stays black.
+    QMap<QUuid, QVector<QColor>> previewComponentColors(double seconds) const;
     QMap<QUuid, QVector<QColor>> previewComponentColors(const QImage& frame, double seconds = 0, const QVector<ComponentPlacement>* placements = nullptr, const QImage* channelFrame = nullptr) const;
     // Zero-based output position of each software-assigned component's first LED in its chain.
     QMap<QUuid, int> componentLedOffsets() const;
@@ -191,6 +197,8 @@ public:
 signals:
     void changed();
 private:
+    QMap<QUuid, QVector<QColor>> componentColors(QMap<QUuid, QVector<QColor>> sampled, const QMap<QUuid, QVector<QColor>>& channels) const;
+    QMap<QUuid, QVector<QColor>> sampleChannelsImpl(const QImage& frame, double seconds, const QVector<ComponentPlacement>* placements, bool pointPath) const;
     QImage cachedRender(double seconds, const QUuid& channel) const;
     mutable QMap<QString,QImage> frameCache_;
     mutable quint64 frameRevision_ = std::numeric_limits<quint64>::max();

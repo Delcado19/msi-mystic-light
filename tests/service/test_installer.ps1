@@ -5,6 +5,8 @@ $tokens=$null;$errors=$null
 if ($errors.Count) { throw ($errors | Out-String) }
 $sourceText = Get-Content -LiteralPath $Installer -Raw
 if ($sourceText -notmatch "-ArgumentList @\('-install','-silent'\)") { throw 'PawnIO silent installation arguments differ from the verified official binary CLI' }
+# The official PawnIO installer ships in the package; the installer must not download anything (owner decision 2026-12-03).
+if ($sourceText -match 'Invoke-WebRequest|DownloadFile|Start-BitsTransfer') { throw 'Installer downloads a file instead of using the packaged PawnIO setup' }
 # WhatIf must reject a missing package and must return before elevation/system changes.
 try { & $Installer -Source (Join-Path $Runtime 'missing') -WhatIf; throw 'Missing runtime accepted' }
 catch { if ($_.Exception.Message -notmatch 'Missing runtime input') { throw } }
@@ -13,7 +15,7 @@ catch { if ($_.Exception.Message -notmatch 'Missing runtime input') { throw } }
 $temporaryRoot=[IO.Path]::GetFullPath([IO.Path]::GetTempPath())
 $fixture=[IO.Path]::GetFullPath((Join-Path $temporaryRoot ('LightingStudio-plan-'+[guid]::NewGuid().ToString())))
 try {
-    foreach ($name in @('msi_mystic_light.exe','lighting_service_host.exe','Qt6Core.dll','Qt6Gui.dll','Qt6Widgets.dll','Qt6Svg.dll','Qt6Network.dll','hidapi.dll','modules/msi_gen1_module.dll','modules/peripherals_module.dll','modules/auxiliary_module.dll','modules/asrock_polychrome_module.dll','modules/lenovo_motherboard_module.dll','modules/hp_omen_module.dll','third_party/pawnio/SmbusPIIX4.bin','third_party/pawnio/source-0.2.11.zip','LICENSE','THIRD_PARTY_NOTICES.md','PORTABLE_README.txt','profiles/fixture.json','components/fixture.json','platforms/qwindows.dll','imageformats/qjpeg.dll','imageformats/qsvg.dll','third_party/licenses/fixture.txt')) {
+    foreach ($name in @('msi_mystic_light.exe','lighting_service_host.exe','Qt6Core.dll','Qt6Gui.dll','Qt6Widgets.dll','Qt6Svg.dll','Qt6Network.dll','hidapi.dll','modules/msi_gen1_module.dll','modules/peripherals_module.dll','modules/auxiliary_module.dll','modules/asrock_polychrome_module.dll','modules/hp_omen_module.dll','third_party/pawnio/SmbusPIIX4.bin','third_party/pawnio/source-0.2.11.zip','third_party/pawnio/PawnIO_setup.exe','LICENSE','THIRD_PARTY_NOTICES.md','PORTABLE_README.txt','profiles/fixture.json','components/fixture.json','platforms/qwindows.dll','imageformats/qjpeg.dll','imageformats/qsvg.dll','third_party/licenses/fixture.txt')) {
         $path=Join-Path $fixture $name
         New-Item -ItemType Directory -Force -Path (Split-Path $path -Parent) | Out-Null
         [IO.File]::WriteAllText($path,'offline plan fixture')

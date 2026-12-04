@@ -11,7 +11,7 @@ if(MSVC)
 endif()
 
 # 6.8 is the version local builds and CI use; older ones are not tested (CodeRabbit PR #10: 125 % icons on Qt 6.2).
-find_package(Qt6 6.8 REQUIRED COMPONENTS Core Widgets Test Svg Network)
+find_package(Qt6 6.8 REQUIRED COMPONENTS Core Widgets Test Svg Network ShaderTools)
 find_package(Threads REQUIRED)
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 find_package(hidapi REQUIRED)
@@ -46,13 +46,6 @@ add_library(peripherals_module MODULE modules/peripherals/PeripheralModule.cpp
 target_include_directories(peripherals_module PRIVATE src)
 target_link_libraries(peripherals_module PRIVATE Qt6::Core)
 set_target_properties(peripherals_module PROPERTIES
-    LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/$<CONFIG>/modules"
-    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/$<CONFIG>/modules")
-add_library(lenovo_motherboard_module MODULE modules/lenovo-motherboard/LenovoMotherboardModule.cpp
-    src/protocol/LenovoMotherboardProtocol.cpp)
-target_include_directories(lenovo_motherboard_module PRIVATE src)
-target_link_libraries(lenovo_motherboard_module PRIVATE Qt6::Core msi_protocol)
-set_target_properties(lenovo_motherboard_module PROPERTIES
     LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/$<CONFIG>/modules"
     RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/$<CONFIG>/modules")
 add_library(auxiliary_module MODULE modules/auxiliary/AuxiliaryModule.cpp)
@@ -95,7 +88,8 @@ endforeach()
 
 file(GLOB peripheral_profiles CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/profiles/*-*.json")
 foreach(profile IN LISTS peripheral_profiles)
-    if(profile MATCHES "msi-mpg")
+    # Only the owner profile is generated separately below; other MPG profiles belong in this loop.
+    if(profile STREQUAL "${CMAKE_CURRENT_SOURCE_DIR}/profiles/msi-mpg-b850-edge-ti-wifi.json")
         continue()
     endif()
     get_filename_component(profile_name "${profile}" NAME)
@@ -114,9 +108,19 @@ if(WIN32)
     target_link_libraries(lighting_startup PRIVATE user32 advapi32 shell32 tdh cfgmgr32)
 endif()
 
-add_library(lighting_editor src/editor/HardwareArtwork.cpp src/editor/LegacyHardware.cpp src/editor/HardwarePicker.cpp src/editor/StudioWidgets.cpp src/editor/ColorPicker.cpp src/editor/AppSession.cpp src/editor/ChannelAssignment.cpp src/editor/ChannelEditor.cpp src/editor/ComponentDraft.cpp src/editor/ComponentCanvas.cpp src/editor/ComponentEditorPage.cpp src/editor/EffectRenderer.cpp src/editor/LightingDocument.cpp src/editor/LightingCanvas.cpp src/editor/LightingWindow.cpp)
+add_library(lighting_editor src/editor/HardwareArtwork.cpp src/editor/LegacyHardware.cpp src/editor/HardwarePicker.cpp src/editor/UntestedHardware.cpp src/editor/StudioWidgets.cpp src/editor/ColorPicker.cpp src/editor/AppSession.cpp src/editor/ChannelAssignment.cpp src/editor/ChannelEditor.cpp src/editor/ComponentDraft.cpp src/editor/ComponentCanvas.cpp src/editor/ComponentEditorPage.cpp src/editor/EffectRenderer.cpp src/editor/GpuComposer.cpp src/editor/GpuSurface.cpp src/editor/PerformanceReadout.cpp src/editor/LightingDocument.cpp src/editor/LightingCanvas.cpp src/editor/LightingWindow.cpp)
 target_include_directories(lighting_editor PUBLIC src)
 target_link_libraries(lighting_editor PUBLIC lighting_modules Qt6::Widgets Qt6::Svg)
+# The QRhi headers belong to Gui's private API (no binary compatibility between Qt versions). Shaders compile at build time.
+target_link_libraries(lighting_editor PRIVATE Qt6::GuiPrivate)
+# Compiling effect.frag takes Direct3D 0.7 s when the preview opens (measured 2026-12-01). With the Windows SDK's fxc at hand it
+# is done here instead; without it the program still works.
+find_program(FXC_EXECUTABLE fxc)
+if(FXC_EXECUTABLE)
+    set(SHADER_PRECOMPILE PRECOMPILE)
+endif()
+qt_add_shaders(lighting_editor lighting_shaders PREFIX "/shaders" BASE "assets/shaders" GLSL "150,310 es" HLSL 50 MSL 12 ${SHADER_PRECOMPILE}
+    FILES assets/shaders/effect.vert assets/shaders/effect.frag assets/shaders/led.vert assets/shaders/led.frag assets/shaders/light.vert assets/shaders/light.frag)
 qt_add_resources(HARDWARE_RESOURCES assets/hardware/hardware.qrc assets/branding/branding.qrc assets/icons/icons.qrc)
 target_sources(lighting_editor PRIVATE ${HARDWARE_RESOURCES})
 
@@ -146,12 +150,12 @@ if(WIN32)
         COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_RUNTIME_DLLS:lighting_service_host> $<TARGET_FILE_DIR:lighting_service_host>
         COMMAND_EXPAND_LISTS)
 endif()
-add_dependencies(lighting_service_host msi_gen1_module peripherals_module auxiliary_module asrock_polychrome_module lenovo_motherboard_module hp_omen_module gigabyte_fusion2_module)
+add_dependencies(lighting_service_host msi_gen1_module peripherals_module auxiliary_module asrock_polychrome_module hp_omen_module gigabyte_fusion2_module)
 
 add_executable(msi_mystic_light src/main.cpp src/service/ServicePanel.cpp)
 set_target_properties(msi_mystic_light PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/$<CONFIG>")
 target_link_libraries(msi_mystic_light PRIVATE Qt6::Widgets lighting_modules msi_hid lighting_startup lighting_editor lighting_output_ui lighting_service)
-add_dependencies(msi_mystic_light msi_gen1_module peripherals_module auxiliary_module asrock_polychrome_module lenovo_motherboard_module hp_omen_module gigabyte_fusion2_module)
+add_dependencies(msi_mystic_light msi_gen1_module peripherals_module auxiliary_module asrock_polychrome_module hp_omen_module gigabyte_fusion2_module)
 if(WIN32)
     target_sources(msi_mystic_light PRIVATE src/app.rc)
     # The resource scanner tracks #include only, not ICON files: rebuild app.rc when the icon changes.

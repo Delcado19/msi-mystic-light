@@ -13,7 +13,7 @@ This is the proprietary (non-QMK) ISO keyboard, sold as AK35I V4 / AK35I V4 Tri-
 Implementation status (2026-11-26): Phase A done offline. Encoder and ACK check
 (`src/protocol/AjazzAk35iV4Protocol.*`, test `ajazz_ak35i_v4_protocol`), scripted fake HID, driver branch in
 `lighting.peripherals` (API 3), profile `profiles/experimental/ajazz-ak35i-v4.json`, 105-key component,
-dry-run review gate. Model selection (D1): Edit > Settings "AJAZZ AK35I V4 keyboard (experimental, I own
+dry-run review gate. Model selection (D1): File > Settings "AJAZZ AK35I V4 keyboard (experimental, I own
 this exact model)", default off, takes effect after a restart; the editor loads the experimental profile
 only then. The service always loads it (it runs as LocalSystem and cannot read the editor setting) and
 drives only channels a project assigns (test `experimentalProfileInactiveByDefault`).

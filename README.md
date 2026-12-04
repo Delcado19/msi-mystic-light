@@ -34,15 +34,33 @@ to add a device). No vendor RGB application is required for any of these:
 
 | Module | Devices | Hardware-confirmed? |
 | --- | --- | --- |
-| `msi.gen1` | MSI mainboard JARGB headers (e.g. MPG B850 Edge TI) | Yes |
+| `msi.gen1` | MSI MPG B850 EDGE TI WIFI (MS-7E62) JARGB headers | Yes |
+| `msi.gen1` | 75 further MSI boards of the same protocol family, only after opt-in (see below) | No |
 | auxiliary backends | MSI I/O shield, Gigabyte AERO OC (NVAPI), ADATA XPG RAM (via PawnIO) | Yes |
 | `lighting.peripherals` | Roccat Vulcan 100/120 Aimo, Roccat Kone Aimo, Razer Basilisk V3, SteelSeries Apex 3 | Not yet |
-| `asrock.polychrome-usb` | ASRock Polychrome USB motherboards | Not yet |
-| `lenovo.motherboard` | Lenovo motherboard RGB | Not yet |
+| `asrock.polychrome-usb` | ASRock Polychrome USB motherboards (profile hidden, not shipped; see below) | Not yet |
 | `hp.omen30l` | HP Omen 30L | Not yet |
 
+Lighting Studio only supports devices that can play its effects live. Boards that only offer
+a fixed set of built-in effects are out of scope: their vendor software already covers that
+(owner decision 2026-12-02). The Lenovo motherboard module was removed for this reason; the
+ASRock Polychrome module stays in the source tree, but its profile is no longer shipped until a
+live (Direct) output path exists.
+
 "Hardware-confirmed" means the owner has observed real output on that device; everything else
-is implemented and covered by software tests only. See [release notes](docs/RELEASE_NOTES_0.1.0.md)
+is implemented and covered by software tests only.
+
+### ⚠️ Untested hardware
+
+Profiles marked `"untested": true` were derived from other projects' data and never checked on
+real hardware. Lighting Studio does not detect such a device until you enable it in
+**File > Untested hardware...** and confirm a warning. Enabling it alone sends nothing; data is
+sent only once you attach parts to the device and output runs.
+
+**Use untested profiles at your own risk.** Wrong data can disturb the lighting or, in the worst
+case, damage the lighting controller. The software is provided without warranty (see
+[LICENSE](LICENSE), GPL-2.0-or-later, sections 11 and 12), and the authors accept no liability for
+any damage. See [release notes](docs/RELEASE_NOTES_0.1.0.md)
 for the detailed, current qualification status and limits.
 
 ## Getting started
@@ -65,7 +83,7 @@ The binaries are currently unsigned (no SignPath or code-signing claim).
 
 ## Building from source
 
-Requires an x64 Visual Studio developer prompt, CMake, Ninja, a Qt 6.8+ installation
+Requires an x64 Visual Studio developer prompt, CMake, Ninja, a Qt 6.8+ installation with the Shader Tools module
 (Widgets, Svg, Network, Test; see `CMakeLists.txt`), and hidapi.
 
 ```bat
@@ -85,8 +103,9 @@ The build also needs matching Release and Debug WebP image-format plugins
 (`qwebp(d).dll`). If your Qt install already includes the ImageFormats addon, nothing further
 is needed; otherwise run `tools/build-webp.ps1` once to build them from the pinned Qt
 ImageFormats source — see [third-party notices](THIRD_PARTY_NOTICES.md) for details. RAM
-lighting additionally needs the separately installed official [PawnIO](https://pawnio.eu) 2.x
-runtime; see `third_party/pawnio/README.md`.
+lighting additionally needs the official [PawnIO](https://pawnio.eu) 2.x runtime; the service
+installer installs the bundled official PawnIO 2.2.0 installer when it is missing, the portable app
+needs it installed separately. See `third_party/pawnio/README.md`.
 
 `.github/workflows/ci.yml` builds the project and runs the full hardware-free CTest suite on
 every push; see [`CONTINUE.md`](CONTINUE.md) for current implementation status and the

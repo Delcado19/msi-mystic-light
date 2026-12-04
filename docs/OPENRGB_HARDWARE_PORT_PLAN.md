@@ -102,7 +102,10 @@ thing that caused the `FeaturePacket_PerLED_761`/`761`-probe bug.
 
 Ported as `modules/asrock-polychrome` (`asrock.polychrome-usb`, API 3),
 protocol in `src/protocol/AsrockPolychromeProtocol.{h,cpp}`, profile
-`profiles/asrock-polychrome-usb.json`, tests in
+`profiles/asrock-polychrome-usb.json` (moved to
+`modules/asrock-polychrome/asrock-polychrome-usb.json` on 2026-12-02 and no
+longer shipped: native-only devices are out of scope, see HARDWARE_MODULES.md),
+tests in
 `tests/modules/test_asrock_polychrome.cpp` (ctest `asrock_polychrome`, all
 green; `driver_modules`, `app_scaffold`, `components`, `peripheral_reports`,
 `hid_backend` re-run clean afterward). The real app loads it:
@@ -143,7 +146,13 @@ unverified hardware (`HARDWARE_MODULES.md`: "Adding a profile is not
 evidence that the hardware has been tested"), gated behind the existing
 report-consent flow. Do not claim tested support in user-facing docs.
 
-## Lenovo motherboard — implemented (2026-10-29, same session)
+## Lenovo motherboard — implemented (2026-10-29), removed (2026-12-02)
+
+**Removed 2026-12-02** (owner decision): the board offers only built-in
+modes, its USB zones are not addressable (OpenRGB issue #2999), and devices
+that cannot play our effects live are out of scope. The record below is
+history; the files it names no longer exist.
+
 
 Ported as `modules/lenovo-motherboard` (`lenovo.motherboard`, API 1 —
 feature reports only, no read needed), protocol in

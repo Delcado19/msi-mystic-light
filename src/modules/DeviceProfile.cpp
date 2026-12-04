@@ -37,6 +37,10 @@ DeviceProfile DeviceProfile::fromJson(const QJsonObject& json)
     profile.name = text(json, "name");
     if (!json.value("match").isObject()) throw std::invalid_argument("Missing match object");
     profile.match = json.value("match").toObject();
+    if (json.contains("untested")) {
+        if (!json.value("untested").isBool()) throw std::invalid_argument("Invalid untested flag");
+        profile.untested = json.value("untested").toBool();
+    }
     const QSet<QString> matchKeys{"vendorId", "productId", "usagePage", "usage",
         "interfaceNumber", "boardManufacturer", "boardModel", "transport", "endpoint"};
     // A misspelled selector must not silently broaden a hardware match.

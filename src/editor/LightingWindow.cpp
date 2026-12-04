@@ -1,5 +1,6 @@
 #include "ParameterSpinBox.h"
 #include "LightingWindow.h"
+#include "PerformanceReadout.h"
 #include "HardwareArtwork.h"
 #include "SnapGrid.h"
 #include "components/ComponentLibrary.h"
@@ -14,6 +15,7 @@
 #include <QAbstractSpinBox>
 #include <QScreen>
 #include "HardwarePicker.h"
+#include "UntestedHardware.h"
 #include "LegacyHardware.h"
 #include <QStandardPaths>
 #include <QDir>
@@ -55,6 +57,7 @@
 #include <QMessageBox>
 #include <QPainter>
 #include <QPushButton>
+#include <QScopeGuard>
 #include <QSignalBlocker>
 #include <QScrollArea>
 #include <QScrollBar>
@@ -81,7 +84,7 @@
 
 namespace {
 // R3: shared LED outputs and Header settings redesign. R4: aligned rows, Space panning, layers-only drawing options, logo right, auto-fit follows edits. R5: saved layouts no longer move the logo left; undistorted effect area covering all housings; numbered keys. R6: menu cleanup, one unit per wheel notch, trimmed larger logo. R7: audit fixes (PawnIO path, HID padding, Apex 3, service idle, resume reconnect, installer). R9: identify flash, shared-aware LED counts, LED column and component ranges. R10: service survives hung device opens, conflict dialog checks every discovered device. R11: UAC stop per process, outputs reinitialized after a conflict stop. R12: CodeRabbit review fixes (probe-gated opening, physical device match, installer results). R13: exited family members count as stopped. R14: scan deadline, stale writer filter. R15: 12 s scan deadline, stale scan results rejected. R16: gray stops take a hue, live drag output, menus only where they act, sorted effect library. R17: edits stream during a drag without a rescan, Tools hidden in Devices, effect categories as submenus. R18: canvas drags stream live, menus show only what acts in the current view. R19: no 5 s rescan while all outputs run, output stalls logged. R20: presence check off the output thread (150 ms LED freeze each second). R21: uninstaller backs up user files, never kills the editor. R22: tray icon and name, Layout menu without Add components. R23: product name Lighting Studio for settings and session data. R24: CodeRabbit fixes for PR #3, picker keeps the color on an outside click, Return applies.
-constexpr auto studioBuildId="GS-06-R58";
+constexpr auto studioBuildId="GS-06-R74";
 void setEffectControlRange(QDoubleSpinBox* field,double minimum,double maximum,double current)
 {
     // Keep legacy values visible without rewriting projects; sliders use only the practical range.
@@ -106,6 +109,7 @@ QPair<double,double> practicalEffectRange(const EffectParameter& parameter,Effec
     if(id=="breathe" || id=="cycleRate" || id=="trails") return {0,1};
     if(id=="particleCount" || id=="particleSpeed") return {parameter.minimum,200};
     if(id=="particleSize") return {1,20};
+    if(id=="particleGlow") return {0,40};
     return {parameter.minimum,parameter.maximum};
 }
 class PreviewDivider final : public QSplitterHandle {
@@ -398,7 +402,8 @@ LightingWindow::LightingWindow(ComponentCatalog catalog,
     editMenu->addAction(redo);
     editMenu->addSeparator();
     // Program settings, stored per user in QSettings and never in the project (owner request 2026-11-24).
-    auto* settingsAction=editMenu->addAction("Settings...");settingsAction->setObjectName("programSettings");
+    fileMenu->addSeparator();
+    auto* settingsAction=fileMenu->addAction("Settings...");settingsAction->setObjectName("programSettings");
     connect(settingsAction,&QAction::triggered,this,[this] {
         QDialog dialog(this);dialog.setWindowTitle("Settings");
         auto* form=new QFormLayout(&dialog);
@@ -414,6 +419,13 @@ LightingWindow::LightingWindow(ComponentCatalog catalog,
         ajazz->setChecked(QSettings().value("devices/ajazzAk35iV4",false).toBool());
         ajazz->setToolTip("Other AJAZZ keyboards use the same USB identity, so this profile is never chosen automatically.\nTakes effect after restarting Lighting Studio.");
         form->addRow("Keyboards",ajazz);
+        auto* gpuPreview=new QCheckBox("Draw the preview with the graphics card");gpuPreview->setObjectName("gpuPreviewSetting");
+        gpuPreview->setChecked(QSettings().value("editor/gpuPreview",true).toBool());
+        gpuPreview->setToolTip("Colors, gradients and patterns are computed there; shapes, particles and images come from the processor, one layer at a time.\nTakes effect after restarting Lighting Studio.");
+        form->addRow("Preview",gpuPreview);
+        auto* performance=new QCheckBox("Show performance in the status bar");performance->setObjectName("performanceReadoutSetting");
+        performance->setChecked(QSettings().value("editor/performanceReadout",false).toBool());
+        form->addRow(QString(),performance);
         auto* folderRow=new QWidget;auto* folderLayout=new QHBoxLayout(folderRow);folderLayout->setContentsMargins(0,0,0,0);
         auto* folderPath=new QLabel(componentFolder().isEmpty() ? QString("Not set yet (asked at the first save)") : QDir::toNativeSeparators(componentFolder()));
         folderPath->setObjectName("componentFolderSetting");folderPath->setTextInteractionFlags(Qt::TextSelectableByMouse);
@@ -431,7 +443,21 @@ LightingWindow::LightingWindow(ComponentCatalog catalog,
         QSettings().setValue("editor/disconnectedDevices",disconnected->currentData());
         QSettings().setValue("editor/showSplash",splash->isChecked());
         QSettings().setValue("devices/ajazzAk35iV4",ajazz->isChecked());
+        QSettings().setValue("editor/gpuPreview",gpuPreview->isChecked());
+        QSettings().setValue("editor/performanceReadout",performance->isChecked());
+        static_cast<PerformanceReadout*>(findChild<QLabel*>("previewPerformance"))->setRunning(performance->isChecked());
         refresh(); // A setting is not a document change, so nothing else repaints the canvases.
+    });
+    // Untested device profiles are detected only after an explicit opt-in with a warning (owner decision 2026-12-03).
+    auto* untestedAction=new QAction("Untested hardware...",this);untestedAction->setObjectName("untestedHardware");
+    fileMenu->insertAction(settingsAction,untestedAction); // Settings stays the last File entry
+    connect(untestedAction,&QAction::triggered,this,[this] {
+        const auto stored=QSettings().value(untestedHardwareSetting).toStringList();
+        UntestedHardwareDialog dialog(document_.profiles(),QSet<QString>(stored.cbegin(),stored.cend()),this);
+        if(dialog.exec()!=QDialog::Accepted) return;
+        const auto enabled=dialog.enabled(); QStringList ids(enabled.cbegin(),enabled.cend()); ids.sort();
+        QSettings().setValue(untestedHardwareSetting,ids);
+        if(scanned_) scanHeaders();
     });
     auto* toolbar = studioHeaderToolbar("History",this);addToolBar(toolbar); toolbar->setObjectName("historyToolbar");
     toolbar->setMovable(false);
@@ -456,6 +482,7 @@ LightingWindow::LightingWindow(ComponentCatalog catalog,
     effectsCanvas_ = new LightingCanvas(document_, LightingCanvas::Context::Effects);
     layoutCanvas_->setObjectName("layoutCanvas");
     effectsCanvas_->setObjectName("effectsCanvas");
+    if(QSettings().value("editor/gpuPreview",true).toBool()) { layoutCanvas_->enableGpu(); effectsCanvas_->enableGpu(); }
     auto wrapCanvas=[this](LightingCanvas* canvas) {
         auto* wrapper=new QWidget; auto* layout=new QVBoxLayout(wrapper);layout->setContentsMargins(0,0,0,0);layout->addWidget(canvas);
         // Effects must keep its tools and layers visible; only Layout offers canvas fullscreen.
@@ -858,16 +885,26 @@ LightingWindow::LightingWindow(ComponentCatalog catalog,
     outputStatus->setProperty("statusBadge",true);
     outputStatus->setAccessibleName("Device output status");statusBar()->addPermanentWidget(outputStatus);
     auto* previewStatus=new QLabel("Preview: stopped");previewStatus->setObjectName("previewPlaybackStatus");statusBar()->insertPermanentWidget(0,previewStatus);
+    auto* performance=new PerformanceReadout([this] {
+        return PerformanceReadout::Totals{layoutCanvas_->framesDrawn()+effectsCanvas_->framesDrawn(),
+            previewNanoseconds_+layoutCanvas_->drawingNanoseconds()+effectsCanvas_->drawingNanoseconds(),
+            (effectsCanvas_->isVisible() && effectsCanvas_->gpuActive()) || (layoutCanvas_->isVisible() && layoutCanvas_->gpuActive()) ? QString("GPU on") : QString("GPU off")};
+    });
+    statusBar()->insertPermanentWidget(0,performance); // left of the other badges: switching it on moves none of them
+    performance->setRunning(QSettings().value("editor/performanceReadout",false).toBool());
     connect(previewChannel_,&QComboBox::currentIndexChanged,this,&LightingWindow::updatePreview);
     connect(layoutCanvas_,&LightingCanvas::layoutPreviewChanged,this,[this] { emit previewFrameChanged(previewFrame_); });
-    auto* timer = new QTimer(this); timer->setTimerType(Qt::PreciseTimer); timer->setInterval(16);
+    auto* timer = new QTimer(this); timer->setTimerType(Qt::PreciseTimer); timer->setInterval(33);
     connect(playing_, &QPushButton::toggled, this, [this, timer](bool play) {
         updatePlaybackButton(playing_,play);
         findChild<QLabel*>("previewPlaybackStatus")->setText(play ? "Preview: playing" : "Preview: stopped");
         if (play) { playbackStart_ = previewTime_->value(); previewClock_.restart(); timer->start(); }
         else timer->stop();
     });
-    connect(timer, &QTimer::timeout, this, [this] {
+    connect(timer, &QTimer::timeout, this, [this, timer] {
+        // The service sends at most 30 frames a second, so the preview shows no more; only a drag follows the hand at
+        // 60 (2026-11-30: 60 all the time used 229-247 % of a core). setInterval restarts the timer, so only on a change.
+        if (const int wanted = QGuiApplication::mouseButtons() == Qt::NoButton ? 33 : 16; timer->interval() != wanted) timer->setInterval(wanted);
         previewTime_->setValue(std::min(86400.0, playbackStart_ + previewClock_.elapsed()/1000.0));
         if (previewTime_->value() >= 86400) playing_->setChecked(false);
     });
@@ -1178,9 +1215,9 @@ LightingWindow::LightingWindow(ComponentCatalog catalog,
          value->setKeyboardTracking(false); advanced_.append(value);
         const auto id=parameter.id;value->setProperty("defaultValue",EffectLayer{}.*parameter.member);
         value->setDisplayUnit(id=="trails" ? 1000 : id=="breathe" || id=="cycleRate" || id=="patternSpeed" ? 60 : id=="particleSpeed" ? .3 : 1,
-            id=="trails" ? " ms" : id=="breathe" || id=="cycleRate" || id=="particleSpeed" || id=="patternSpeed" ? " /min" : id=="driftX" || id=="driftY" ? " px/s" : id=="zoom" ? " %" : id=="warp" || id=="particleSize" ? " px" : "");
+            id=="trails" ? " ms" : id=="breathe" || id=="cycleRate" || id=="particleSpeed" || id=="patternSpeed" ? " /min" : id=="driftX" || id=="driftY" ? " px/s" : id=="zoom" ? " %" : id=="warp" || id=="particleSize" || id=="particleGlow" ? " px" : id=="particleSpiral" ? " °" : "");
         if(parameter.id=="breathe" || parameter.id=="cycleRate")value->setProperty("slowRange",true);
-        const bool primary=parameter.id=="particleCount" || parameter.id=="particleSpeed" || parameter.id=="particleSize";
+        const bool primary=parameter.id=="particleCount" || parameter.id=="particleSpeed" || parameter.id=="particleSize" || parameter.id=="particleGlow" || parameter.id=="particleSpiral";
         if (id.startsWith("chase")) {
             value->setDecimals(id=="chaseSpeed" ? 1 : 0);
             if (id=="chaseReverse") {
@@ -1254,8 +1291,9 @@ LightingWindow::LightingWindow(ComponentCatalog catalog,
         updateLayer("Link mask",[=](auto& layer) { layer.maskLinked = linked; });
     });
     auto* clipToFrame=new QCheckBox("Limit source to its frame");clipToFrame->setObjectName("clipToFrame");
-    clipToFrame->setToolTip("Draw a pattern only inside its frame. Off: the pattern fills the canvas, so rotation never shows edges.");
-    appearanceControls->addWidget(clipToFrame);
+    clipToFrame->setToolTip("Draw this source only inside its frame. Off: it can extend past the frame and continues across the canvas edges.");
+    // A row under Blend mode: same place for every source that supports it (Impeccable critique, owner 2026-12-02).
+    form->addRow(QString(),clipToFrame);
     connect(clipToFrame,&QCheckBox::toggled,this,[this](bool clip) { updateLayer("Limit to frame",[=](auto& layer) { layer.clipToFrame = clip; }); });
     cropControls_ = new QWidget; auto* cropForm = new QGridLayout(cropControls_);
     cropForm->setContentsMargins(0,0,0,0);
@@ -1725,6 +1763,8 @@ LightingWindow::LightingWindow(ComponentCatalog catalog,
     auto* remove=editMenu->addAction("Delete selection");remove->setObjectName("deleteSelection");
     // Canvas edits are offered only where they act: in Design with a selection (owner report and final review 2026-11-17).
     connect(tabs_,&QTabWidget::currentChanged,this,[this](int){refreshToolOptions();});
+    // A canvas that becomes visible needs the frame skipped on Devices; queued, because it is not shown yet here.
+    connect(tabs_,&QTabWidget::currentChanged,this,[this](int){if(frameStale_)updatePreview();},Qt::QueuedConnection);
     connect(remove,&QAction::triggered,this,[this]{if(tabs_->currentIndex()<2)(tabs_->currentIndex()==0 ? layoutCanvas_ : effectsCanvas_)->deleteSelection();});
     auto* rename=new QAction("Rename",this);rename->setObjectName("renameLayer");connect(rename,&QAction::triggered,this,[this]{if(layers_->currentItem())layers_->editItem(layers_->currentItem(),0);});
     auto* visibility=new QAction("Show / hide",this);visibility->setObjectName("toggleLayerVisibility");connect(visibility,&QAction::triggered,this,[this]{
@@ -1764,6 +1804,7 @@ LightingWindow::LightingWindow(ComponentCatalog catalog,
     connect(effectComponents,&QAction::toggled,this,[this](bool on){effectsCanvas_->setEditorView(true,on);});
     effectsCanvas_->setEditorView(true,effectComponents->isChecked());
     auto* split=viewMenu->addAction("Show separate hardware preview");split->setObjectName("splitHardwarePreview");split->setCheckable(true);
+    connect(split,&QAction::toggled,this,[this]{if(frameStale_)updatePreview();},Qt::QueuedConnection);
     connect(split,&QAction::toggled,this,[this,effectWorkspace,livePanel](bool on){
         livePanel->setVisible(on && !document_.state().placements.isEmpty());
         if(on)effectWorkspace->setSizes({480,260});
@@ -1990,7 +2031,7 @@ void LightingWindow::updateLayer(const QString& label, const std::function<void(
 void LightingWindow::restoreLegacyHardware(const QString& path)
 {
     try {
-        const auto notes=importLegacyHardware(document_,path,scan_());
+        const auto notes=importLegacyHardware(document_,path,detectable(scan_()));
         findChild<QLabel*>("hardwareStatus")->setText(notes.join("\n"));
         statusBar()->showMessage(notes.first(),15000);
     } catch(const std::exception& error) { findChild<QLabel*>("hardwareStatus")->setText("Restore failed: "+QString::fromUtf8(error.what())); }
@@ -2001,15 +2042,29 @@ void LightingWindow::hardwareChanged()
     if(scanned_) rescan_->start();
 }
 
+QVector<ProfileCandidate> LightingWindow::detectable(QVector<ProfileCandidate> candidates) const
+{
+    // The service also reports devices of experimental profiles this editor has not opted into.
+    // Untested profiles count only when enabled in File > Untested hardware, or when the project already uses
+    // that device: hiding it would break the saved setup, and the service drives it anyway (owner 2026-12-03).
+    const auto enabledUntested=QSettings().value(untestedHardwareSetting).toStringList();
+    candidates.removeIf([this,&enabledUntested](const ProfileCandidate& candidate) {
+        const auto profile=std::find_if(document_.profiles().cbegin(),document_.profiles().cend(),[&](const DeviceProfile& p){return p.id==candidate.profileId;});
+        if(profile==document_.profiles().cend()) return true;
+        if(!profile->untested || enabledUntested.contains(profile->id)) return false;
+        return std::none_of(document_.state().assignments.cbegin(),document_.state().assignments.cend(),[&](const ChannelAssignment& a) {
+            // By profile, not path: the move handling in scanHeaders must still see a board found at another port.
+            return a.profileId==candidate.profileId && !a.endpoint.startsWith("offline:");
+        });
+    });
+    return candidates;
+}
+
 void LightingWindow::scanHeaders()
 {
     scanned_=true;
     try {
-        discovered_=scan_();
-        // The service also reports devices of experimental profiles this editor has not opted into.
-        discovered_.removeIf([this](const ProfileCandidate& candidate) {
-            return std::none_of(document_.profiles().cbegin(),document_.profiles().cend(),[&](const DeviceProfile& profile){return profile.id==candidate.profileId;});
-        });
+        discovered_=detectable(scan_());
         // Without its own serial number a USB device gets another path at another port. If exactly one is missing and
         // exactly one of the same kind is new, it is that device: keep its setup (owner decision 2026-11-30). Must run
         // before the loop below, which would add a second, default setup for the new path.
@@ -2036,7 +2091,8 @@ void LightingWindow::scanHeaders()
                 bool configured=false;
                 for(const auto& assignment:document_.state().assignments) if(assignment.endpoint==candidate.device.path && assignment.channelId==channel.id) configured=true;
                 const auto componentId=channel.address.value("componentId").toString();
-                if(configured || (!dedicated && channel.id!="IOShield")) continue;
+                // Never for an untested board: enabling it must not send anything until the user attaches parts.
+                if(configured || profile.untested || (!dedicated && channel.id!="IOShield")) continue;
                 if(!document_.catalog().contains(componentId) && document_.installedCatalog().contains(componentId))
                     document_.defineComponent(document_.installedCatalog()[componentId]);
                 if(!document_.catalog().contains(componentId)) continue;
@@ -2365,7 +2421,7 @@ void LightingWindow::reportComponentIssues()
     const auto read=readComponentFolder(componentFolder(),document_.installedCatalog());
     if(read.issues.isEmpty()) return;
     if(read.issues.size()==1 && read.issues.first().reason=="folder not found") {
-        statusBar()->showMessage("Component folder not found: "+QDir::toNativeSeparators(componentFolder())+". Choose another one in Edit > Settings.",15000);
+        statusBar()->showMessage("Component folder not found: "+QDir::toNativeSeparators(componentFolder())+". Choose another one in File > Settings.",15000);
         return;
     }
     QStringList parts; for(const auto& issue:read.issues) parts.append(issue.file+" ("+issue.reason+")");
@@ -2633,19 +2689,30 @@ void LightingWindow::setOutputState(const QString& state)
 double LightingWindow::previewSeconds() const { return previewTime_->value(); }
 void LightingWindow::updatePreview()
 {
+    QElapsedTimer timer; timer.start();
+    const auto spent=qScopeGuard([&] { previewNanoseconds_+=timer.nsecsElapsed(); });
     const auto seconds=previewTime_->value(); auto channel=previewChannel_->currentData().toUuid();
     bool found=false; for(const auto& assignment:document_.state().assignments) if(assignment.id==channel && assignment.software) found=true;
     if(!found) channel={};
-    previewFrame_=document_.render(seconds); // Canonical global composition for default-clock output channels.
-    const auto displayed=channel.isNull() ? previewFrame_ : document_.renderForChannel(channel,seconds);
-    const double localTime=channel.isNull() ? seconds : document_.channelTime(channel,seconds);
-    layoutCanvas_->setPreviewFrame(displayed,seconds,channel); effectsCanvas_->setPreviewFrame(displayed,localTime,channel,seconds); hardwarePreview_->setPreviewFrame(previewFrame_,seconds,channel);
+    // Only a connected part gets its color from its channel; a loose one samples the frame.
+    const auto selection=layoutCanvas_->selection();
+    const bool loose=std::none_of(document_.state().assignments.cbegin(),document_.state().assignments.cend(),[&](const auto& assignment){return assignment.placements.contains(selection);});
+    // The graphics card shows every visible canvas and nobody else looks at the picture: it is not computed at all.
+    bool gpu=!previewFrameNeeded_ && channel.isNull() && !hardwarePreview_->isVisible() && (layoutCanvas_->isVisible() || effectsCanvas_->isVisible());
+    for(auto* canvas:{layoutCanvas_,effectsCanvas_}) gpu=gpu && (!canvas->isVisible() || canvas->showGpuFrame(seconds));
+    frameStale_=gpu || (!previewFrameNeeded_ && !layoutCanvas_->isVisible() && !effectsCanvas_->isVisible() && !hardwarePreview_->isVisible() && (selection.isNull() || !loose));
+    if(!frameStale_) {
+        previewFrame_=document_.render(seconds); // Canonical global composition for default-clock output channels.
+        const auto displayed=channel.isNull() ? previewFrame_ : document_.renderForChannel(channel,seconds);
+        const double localTime=channel.isNull() ? seconds : document_.channelTime(channel,seconds);
+        layoutCanvas_->setPreviewFrame(displayed,seconds,channel); effectsCanvas_->setPreviewFrame(displayed,localTime,channel,seconds); hardwarePreview_->setPreviewFrame(previewFrame_,seconds,channel);
+    }
     if (tabs_->currentIndex()==2) {
         auto* thumbnail=findChild<QLabel*>("deviceComponentPreview");
         bool shown=false;
         for (const auto& placement : document_.state().placements) if (placement.id==layoutCanvas_->selection()) {
             const auto& definition=document_.catalog()[placement.componentId];
-            const auto colors=document_.previewComponentColors(previewFrame_,seconds).value(placement.id);
+            const auto colors=(frameStale_ ? document_.previewComponentColors(seconds) : document_.previewComponentColors(previewFrame_,seconds)).value(placement.id);
             // shortcut: re-rendered on the next preview tick only, so a resize while paused keeps the old size.
             const QSize area=thumbnail->size().expandedTo({176,110});
             const qreal ratio=thumbnail->devicePixelRatioF();
@@ -2686,7 +2753,7 @@ void LightingWindow::updatePreview()
         }
         if (!shown) thumbnail->clear();
     }
-    emit previewFrameChanged(previewFrame_);
+    if(!frameStale_) emit previewFrameChanged(previewFrame_);
 }
 
 void LightingWindow::flashComponent(const QUuid& placement)
@@ -2889,7 +2956,13 @@ void LightingWindow::refreshProperties()
         animation_[2]->setEnabled(selected->effect!=EffectKind::Image && selected->effect!=EffectKind::Paint);
         const QSignalBlocker blockLink(maskLinked_), blockCycle(colorCycle_);
         maskLinked_->setChecked(selected->maskLinked);
-        {auto* clip=findChild<QCheckBox*>("clipToFrame");const QSignalBlocker block(clip);clip->setChecked(selected->clipToFrame);clip->setVisible(isGradient(selected->effect));}
+        {auto* clip=findChild<QCheckBox*>("clipToFrame");const QSignalBlocker block(clip);
+            // Images are always cut to their frame: the row stays, checked and greyed out, so the card below does not move
+            // (owner 2026-12-02).
+            const bool image=selected->effect==EffectKind::Image;
+            clip->setChecked(image || selected->clipToFrame); clip->setEnabled(!image);
+            clip->setToolTip(image ? "Images always stay inside their frame." : "Draw this source only inside its frame. Off: it can extend past the frame and continues across the canvas edges.");
+            for(auto* rows:findChildren<QFormLayout*>()) if(rows->indexOf(clip)>=0) rows->setRowVisible(clip,image || canClipToFrame(selected->effect));}
         colorCycle_->setStops(selected->colorCycle,selected->colorCyclePositions);
         const auto stops=selected->gradientColors.isEmpty() ? QVector<QColor>{selected->color,selected->secondaryColor} : selected->gradientColors;
         gradientColors_->setStops(stops,selected->gradientPositions); effectsCanvas_->setGradientStops(stops,selected->gradientPositions);
@@ -2910,7 +2983,7 @@ void LightingWindow::refreshProperties()
                 if(auto* field=qobject_cast<QWidget*>(advanced_[i]->property("visibilityContainer").value<QObject*>())) {field->setToolTip(help);for(auto* slider:field->findChildren<QSlider*>())slider->setToolTip(help);}
                 if(auto* labelWidget=qobject_cast<QLabel*>(advanced_[i]->property("parameterLabel").value<QObject*>())) {labelWidget->setText(label);labelWidget->setToolTip(help);}
             }
-            advanced_[i]->setProperty("defaultValue",id=="patternSpeed" ? defaults.patternSpeed : id=="particleCount" ? defaults.particleCount : id=="patternSites" ? defaults.patternSites : EffectLayer{}.*(parameters[i].member));
+            advanced_[i]->setProperty("defaultValue",id=="patternSpeed" ? defaults.patternSpeed : id=="particleCount" ? defaults.particleCount : id=="patternSites" ? defaults.patternSites : id=="particleGlow" && canGlow(selected->effect) ? newParticleGlow : EffectLayer{}.*(parameters[i].member));
             if(id=="particleCount" || id=="particleSpeed" || id=="particleSize") {
                 const QString label=selected->effect==EffectKind::Lightning ? (id=="particleCount" ? "Bolt count" : id=="particleSpeed" ? "Flash rate" : "Bolt width") : parameters[i].label;
                 if(auto* widget=qobject_cast<QLabel*>(advanced_[i]->property("parameterLabel").value<QObject*>()))widget->setText(label);
@@ -2922,7 +2995,7 @@ void LightingWindow::refreshProperties()
                 if(auto* label=qobject_cast<QLabel*>(advanced_[i]->property("parameterLabel").value<QObject*>())){label->setText(text);label->setToolTip(help);}
                 if(auto* field=qobject_cast<QWidget*>(advanced_[i]->property("visibilityContainer").value<QObject*>())){field->setToolTip(help);for(auto* slider:field->findChildren<QSlider*>())slider->setToolTip(help);}
             }
-            bool show = !particle || isParticle(selected->effect);
+            bool show = !particle || (id=="particleGlow" ? canGlow(selected->effect) : id=="particleSpiral" ? selected->effect==EffectKind::Starfield : isParticle(selected->effect));
             if(id.startsWith("pattern") || id=="fillOrder") {
                 const bool wave=selected->effect==EffectKind::SineWave || selected->effect==EffectKind::Dna;
                 const bool voronoi=selected->effect==EffectKind::Voronoi,fire=selected->effect==EffectKind::Fireplace;

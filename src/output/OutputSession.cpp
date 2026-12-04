@@ -74,6 +74,12 @@ QVector<OutputFrame> prepareOutput(const LightingDocument& document, const QImag
     return buildFrames(document, &sampled);
 }
 
+QVector<OutputFrame> prepareOutput(const LightingDocument& document, double seconds, const QVector<ComponentPlacement>* placements)
+{
+    const auto sampled = document.sampleChannels(seconds,placements);
+    return buildFrames(document, &sampled);
+}
+
 QVector<OutputFrame> outputScope(const LightingDocument& document)
 {
     // Status and channel commands only need keys; sampling a blank frame still rendered every clocked or

@@ -90,7 +90,7 @@ void writeLibrary(const QString& folder, const ComponentCatalog& components)
 std::string lockFailure(const QLockFile& lock)
 {
     return lock.error() == QLockFile::PermissionError
-        ? "Your component folder is not writable. Choose another one in Edit > Settings."
+        ? "Your component folder is not writable. Choose another one in File > Settings."
         : "Custom component library is busy";
 }
 
@@ -98,7 +98,7 @@ std::string lockFailure(const QLockFile& lock)
 QString libraryLock(const QString& folder)
 {
     if (!QDir().mkpath(folder))
-        throw std::runtime_error(("Cannot create the component folder " + QDir::toNativeSeparators(folder) + ". Choose another one in Edit > Settings.").toStdString());
+        throw std::runtime_error(("Cannot create the component folder " + QDir::toNativeSeparators(folder) + ". Choose another one in File > Settings.").toStdString());
     return QDir(folder).filePath(".library.lock");
 }
 
@@ -128,7 +128,7 @@ QString reconcileDefinition(ComponentDefinition definition, const ComponentCatal
 }
 
 QImage composeLighting(const QVector<EffectLayer>& layers, double seconds, const QUuid& channel,
-                       const QVector<QPoint>* addresses = nullptr);
+                       const QVector<QPoint>* addresses = nullptr, bool pointRendering = false);
 
 QColor identifyColor(const QColor& color)
 {
@@ -230,7 +230,9 @@ static EffectLayer makeSource(EffectKind effect,const QUuid& parent={})
     layer.effect = effect;
     const auto& definition=effectDefinition(effect);
     layer.name = definition.label;layer.patternSpeed=definition.patternSpeed;layer.particleCount=definition.particleCount;layer.patternSites=definition.patternSites;
-    if (isGradient(effect) || effect==EffectKind::Fireworks || effect==EffectKind::Lightning || effect==EffectKind::Starfield) layer.extent = LightingDocument::canvasSize();
+    if (isGradient(effect)) layer.extent = LightingDocument::canvasSize();
+    // Particles cover the canvas anyway; a small frame keeps its corners and rotation handle easy to grab (owner 2026-12-02).
+    if (isParticle(effect)) layer.extent = {120,120};
     if(isPattern(effect)) { layer.gradientColors={QColor("#42d9ff"),QColor("#c65cff"),QColor("#050810")}; layer.secondaryColor=layer.gradientColors.last(); }
     if(effect==EffectKind::Aurora) layer.gradientColors={QColor("#30ffc2"),QColor("#715cff"),QColor("#020515")};
     if(effect==EffectKind::LavaLamp) layer.gradientColors={QColor("#100822"),QColor("#d83980"),QColor("#ffc474")};
@@ -241,6 +243,14 @@ static EffectLayer makeSource(EffectKind effect,const QUuid& parent={})
     if(effect==EffectKind::Lightning) {layer.color=QColor("#7e9dff");layer.secondaryColor=Qt::white;}
     if(effect==EffectKind::Starfield) {layer.color=QColor("#e5f0ff");layer.secondaryColor=QColor("#6b8fd9");}
     if(effect==EffectKind::Fireworks) {layer.color=QColor("#ffd36b");layer.secondaryColor=QColor("#ff4f70");}
+    if(canGlow(effect)) {
+        layer.particleGlow=newParticleGlow;
+        layer.gradientColors=effect==EffectKind::Starfield ? QVector<QColor>{QColor("#0818a0"),QColor("#5a1cff"),QColor("#d02cff"),QColor("#20d0ff"),QColor("#ffffff")}
+            : effect==EffectKind::Rain ? QVector<QColor>{QColor("#1b3cff"),QColor("#20d0ff"),QColor("#b8fff2")}
+            : effect==EffectKind::Orbit ? QVector<QColor>{QColor("#ff2f6e"),QColor("#ff9a3c"),QColor("#8a3cff")}
+            : effect==EffectKind::Fireflies ? QVector<QColor>{QColor("#37ff7a"),QColor("#d8ff3c"),QColor("#ffc23c")}
+            : QVector<QColor>{QColor("#ffffff"),QColor("#ffe078"),QColor("#ff5a2c"),QColor("#a01cff")};
+    }
     layer.mask = LightingDocument::whiteMask();
     return layer;
 }
@@ -324,7 +334,10 @@ QUuid LightingDocument::importImage(const QString& fileName, const QUuid& parent
     EffectLayer layer;layer.parentId=parent;
     layer.effect = EffectKind::Image; layer.name = "Image";
     layer.image = image.convertToFormat(QImage::Format_ARGB32_Premultiplied);
-    layer.extent = canvasSize(); layer.mask = whiteMask();
+    // The frame follows the image's aspect ratio, as large as fits the canvas: a canvas-sized frame letterboxed the
+    // picture (owner 2026-12-03). Saved projects keep their frames. Renderer bounds: 1..10000 per side.
+    const auto fitted = QSizeF(image.size()).scaled(QSizeF(canvasSize()), Qt::KeepAspectRatio);
+    layer.extent = {std::max(1.0, fitted.width()), std::max(1.0, fitted.height())}; layer.mask = whiteMask();
     edit("Import image", [&](LightingState& state) { state.layers.append(layer); });
     return layer.id;
 }
@@ -718,8 +731,8 @@ QVector<QColor> LightingDocument::sampleComponent(const ComponentPlacement& plac
         // A zone takes its color from its first declared light point, regardless of how many points mirror it.
         if (sampled[mapping[i]]) continue;
         sampled[mapping[i]] = true;
-        const QPointF point((points[i].x()-bounds.left())/bounds.width()*rgb.width(),
-                            (points[i].y()-bounds.top())/bounds.height()*rgb.height());
+        const QPointF point((points[i].x()-bounds.left())/bounds.width()*canvasSize().width(),
+                            (points[i].y()-bounds.top())/bounds.height()*canvasSize().height());
         // Preview and hardware use the same world-to-raster mapping, including transient drags.
         if (point.x() >= 0 && point.y() >= 0 && point.x() < rgb.width() && point.y() < rgb.height()) {
             const auto pixel = rgb.pixel(int(point.x()), int(point.y()));
@@ -738,14 +751,25 @@ void LightingDocument::assignChannel(const ChannelAssignment& assignment)
     });
 }
 
+QMap<QUuid, QVector<QColor>> LightingDocument::sampleChannels(double seconds, const QVector<ComponentPlacement>* placements) const
+{
+    return sampleChannelsImpl(QImage{},seconds,placements,true);
+}
+
 QMap<QUuid, QVector<QColor>> LightingDocument::sampleChannels(const QImage& frame, double seconds, const QVector<ComponentPlacement>* placements) const
 {
+    return sampleChannelsImpl(frame,seconds,placements,false);
+}
+
+QMap<QUuid, QVector<QColor>> LightingDocument::sampleChannelsImpl(const QImage& frame, double seconds, const QVector<ComponentPlacement>* placements, bool pointPath) const
+{
     if (!std::isfinite(seconds) || seconds<0 || seconds>86400) throw std::invalid_argument("Invalid global channel time");
-    if (frame.size() != canvasSize()) throw std::invalid_argument("Sampling requires a canvas-sized frame");
+    if (!pointPath && frame.size() != canvasSize()) throw std::invalid_argument("Sampling requires a canvas-sized frame");
     validateChannelAssignments(state_, profiles_);
     const auto rgb = frame.convertToFormat(QImage::Format_ARGB32_Premultiplied);
     const auto bounds=layoutBounds(placements);
     QMap<QUuid, QVector<QColor>> result;
+    const SharedSources shared;
     const bool restricted=std::any_of(state_.layers.cbegin(),state_.layers.cend(),[](const auto& layer) { return !layer.allChannels; });
     // Same rules as composeLighting: an unseen Chase must not recompose every channel (CodeRabbit PR #10).
     // Inside a group the group's channel targets apply.
@@ -764,15 +788,18 @@ QMap<QUuid, QVector<QColor>> LightingDocument::sampleChannels(const QImage& fram
     };
     for (const auto& assignment : state_.assignments) if (assignment.software) {
         const bool chase=chaseShows(assignment.id);
+        const bool atlas=pointPath || chase;
         // Chase composes every address itself below; its channel raster would be rendered and thrown away.
-        const auto raster=!chase && (restricted || assignment.timeScale!=1 || assignment.timeOffset!=0)
+        const auto raster=!atlas && (restricted || assignment.timeScale!=1 || assignment.timeOffset!=0)
             ? renderForChannel(assignment.id,seconds) : rgb;
         QVector<QVector<QColor>> sampled;
         QVector<int> counts;
         QVector<QUuid> ids;
         for (const auto& id : assignment.placements)
             for (const auto& placement : placements ? *placements : state_.placements) if (placement.id == id) {
-                ids.append(id); sampled.append(sampleComponent(placement, raster, bounds)); counts.append(int(sampled.last().size()));
+                ids.append(id);
+                sampled.append(atlas ? QVector<QColor>(catalog()[placement.componentId].addresses(),QColor(Qt::black)) : sampleComponent(placement, raster, bounds));
+                counts.append(int(sampled.last().size()));
             }
         // A preview subset may omit placements; positions then fall back to the serial order.
         const auto starts = counts.size() == assignment.placements.size() ? chainStarts(assignment) : QVector<int>{};
@@ -787,9 +814,9 @@ QMap<QUuid, QVector<QColor>> LightingDocument::sampleChannels(const QImage& fram
             if (chain.size() < end) {
                 chain.resize(end, QColor(Qt::black));
                 owned.resize(end, false);
-                if (chase) addressPoints.resize(end, QPoint(-1,-1));
+                if (atlas) addressPoints.resize(end, QPoint(-1,-1));
             }
-            if (chase) {
+            if (atlas) {
                 const auto& instances=placements ? *placements : state_.placements;
                 const auto placement=std::find_if(instances.cbegin(),instances.cend(),[&](const auto& item) { return item.id==ids[index]; });
                 const auto points=componentPoints(*placement);
@@ -800,19 +827,28 @@ QMap<QUuid, QVector<QColor>> LightingDocument::sampleChannels(const QImage& fram
                     const int output=offsets[index]+address;
                     if (owned[output] || supplied[address]) continue;
                     supplied[address]=true;
-                    const double x=(points[i].x()-bounds.left())/bounds.width()*rgb.width();
-                    const double y=(points[i].y()-bounds.top())/bounds.height()*rgb.height();
-                    if (x>=0 && x<rgb.width() && y>=0 && y<rgb.height()) addressPoints[output]=QPoint(int(x),int(y));
+                    const double x=(points[i].x()-bounds.left())/bounds.width()*canvasSize().width();
+                    const double y=(points[i].y()-bounds.top())/bounds.height()*canvasSize().height();
+                    if (x>=0 && x<canvasSize().width() && y>=0 && y<canvasSize().height()) addressPoints[output]=QPoint(int(x),int(y));
                 }
             }
             for (int led = 0; led < counts[index]; ++led) if (!owned[offsets[index] + led]) {
                 chain[offsets[index] + led] = sampled[index][led]; owned[offsets[index] + led] = true;
             }
         }
-        if (chase && !addressPoints.isEmpty()) {
-            const auto composed=composeLighting(state_.layers,channelTime(assignment.id,seconds),assignment.id,&addressPoints);
+        if (atlas && !addressPoints.isEmpty()) {
+            QVector<QPoint> distinct;
+            QVector<int> indices;
+            QHash<QPoint,int> pixels;
+            for(const auto point:addressPoints) {
+                auto found=pixels.constFind(point);
+                if(chase || found==pixels.cend()) {
+                    indices.append(distinct.size());pixels.insert(point,distinct.size());distinct.append(point);
+                } else indices.append(*found);
+            }
+            const auto composed=composeLighting(state_.layers,channelTime(assignment.id,seconds),assignment.id,&distinct,pointPath);
             for (int address=0;address<chain.size();++address) {
-                const auto pixel=composed.pixel(address,0);
+                const auto pixel=composed.pixel(indices[address],0);
                 chain[address]=QColor(qRed(pixel),qGreen(pixel),qBlue(pixel));
             }
         }
@@ -831,10 +867,47 @@ QMap<QUuid, QVector<QColor>> LightingDocument::sampleChannels(const QImage& fram
 
 QMap<QUuid, QVector<QColor>> LightingDocument::previewComponentColors(const QImage& frame, double seconds, const QVector<ComponentPlacement>* placements, const QImage* channelFrame) const
 {
-    auto sampled = sampleComponents(frame, placements);
     // Output colors come from the global composition, not from one selected channel's raster
     // (CodeRabbit review 2026-11-15); clocked channels re-render themselves in sampleChannels.
-    const auto channels = sampleChannels(channelFrame ? *channelFrame : frame, seconds, placements);
+    return componentColors(sampleComponents(frame, placements), sampleChannels(channelFrame ? *channelFrame : frame, seconds, placements));
+}
+
+QMap<QUuid, QVector<QColor>> LightingDocument::previewComponentColors(double seconds) const
+{
+    QMap<QUuid, QVector<QColor>> sampled;
+    const SharedSources shared;
+    // Parts on no connector show the global composition, as sampleComponents() does with a picture.
+    QVector<QPoint> points; QVector<QPair<QUuid,int>> owners;
+    const auto bounds=layoutBounds();
+    for (const auto& placement : state_.placements) {
+        const auto& definition=catalog()[placement.componentId];
+        sampled.insert(placement.id, QVector<QColor>(definition.addresses(), QColor(Qt::black)));
+        if (std::any_of(state_.assignments.cbegin(),state_.assignments.cend(),[&](const auto& item) { return item.placements.contains(placement.id); })) continue;
+        const auto leds=componentPoints(placement); QVector<bool> supplied(definition.addresses(),false);
+        for (int i=0;i<leds.size();++i) {
+            const int address=definition.mapping.at(i);
+            if (supplied[address]) continue;
+            supplied[address]=true;
+            const double x=(leds[i].x()-bounds.left())/bounds.width()*canvasSize().width();
+            const double y=(leds[i].y()-bounds.top())/bounds.height()*canvasSize().height();
+            if (x<0 || y<0 || x>=canvasSize().width() || y>=canvasSize().height()) continue;
+            points.append({int(x),int(y)}); owners.append({placement.id,address});
+        }
+    }
+    if (!points.isEmpty()) {
+        auto layers=state_.layers;
+        for (auto& layer:layers) if (layer.effect==EffectKind::Chase) layer.container=true; // a picture shows no Chase
+        const auto composed=composeLighting(layers,seconds,{},&points,true);
+        for (int i=0;i<owners.size();++i) {
+            const auto pixel=composed.pixel(i,0);
+            sampled[owners[i].first][owners[i].second]=QColor(qRed(pixel),qGreen(pixel),qBlue(pixel));
+        }
+    }
+    return componentColors(std::move(sampled), sampleChannels(seconds));
+}
+
+QMap<QUuid, QVector<QColor>> LightingDocument::componentColors(QMap<QUuid, QVector<QColor>> sampled, const QMap<QUuid, QVector<QColor>>& channels) const
+{
     for (const auto& assignment : state_.assignments) {
         if (!assignment.software) {
             QColor color = Qt::black;
@@ -960,6 +1033,11 @@ void LightingDocument::save(const QString& fileName, bool markClean, const Light
     validateChannelAssignments(saved, profiles_);
     for (const auto& assignment : saved.assignments) assignments.append(channelAssignmentJson(assignment));
     const bool chase = std::any_of(saved.layers.cbegin(),saved.layers.cend(),[](const auto& layer) { return layer.effect==EffectKind::Chase; });
+    // Version 27 adds glowing particles; an older service must reject them rather than show hard dots.
+    const bool glow = std::any_of(saved.layers.cbegin(),saved.layers.cend(),[](const auto& layer) { return layer.particleGlow>0; });
+    // Version 28 adds the Starfield spiral (owner 2026-12-02).
+    const bool spiral = std::any_of(saved.layers.cbegin(),saved.layers.cend(),[](const auto& layer) { return layer.particleSpiral!=0; });
+    const int schema = spiral ? 28 : glow ? 27 : chase ? 26 : 0; // 0: no parameter newer than 22
     // The older full-catalog format embeds the shipped parts too; past 256 entries load() rejects it, so such a
     // project uses the reference format (CodeRabbit PR #10: 213 shipped + 50 own parts could not be reopened).
     const bool references = !libraryPath_.isEmpty() || playbackDefinitions || chase || saved.components.size() > 256;
@@ -1006,7 +1084,7 @@ void LightingDocument::save(const QString& fileName, bool markClean, const Light
             if (!layer.image.save(&imageBuffer, "PNG")) throw std::runtime_error("Could not encode image");
         }
         QJsonObject advanced;
-        for (const auto& parameter : advancedParameters()) if (chase || parameter.schemaVersion<26) advanced.insert(parameter.id, layer.*(parameter.member));
+        for (const auto& parameter : advancedParameters()) if (parameter.schemaVersion<26 || (parameter.schemaVersion<=schema && schema>=26)) advanced.insert(parameter.id, layer.*(parameter.member));
         QJsonArray cycle;
         for (const auto& color : layer.colorCycle) cycle.append(color.name(QColor::HexArgb));
         QJsonArray cyclePositions; for(double position:layer.colorCyclePositions) cyclePositions.append(position);
@@ -1047,7 +1125,7 @@ void LightingDocument::save(const QString& fileName, bool markClean, const Light
     // Version 24 adds opt-in frame clipping (PR #9 review); older hosts must reject rather than render unclipped.
     const bool clipped = std::any_of(saved.layers.cbegin(), saved.layers.cend(), [](const auto& layer) { return layer.clipToFrame; });
     // Schema 25 resolves component IDs from built-ins and the user's separate library.
-    QJsonObject project{{"schemaVersion", chase ? 26 : references ? 25 : clipped ? 24 : sharedPositions ? 23 : 22}, {"width", 640}, {"height", 400},
+    QJsonObject project{{"schemaVersion", schema>=26 ? schema : references ? 25 : clipped ? 24 : sharedPositions ? 23 : 22}, {"width", 640}, {"height", 400},
         {"layers", layers}, {"placements", placements}, {"assignments", assignments}};
     if (!references || !components.isEmpty()) project.insert("components", components);
     const auto bytes = QJsonDocument(project).toJson();
@@ -1070,7 +1148,7 @@ void LightingDocument::load(const QString& fileName, const QJsonArray& playbackD
     const auto root = parsed.object();
     const double schema = root.value("schemaVersion").toDouble(-1);
     if (error.error != QJsonParseError::NoError || !parsed.isObject() ||
-        (schema != 1 && schema != 2 && schema != 3 && schema != 4 && schema != 5 && schema != 6 && schema != 7 && schema != 8 && schema != 9 && schema != 10 && schema != 11 && schema != 12 && schema != 13 && schema != 14 && schema != 15 && schema != 16 && schema != 17 && schema != 18 && schema != 19 && schema != 20 && schema != 21 && schema != 22 && schema != 23 && schema != 24 && schema != 25 && schema != 26) || root.value("width").toDouble(-1) != 640 ||
+        (schema != 1 && schema != 2 && schema != 3 && schema != 4 && schema != 5 && schema != 6 && schema != 7 && schema != 8 && schema != 9 && schema != 10 && schema != 11 && schema != 12 && schema != 13 && schema != 14 && schema != 15 && schema != 16 && schema != 17 && schema != 18 && schema != 19 && schema != 20 && schema != 21 && schema != 22 && schema != 23 && schema != 24 && schema != 25 && schema != 26 && schema != 27 && schema != 28) || root.value("width").toDouble(-1) != 640 ||
         root.value("height").toDouble(-1) != 400 || !root.value("layers").isArray() || !root.value("placements").isArray())
         throw std::invalid_argument("Invalid lighting document header");
     const auto layerArray = root.value("layers").toArray();
@@ -1485,7 +1563,7 @@ QImage LightingDocument::render(const LightingState& state, double seconds, cons
 
 namespace {
 QImage composeLighting(const QVector<EffectLayer>& layers, double seconds, const QUuid& channel,
-                       const QVector<QPoint>* addresses)
+                       const QVector<QPoint>* addresses, bool pointRendering)
 {
     // An address atlas preserves independent addresses even when their points overlap on the canvas.
     const auto size = addresses ? QSize(addresses->size(),1) : LightingDocument::canvasSize();
@@ -1501,7 +1579,7 @@ QImage composeLighting(const QVector<EffectLayer>& layers, double seconds, const
             QVector<EffectLayer> group;
             if(!layer.container){auto own=layer;own.parentId={};own.maskEnabled=false;own.transparency=0;own.blend=LayerBlend::Normal;group.append(own);}
             for(auto child:layers)if(child.parentId==layer.id){child.parentId={};child.allChannels=true;group.append(child);}
-            source=composeLighting(group,seconds,{},addresses);
+            source=composeLighting(group,seconds,{},addresses,pointRendering);
         } else if (layer.container || (layer.effect==EffectKind::Chase && addresses)) {
             source=QImage(size,QImage::Format_ARGB32_Premultiplied);
             source.fill(Qt::transparent);
@@ -1516,25 +1594,25 @@ QImage composeLighting(const QVector<EffectLayer>& layers, double seconds, const
                 }
             }
         } else {
-            const auto raster=renderEffect(layer,seconds);
-            if (!addresses) source=raster;
+            if(!addresses) source=renderEffect(layer,seconds);
+            else if(pointRendering) source=renderEffectPoints(layer,*addresses,seconds);
             else {
+                const auto raster=renderEffect(layer,seconds);
                 source=QImage(size,QImage::Format_ARGB32_Premultiplied);
-                auto* pixels=reinterpret_cast<QRgb*>(source.scanLine(0));
-                for (int address=0;address<size.width();++address) {
-                    const auto point=addresses->at(address);
-                    pixels[address]=point.x()>=0 ? raster.pixel(point) : 0;
-                }
+                for(int i=0;i<addresses->size();++i)source.setPixel(i,0,addresses->at(i).x()<0 ? 0 : raster.pixel(addresses->at(i)));
             }
         }
-        const auto maskImage = renderMask(layer,seconds);
-        for (int y = 0; y < source.height(); ++y) {
+        // Disabled linked masks must not evaluate motion or allocate a canvas raster.
+        const auto maskImage = !layer.maskEnabled ? QImage{} : addresses && pointRendering
+            ? renderMaskPoints(layer,*addresses,seconds) : renderMask(layer,seconds);
+        // An all-white mask at full opacity changes nothing; that is every new layer (2 ms per layer, measured 2026-11-30).
+        if (layer.transparency != 0 || (layer.maskEnabled && !whiteMask(layer.mask))) for (int y = 0; y < source.height(); ++y) {
             auto* pixels = reinterpret_cast<QRgb*>(source.scanLine(y));
-            const auto* mask = maskImage.constScanLine(y);
+            const auto* mask = layer.maskEnabled ? maskImage.constScanLine(y) : nullptr;
             for (int x = 0; x < source.width(); ++x) {
                 const auto point=addresses ? addresses->at(x) : QPoint(x,y);
                 const int coverage = !layer.maskEnabled ? 255 :
-                    point.x()<0 ? 0 : addresses ? maskImage.constScanLine(point.y())[point.x()] : mask[x];
+                    point.x()<0 ? 0 : addresses && !pointRendering ? maskImage.constScanLine(point.y())[point.x()] : mask[x];
                 const double alphaScale = (100 - layer.transparency) / 100.0 * coverage / 255.0;
                 const auto pixel = pixels[x];
                 pixels[x] = qRgba(qRound(qRed(pixel) * alphaScale), qRound(qGreen(pixel) * alphaScale),

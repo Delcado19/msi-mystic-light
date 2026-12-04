@@ -769,7 +769,7 @@ void ComponentEditorPage::buildShapesAndWiring(QVBoxLayout* column)
     auto* shapes = section(column, "SHAPE", true);
     auto* shapeLayout = new QGridLayout(shapes); shapeLayout->setContentsMargins(0, 0, 0, 0);
     const QList<QPair<QString, DraftShape>> shapeButtons{{"Matrix", DraftShape::Matrix}, {"Strip", DraftShape::Strip},
-        {"Ring", DraftShape::Ring}, {"Fan", DraftShape::Fan}, {"L-Shape", DraftShape::LShape}, {"U-Shape", DraftShape::UShape}};
+        {"Ring", DraftShape::Ring}, {"Frame", DraftShape::Frame}, {"L-Shape", DraftShape::LShape}, {"U-Shape", DraftShape::UShape}};
     for (int i = 0; i < shapeButtons.size(); ++i) {
         const auto label = shapeButtons[i].first;
         const auto shape = shapeButtons[i].second;

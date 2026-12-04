@@ -94,7 +94,7 @@ def priority(name, categories, transports):
 IMPLEMENTED = {
     "MSIMotherboardController": "msi.gen1: B850 profile only; other generations not covered",
     "ASRockPolychromeUSBController": "asrock.polychrome-usb: native zones only, hardware unverified",
-    "LenovoMotherboardController": "lenovo.motherboard: native zones only, hardware unverified",
+    "LenovoMotherboardController": "lenovo.motherboard: removed 2026-12-02 (native zones only, out of scope)",
     "HPOmen30LController": "hp.omen30l: seven zones, hardware unverified",
     "RoccatController": "lighting.peripherals: selected Vulcan/Kone models only",
     "RazerController": "lighting.peripherals: Basilisk V3 only",

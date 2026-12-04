@@ -36,7 +36,7 @@ class ReleasePackageTest(unittest.TestCase):
                      "installer/Uninstall.cmd", "installer/Uninstall-LightingStudio.ps1",
                      "profiles/example.json", "components/example.json",
                      "third_party/licenses/LICENSE", "third_party/pawnio/SmbusPIIX4.bin",
-                     "third_party/pawnio/source-0.2.11.zip"):
+                     "third_party/pawnio/source-0.2.11.zip", "third_party/pawnio/PawnIO_setup.exe"):
             path = root / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(b"fixture")
@@ -72,6 +72,22 @@ class ReleasePackageTest(unittest.TestCase):
                 release.package(root, runtime, archive)
             self.assertEqual(archive.read_bytes(), b"previous package")
 
+    def test_every_msi_profile_is_packaged_without_substitution(self):
+        # Multiple MPG models used to be excluded by CMake; packaging must retain exact selectors too.
+        profiles = sorted((ROOT / "profiles").glob("msi-*.json"))
+        self.assertGreater(len(profiles), 1)
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            runtime = self.fixture(root)
+            for profile in profiles:
+                (root / "profiles" / profile.name).write_bytes(profile.read_bytes())
+            archive = root / "release.zip"
+            release.package(root, runtime, archive)
+            with zipfile.ZipFile(archive) as output:
+                for profile in profiles:
+                    self.assertEqual(output.read("LightingStudio/profiles/" + profile.name),
+                                     profile.read_bytes())
+
     def test_empty_catalog_is_rejected_before_writing(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
@@ -79,6 +95,17 @@ class ReleasePackageTest(unittest.TestCase):
             (root / "components/example.json").unlink()
             archive = root / "release.zip"
             with self.assertRaises(ValueError):
+                release.package(root, runtime, archive)
+            self.assertFalse(archive.exists())
+
+    def test_missing_pawnio_setup_is_rejected(self):
+        # The installer no longer downloads PawnIO (owner decision 2026-12-03); the package must carry it.
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            runtime = self.fixture(root)
+            (root / "third_party/pawnio/PawnIO_setup.exe").unlink()
+            archive = root / "release.zip"
+            with self.assertRaises(FileNotFoundError):
                 release.package(root, runtime, archive)
             self.assertFalse(archive.exists())
 

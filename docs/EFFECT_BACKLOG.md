@@ -135,6 +135,9 @@ and authenticated simulation-host smoke passed; no hardware writes.
 - [x] ~~Particle Burst~~ — finite ballistic cohorts, fading round sprites and a labelled editable palette.
 - [x] ~~Lightning~~ — seeded branching flashes with bounded bolt count and finite flash lifetime.
 - [x] ~~Perspective Starfield~~ — depth projection, approach acceleration and distance-scaled stars.
+- [x] ~~Particle glow~~ — soft lights with tails for Rain, Orbit, Fireflies, Burst and Starfield; glow 1 stays close to the hard dots, colors stay exact (R67-R70, schema 27).
+- [x] ~~Starfield spiral~~ — stars turn by a set angle between their start and the frame side; hard stars fade past the frame instead of being cut (R71, schema 28).
+- [x] ~~Limit source to its frame for particles~~ — a row under Blend mode for every source that supports it (R72); images are always cut to their frame (R73).
 - [x] Removed Change selected effect from the inspector; source creation stays in the tool rail.
 - [x] Removed Aurora from new-source menus while retaining old project rendering.
 

@@ -24,7 +24,7 @@ jobs:
         with:
           version: "6.8.3"
           arch: win64_msvc2022_64
-          modules: "qtimageformats"
+          modules: "qtimageformats qtshadertools"
 
       - name: Install hidapi via vcpkg
         shell: pwsh

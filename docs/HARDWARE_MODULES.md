@@ -10,10 +10,17 @@ Vulcan/Kone, Razer Basilisk V3, SteelSeries Apex 3, AJAZZ AK35I V4 experimental 
 `asrock.polychrome-usb` (ASRock Polychrome USB motherboards, VID `0x26CE`
 PID `0x01A2` — whole-zone native modes only; no RGSwap, no per-LED Direct
 mode; unqualified on real hardware, see
-docs/OPENRGB_HARDWARE_PORT_PLAN.md), and `lenovo.motherboard` (Lenovo
-motherboard RGB, VID `0x17EF` PID `0xC955` — two fan-header zones, 7 native
-modes, feature reports only; unqualified on real hardware). No device is
+docs/OPENRGB_HARDWARE_PORT_PLAN.md; its profile lives in
+`modules/asrock-polychrome/` and is not shipped, see below). No device is
 opened at startup.
+
+Scope rule (owner decision 2026-12-02): only devices that can play Lighting
+Studio effects live are supported. A device that only offers a fixed set of
+built-in effects gains little over its vendor software and is not added. The
+`lenovo.motherboard` module (native modes only; the board's USB zones are not
+addressable per OpenRGB issue #2999) was removed for this reason. The ASRock
+Polychrome profile was moved out of `profiles/` so it is neither shipped nor
+loaded until the driver has a live (Direct) output path.
 
 See [SignalRGB repository research](SIGNALRGB_REPOSITORY_RESEARCH.md) for the
 2026-10-23 review of all 16 public projects and the master/Development/beta
@@ -325,6 +332,7 @@ effect running despite successful discovery and transfers. The flash-save value
 After a full frame, direct mode and Apply are repeated only once a second and after a failure; in between only changed
 LEDs are written and an unchanged frame touches the bus not at all. Each transfer is a busy wait in the kernel: two
 modules used 2 x 24 % of a core (measured 2026-11-30 on R58). With every LED changing this saves 4 of 20 transfers.
+RAM channels run at 15 frames per second on average (owner decision 2026-11-30); a skipped frame stays pending.
 
 The first RAM frame now reads back 0x8020 and all 24 direct-buffer bytes under the
 SMBus lock. A mismatch faults the endpoint with the exact register instead of

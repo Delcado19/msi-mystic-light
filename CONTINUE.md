@@ -1,16 +1,90 @@
-# Continue here - state 2026-11-30
+# Continue here - state 2026-12-01
 
 Only current state and open points. Finished work lives in the git history (this file was cut down
 on 2026-11-19; earlier entries are in `git log -p -- CONTINUE.md`). Read "Start here" first; the build
 sections below it are history.
 
+## Next session - state 2026-12-01 00:25
+
+1. Unpushed, push needs the owner's OK: `653fc81` (R61), `042a25d` and this commit. Pushed: `bd4936c` (R60). PR #10 title
+   and text describe R58. The owner runs R61.
+2. GPU preview (owner GO for stage 1, own branch, not started): (1) GPU surface in the Effects canvas, two patterns, CPU
+   fallback, switch in Settings; (2) LED points on the GPU, static layer for labels, frames, photos and numbers, Layout
+   canvas; (3) all patterns, masks, blend modes, warp, trails, each compared with the CPU image; (4) shapes, particles,
+   images, then default. Measured reasons under R61. Prototype: `build/gpu-prototype` (ignored by git), run only with the
+   owner's OK because it opens windows. Qt Shader Tools 6.8.3 installed; Vulkan headers missing. The row threads of R60 cost
+   more CPU than they save; remove them with the CPU fallback. No ZIP before a stage is measurably better.
+   Stage 1 also gets a performance readout (owner, 2026-12-01): small gray text beside the preview status in the status
+   bar, e.g. `30 fps, 6.1 ms, CPU 93 %, GPU off` (frames drawn, time per frame, editor process CPU with 100 % = one core,
+   drawing path); switch in Settings, off by default, updated once a second, never an overlay on the canvas.
+   Stage 1 built on `feat/gpu-preview` (local): Pinwheel and Lava Lamp, several layers, warp, screen resolution, very
+   similar instead of identical (owner, 2026-12-01). Pictures compared without a window on RTX 5080, AMD Radeon (Ryzen 9950X)
+   and WARP. Window, canvas 1813x883 at 125 %, 30 frames, Lava Lamp + Pinwheel with warp, 10 fans, Codex running (09:33):
+   without components CPU 162 %, GPU 3 % of a core; with components 178 and 104 %. Repeated shorter: 159 and 6 %. Wheel,
+   click and drag behave the same. The 104 % are the CPU painting components and labels: stage 2.
+   Not done: owner's check, Intel, painted masks and blend modes, CI run, clean-folder ZIP, removing the row threads.
+   `previewRunsAtThirtyFrames` is flaky while Codex runs: full runs failed 1 of 3 with the old code, 4 of 5 with the GPU core, then 1 of 1 passed.
+   Lava Lamp with drift leaves the canvas (old code too, like issue #8). Measurement program: `build/gpu-measure` (ignored).
+   Stage 2 built and measured in a window (2026-12-01 10:55-11:00, Codex idle, processor cycles, 30 frames, canvas 1813x883,
+   10 fans): Effects with components 191 -> 3.8 % of a core, Layout 185 -> 2.6 %, without components 167 -> 2.0 %; with Plasma
+   (picture still from the CPU and its row threads) 207 -> 132 and 212 -> 130 %. Single runs, test project. Pictures differ
+   by more than 8/255 on at most 0.5 % of the pixels; click, drag, wheel equal. Still CPU: gestures, mask editing, one channel,
+   separate hardware preview. Next: stage 3 (other patterns, masks, blend modes), then the row threads go.
+   `previewRunsAtThirtyFrames` without Codex: 12 of 12 full runs red, old (423a6c5) and new both 35.3 frames while dragging;
+   cause unknown, not the GPU work. Test unchanged.
+   Stage 3 built (cbba631, 67f484b): Static Color, all gradients and patterns, masks, blend modes, groups, trails; 168 picture
+   cases pass on RTX 5080, AMD Radeon and WARP. Window 2026-12-01 12:0x, same test project: Plasma + Pinwheel Effects 198 -> 4.9 %,
+   Layout 204 -> 5.1 %; three layers with masks, Screen/Overlay and trails 345 % at 8.6 fps -> 6.0 % at 30.2 fps; on
+   QT_D3D_ADAPTER_INDEX=1 (AMD) 3.5-4.3 %. With a Star (picture from the CPU) 198 -> 120 %. Single runs.
+   Row threads: the earlier claim that they cost more CPU than they save is NOT confirmed. Picture alone, 3 rounds, twice: Plasma
+   28 ms / 26-27 ms processor without, 4.5 / 17 with; Star+Plasma+Pinwheel 40 / 39 without, 8.3 / 29 with. In the window without
+   them 15.5 fps at 121 % instead of 30.3 at 198 (CPU), 26.5 at 87 instead of 30.3 at 120 (GPU). Why one thread is that much
+   slower is unknown; identical settings (helpers 3 and -1) differ by about 10 %. Owner 2026-12-01: keep them.
+   Stage 4 built, not run in a window: shapes, particles, images, Paint (and the two gradient cases refused before) come as a
+   picture of that layer from the processor into 16 texture slots; warp, intensity, image hue, masks, blending on the GPU. No
+   formulas for them, because they cost little (picture 640x400, no window, default settings): shapes 0.04-0.09 ms, image 0.13,
+   particles 0.3-0.4, Fireworks 4.9; corner cases 400 particles of size 20: 9-14 ms, Fireworks 36. The LED colors draw the
+   same layer a second time (until the next paragraph). 284 picture cases pass on WARP, RTX 5080 and AMD. Still
+   untested: Intel, CI, the owner's project.
+   Window 2026-12-01 14:30 (owner GO), same test project, first run: Star+Plasma+Pinwheel Effects 196 -> 7 % of a core, but
+   Star+Heart+Rain+Plasma 185 -> 66, Fireworks+Plasma 15 fps at 115 %, Image with hue+Plasma 98 %. Cause, old code: a source as
+   large as the canvas was drawn in nine wrapped tiles because of the particle radius, images too; and LED colors drew it again.
+   Fixed: particles outside a tile are skipped, no margin for other sources, one shared picture per frame (SharedSources), warp,
+   hue and intensity of these sources only at the LED points (image hue 10 -> 0.1 ms, the service gains too). 1824 cases
+   (19 sources, 24 settings, 4 times, picture and 401 points) byte-identical to before. Second run, all 30.3 fps: 6.6, 11.2, 41.7
+   (Fireworks, CPU only 18 fps), 8.1 %, Layout 4.3 %; AMD 6.2, 12.2, 41.3, 8.3 %. The CPU path varies between 196 and 256 % with
+   old and new code. Pictures differ by more than 8/255 on at most 1.4 % of the pixels.
+   R62: on by default. ZIP `Downloads\LightingStudio-local-r62.zip` (SHA-256 c9a42592...6b54; CRC, executables and modules equal
+   the build, build ID). The GPU preview ran with only the DLLs of the ZIP (measurement program, clean folder). Owner 15:27: runs
+   (DNA in the canvas, readout 31 fps, 0.8 ms, CPU 6 %, GPU on). After R62, not packaged: readout left of "Preview: ...", Settings
+   last in the File menu (owner request). R62 drew the overview (zoomed in, lower right) once a second: owner saw a slide
+   show. R63: a second small GpuSurface draws it with every frame, no processor picture; +0.3 % of a core, compared with the CPU
+   overview in windows never shown (at most 0.9 % of the pixels off by more than 24), not seen on a screen. Owner's R62 canvas on
+   the left monitor (60 Hz): 30.3 visible changes a second, gaps 16-50 ms, at most 70; sampling at 60 Hz. The red
+   `previewRunsAtThirtyFrames` was Windows' coarse timer for processes without a visible window; the test opts out (7626291).
+   ZIP `Downloads\LightingStudio-local-r63.zip` (GS-06-R63).
+   `previewRunsAtThirtyFrames` red again (23/24), green twice in other runs of the day.
+3. Codex 2026-12-01 13:50 (owner): small targeted jobs with Ponytail and TokenEconomizer, `build/session-tools/small` (run.sh,
+   queue.sh). First job 0.53 M tokens instead of 6-19 M. Gigabyte module finished and committed in its worktree (56f6845), 24/24
+   tests; Codex had inverted the color order to satisfy two wrong test rows, corrected here against OpenRGB SetStripColors. cx_q3,
+   q4, q6 are covered by OTHER_BOARD_VENDORS.md (q5 is complete); ASUS has no qualified board (SMBIOS manufacturer Unknown).
+   Before: queue ran one by one 08:30-10:08, stopped at the usage limit (again from 13:30). Finished, unreviewed:
+   inventory (cd47270), ASUS (8af47cd). Cut off: other vendors (9914d55, cx_q5). Not started: cx_q4, cx_q3, cx_q6. Prompts and
+   scripts: `build/session-tools` (also the Gigabyte brief `cx_giga*.md`). Continuing needs the owner's OK. Then: finish the
+   Gigabyte module (tests exist, uncommitted in its worktree), ASUS, the rest; every result is reviewed here.
+4. Owner checks open: standby, Device actions, AiO photos, Synapse without a false conflict, darker Layout artwork, RAM at
+   15 frames, keyboard by cable (AK35I dropouts), scroll wheel (fine so far).
+5. Owner decisions open: one Devices list with one action bar (status symbols go with it), stopping a single device, output
+   states in the portable editor, SMBus and Super I/O boards after the analysis, CodeRabbit review of newer commits.
+6. Worktrees perf and boards removed 2026-12-01 (owner OK); their branches and the worktrees asus, gigabyte, inventory stay.
+
 ## Start here - state 2026-11-30
 
 Branch `feat/lighting-studio-ux-redesign`, PR #10 (draft). GitHub
-holds the branch as of 2026-11-30 19:05. PR title and text describe R58;
+holds the branch up to `bd4936c`; later commits are local. PR title and text describe R58;
 all CodeRabbit threads are closed. Working tree clean except the owner's untracked
 `scripts/boot_cpu_trace.ps1` (never commit it). Build: `build\r36-build.cmd`; tests: `build\r36-ctest.cmd` (23 tests,
-all green for R58). Last ZIP: `Downloads\LightingStudio-local-r58.zip` (GS-06-R58, 307 files, SHA-256 42ff58ff...6ad090).
+all green for R61). Last ZIP: `Downloads\LightingStudio-local-r74.zip` (GS-06-R74): particles cover the whole canvas without "Limit source to its frame" (Rain/Fireflies flow and wrap, the others spread on a round 755 field from the frame center), new particle frames are 120 x 120, spread Starfield has brighter far stars (owner chose variant C). Measured with glow 16 on the 48-LED ring test: spread Orbit and Fireflies still jump about 50 times in 300 frames (Rain/Starfield 0, Burst 18); not yet shown to the owner. R73: CodeRabbit fixes: images are always cut to their frame, so their option row is checked and greyed out (owner); the Starfield spiral reaches its full turn at the frame side also towards a corner; the light pass rebuilds its targets after a failed resize. R72: "Limit source to its frame" for particles and images too, as a row under Blend mode, general tooltip (owner choices after the Impeccable critique `.impeccable/critique/2026-12-02T15-55-27Z__src-editor-lightingwindow-cpp.md`); limited glow is drawn by the processor. R71: Starfield Spiral parameter (schema 28, owner design 2026-12-02: start 20 deg + spiral 90 = exit 110 deg at the frame side) and hard stars no longer cut at a turned frame edge (owner video); comparison sheet `Downloads\starfield-spiral-vergleich.png`, not seen in the app. R70: glow 0 -> 1 without a jump (core 0.5 of the radius, tail grows to glow 8, Burst colors random; owner "viel besser" on a rendered sheet, not seen in the app). R69: glow cores keep the exact palette color (red stars were pink, owner 2026-12-02). Open: glow default 16 blurs 200 particles into one area; no LED flicker test below glow 16. R65: shape Frame replaces Fan (same points as Ring), owner request. R64: a reshaped strip (NV5, category PSU shrouds) showed the generic SVG symbol, bent Strips a stretched SVG; both use the strip tiles now (`bentStripsStayStrips`; not seen in the owner\'s editor).
 The installer deletes the modules folder before copying, so module interface 1.1 cannot meet an old DLL.
 
 Done 2026-11-28 (details in the sections below and in `git log`):
@@ -43,7 +117,123 @@ its CC BY notice and Help > Artwork credits removed; unused ice banner removed; 
 tIME) stripped from the tracked PNGs, pixel data unchanged. Older commits still hold the originals.
 Material Symbols tool icons stay (Apache-2.0 notice required).
 
+Board scope rule (owner 2026-12-02): only boards that can play our effects live are supported; boards with only
+built-in effects are out of scope (vendor software covers them). Done the same day: `lenovo.motherboard` removed
+(native only, USB zones not addressable per OpenRGB #2999); ASRock Polychrome profile moved to
+`modules/asrock-polychrome/` and no longer shipped until a Direct path exists (owner: "vorerst ausblenden"); HP Omen
+30L kept (one live color per zone counts as live). Flash-persistence research for ASRock/EVGA/Lenovo: OpenRGB
+`Commit()` (0x12) exists but is never called and SignalRGB streams ASRock without a save command, so plain ASRock
+writes are probably volatile (inference, unproven); EVGA ACX30 "saves with each update" stays the original author's
+unrefuted claim. Applies to the Codex board inventory too: native-only families are out of scope, not deferred.
+
+Next session (owner 2026-12-02, "für morgen"):
+A. Add support for other boards, but only where it is beyond doubt (live-capable, see the scope rule above). Proposed
+   criteria to confirm with the owner first: exact SMBIOS manufacturer + board model from a source; OpenRGB and
+   SignalRGB agree on channels, LED counts, color order and packet layout; no save/flash/calibration command needed;
+   HID only (no SMBus/SuperIO broker). First candidates to check: the four Gigabyte Fusion2 USB boards in
+   `../msi-mystic-light-gigabyte` (`56f6845`, module built, not merged, not hardware-tested) and more MSI boards for
+   the existing `msi.gen1` module (inventory work order 1). Read the Codex inventory in `../msi-mystic-light-inventory`
+   against the criteria; ASUS stays out (no exact SMBIOS manufacturer string, conflicting overrides).
+   Owner decisions 2026-12-03 on the criteria: (1) the exact board in OpenRGB OR SignalRGB, the protocol (commands, packet
+   layout, color order) in both - the four Gigabyte boards qualify (SignalRGB has no entry for these boards, only the shared
+   Fusion2 protocol, `docs/GIGABYTE_FUSION2_USB.md:59`); (2) boards nobody here can test ship as opt-in with a clearly
+   visible warning (like the AJAZZ setting), plus a warning and a disclaimer of any liability in the docs (GPL-2.0 already
+   excludes warranty); (3) SMBus/Super-I/O boards are collected as candidates too, building them needs a separate GO (bus
+   shared with the RAM SPD). Checked for the owner: discovery only lists USB devices; board headers are never assigned
+   automatically (only peripherals and the IO shield, `LightingWindow.cpp:2061`); once the user attaches a part and output
+   runs, the service writes without a further question.
+   Inventory check against these criteria (started 2026-12-03, owner GO): `../msi-mystic-light-inventory/docs/
+   OTHER_BOARD_VENDORS.md` read completely (378 lines). Its findings per family: exact SMBIOS manufacturer is Unknown for
+   almost every family; Gigabyte Fusion2 USB uses the literal `Gigabyte Technology Co., Ltd.` (OpenRGB Gigabyte SMBus/
+   Super-I/O detectors) - the four Gigabyte boards stay the HID candidates. Gigabyte Fusion2 SMBus (IT8295, address 68) has
+   an exact DMI manufacturer and a 21-board whitelist, but the protocol is OpenRGB only (SignalRGB none) and zones are one
+   shared color each: fails criterion 1. MSI 162-byte family (PIDs 1720/7B17/7B18/7B85/B926) has dedicated SignalRGB plugins
+   and OpenRGB tables, but its direct output is per zone, the HID SMBIOS manufacturer is Unknown, and presence/address
+   conflicts must be reconciled per board: candidate to check. Out by the doc's own verdicts: EVGA (saves on every update),
+   ASRock USB (automatic save claim, layout conflicts), Lenovo (automatic-save flags), JGINYUE, NZXT, Acer, Dell, Framework,
+   Biostar/Colorful/Intel; ENE/ASRock SMBus/Gigabyte legacy and Super-I/O need a broker change.
+   MOTHERBOARD_COVERAGE.md read completely (405 lines): work order 1 is the MSI761 subset of the existing `msi.gen1`
+   (40 explicit OpenRGB/SignalRGB name pairs, 78 records); 76 MSI profiles already ship (R59, not hardware-tested), so it
+   is open how many of the 78 are still missing. Stopped before the rest: OTHER_BOARD_VENDOR_MODELS.md (1.18 MB) and
+   motherboards-all.csv (2.1 MB) are far too large to read whole (the estimate of 60-100k tokens was wrong); waiting for
+   the owner on a script filter per candidate family.
+   Owner 2026-12-03: identity evidence may come from any source, not only lighting code. Found: Linux kernel
+   `drivers/hwmon/asus-ec-sensors.c` (torvalds/master, fetched 2026-12-03) matches ASUS boards with
+   DMI_EXACT_MATCH(DMI_BOARD_VENDOR, "ASUSTeK COMPUTER INC.") plus DMI_EXACT_MATCH(DMI_BOARD_NAME, ...) for 62 exact board
+   names (Linux board_vendor/board_name = Windows BaseBoard Manufacturer/Product, per OpenRGB dmiinfo). dmidecode dumps
+   on openbenchmarking.org show the same vendor string (e.g. ROG STRIX Z490-F GAMING). Next: compare these names with the
+   ASUS override names of OpenRGB/SignalRGB; look for the same kind of source for ASRock and NZXT.
+   Compared by script (CSV columns only, not read whole): ASUS has 46 rows; the named ones are 16 OVERRIDE boards (special
+   layouts), not a list of supported boards - Aura USB works per controller PID (0B05:18F3/1939/19AF/1AA6/1BED and the
+   ARGB 1867/1872/18A3/18A5) with the topology read from the firmware (EC B0). Only ROG CROSSHAIR VIII HERO is in both the
+   overrides and the kernel list. So ASUS needs an owner decision: match manufacturer `ASUSTeK COMPUTER INC.` + controller
+   PID + firmware read-back, without an exact board list. MSI761: 76 of the 78 inventory records are already shipped
+   profiles; the 2 others (PRO X870E-S EVO WIFI, PRO B850-S EVO WIFI) have one source and no PID. ASRock and NZXT are
+   blocked by protocol issues (automatic save, channel disputes), not by identity, so no identity search was done for them.
+   Owner 2026-12-03: ASUS middle way approved in principle (not built): a profile per controller, not per board - exact
+   manufacturer `ASUSTeK COMPUTER INC.` + controller VID/PID, no board model; the channel list is read from the firmware
+   once, only after the user switched the controller on (opt-in), never during discovery; disputed channels omitted; no
+   save/commit/shutdown-bank writes. Our matcher already treats boardManufacturer/boardModel as optional
+   (`DeviceProfile.cpp:130`); the exact-board rule was policy, not code.
+   Owner decisions 2026-12-03 (not built): (a) fixed rule: never a trial write to find out a controller's family or
+   format (OpenRGB/SignalRGB send SET 51/727 or SET 53/725 to unknown MSI controllers; both warn it can brick the lighting
+   controller); families that cannot be told apart by reads alone stay out (MSI 112/162/185 for now). (b) The 75 MSI
+   msi.gen1 profiles not tested on hardware move behind the same opt-in with warning as new boards; the owner's MS-7E62
+   stays enabled without opt-in. Our msi.gen1 sends 0x50 (290 bytes, save off) and 0x51 (727) only to an exactly matched
+   board while output runs (`modules/msi-gen1/MsiModule.cpp:68-95`).
+   Idea not yet checked: the kernel's `drivers/platform/x86/gigabyte-wmi.c` may list exact Gigabyte board names.
+   BUILT 2026-12-03 (local, in no ZIP), decision (b): profiles carry `"untested": true` (75 msi.gen1, not the owner's
+   MS-7E62); File > Untested hardware... (same layout as Attach: type, manufacturer, search, grouped rows `model ·
+   category`, check boxes) stores `devices/untestedEnabled`; newly enabled rows need a `⚠️ WARNING` Yes/No/Cancel box
+   (No default) with risk and no-liability text. Gate: the editor's hardware scan drops an untested, not-enabled device
+   unless the project already uses that profile (all profiles stay loaded: unloading them made saved projects fail to
+   open, `assignmentProfile` throws). Service unchanged (always loads all, drives only assigned channels). README and
+   LIGHTING_EDITOR warnings. Tests: `untestedHardwareNeedsOptIn`, `test_new_profiles_are_untested_unless_listed`
+   (allowlist; the Gigabyte worktree profiles need the flag at merge). No automatic IOShield assignment for untested
+   boards (Z890 Carbon / Edge TI would otherwise get output right after enabling); the legacy settings import uses the
+   same gate. 23/23 CTest. Seen as offscreen grabs only (list, check boxes, warning body; not the title bar); not seen by
+   the owner in the real window.
+   ASUS controller profiles: NOT built - needs a new ASUS Aura USB protocol module (none exists; service allowlist has
+   5 modules); own plan and GO first.
+C. PawnIO installer bundled (owner GO 2026-12-03, local, in no ZIP): the unchanged signed official PawnIO 2.2.0
+   installer ships as `third_party/pawnio/PawnIO_setup.exe` (SHA-256 `1f519a22...3032`, same pin as before); the
+   service installer's download and its `-PawnIOSetup` parameter were removed. Package test and installer plan test
+   guard it. Not run on a clean Windows (PawnIO install path itself unchanged). Checked the same day: 2.2.0 is still
+   the latest installer; PawnIO.Modules 0.2.12 ships a byte-identical `SmbusPIIX4.bin`.
+D. Analysis assistant ("board not detected", stages 0-3), planning only, nothing built. Decided: ship the unchanged
+   signed USBPcap 1.5.4.0 installer (SHA-256 `87a7edf9...cb622`, same version Wireshark 4.6 installs; driver GPLv2 ->
+   ship source of tag 1.5.4.0, USBPcapCMD BSD-2-Clause); reboot after install; warning must mention the open BSOD
+   report desowin/usbpcap#146 (Windows 11 25H2, unconfirmed). Intel boards would need PawnIO `SmbusI801.bin`, Radeon
+   GPU RGB goes through AMD ADL I2C (OpenRGB `i2c_smbus_amdadl`), not PawnIO `RadeonSMU` (power/clock mailbox, never
+   use). OpenRGB's ASRock/EVGA/Gigabyte SMBus detectors probe with `write_quick` - a trial write, not allowed here.
+   Research done 2026-12-03 (OpenRGB captures, vendor SDKs, MSI/Gigabyte/ASUS/ASRock packages unpacked, nothing
+   executed). Plan with the owner's decisions (report not driver, basic-function instructions, no writes or replay,
+   read-only SDK calls allowed, zone test only by a finished driver after consent): `docs/ANALYSIS_ASSISTANT_PLAN.md`.
+B. A separate compatibility list (new doc, e.g. `docs/COMPATIBILITY.md`): manufacturer, board model, driver status
+   (e.g. hardware-confirmed / built, not hardware-tested / hidden). Generate it from the profiles rather than by
+   hand, so it cannot drift (to decide with the owner).
+
 Open, in the owner's priority order:
+000. CodeRabbit CLI 2026-12-03 over 6d2a9db..f1453db (3 findings): fixed, in no ZIP: spread Rain with a turned frame lost its
+   wrapped side copies (tile culling used the rotation the field does not have); a spread Firefly crossing an edge drew a
+   canvas-long glow streak (head and tail wrapped apart). Test `flowingParticlesWrapCleanly`, both parts red before.
+   Refuted: "upgrade leaves the Lenovo DLL and its service.json entry" - the installer deletes `modules` and rewrites
+   `service.json` with the five modules. GPU picture tests ran on WARP only (GPU_TEST_HARDWARE not set).
+00. Owner report 2026-12-03, fixed locally, in no ZIP: with one output chosen in the preview scope, the other outputs'
+   artwork dimmed but their LEDs kept a full white outline and a bright number. Now the outline fades to the artwork's
+   .18 and dimmed LEDs show no number (also dimmed disconnected devices). Test `scopedPreviewDimsForeignLeds` (red
+   before, green after), 23/23 CTest; not seen in the real window.
+0. Owner report 2026-12-02 on R73 (screenshot, not yet investigated): an imported image gets a frame the size of the
+   whole canvas, not of the image. With "Fit whole image" the picture sits letterboxed inside that canvas-sized frame,
+   so "Images always stay inside their frame" (R73, option row checked and greyed out) says nothing useful: the
+   frame should follow the image dimensions. Owner: "Limit source to its frame" is meant to keep effects inside their
+   bounding frame. Cause in code: `LightingDocument::importImage` sets `extent = canvasSize()`.
+   Owner decisions 2026-12-03 (question round, not built): a new import gets a frame in the image's aspect ratio, as large
+   as fits into 640x400, centered; corner resize stays as it is (keeps the frame's ratio, Shift free, Alt from the
+   center); "Fit whole image / Fill and crop" stays (matters only after a free Shift resize); saved projects keep their
+   canvas-sized image frames unchanged (no schema change). Crop already shrinks the frame to the cut.
+   Built 2026-12-03, local, in no ZIP: `importImage` fits the frame to the image (each side at least 1); tests in
+   `imageImportAndCrop` (landscape, portrait, 1x1, 4096x1), 23/23 CTest; not seen in the real window.
 1. CodeRabbit findings on PR #10: worked through 2026-11-30, see "After R53" for what is not fixed or deferred. Many
    threads were closed on 2026-11-30 (all 31). Not yet reviewed by CodeRabbit: the commits after 1d347cc
    (automatic reviews are off, fewer than 10 stars; each run needs a comment or the CLI, owner decision).
@@ -68,6 +258,59 @@ Open, in the owner's priority order:
 6. OpenRGB + Effects/VisualMap plugins (sibling folder `../OpenRGB`): updated to upstream on 2026-11-28,
    pushed to the owner's GitLab forks; backup branches `backup/master-before-update-2026-11-28`; not compiled.
 
+## Build GS-06-R61 - 2026-11-30 - preview at 30 frames, GPU prototype
+
+23/23 CTest. Not checked in the real app. Preview asks for at most 30 frames a second, 60 while a mouse button is down.
+R60 measured on the owner's PC (22:56-23:01): service 38-41 % of one core (RAM 27-28 %), editor 229-247 % in Layout or
+Effects (a mistake: more frames on more threads) and 14-22 % on Devices.
+GPU prototype outside the repository (Plasma + Pinwheel, 640x400, QRhi, with readback, game running): D3D11 2.5 ms median
+and 15.6 ms p95, D3D12 8.4 / 16.8, OpenGL 7.8 / 16.2, WARP on the CPU 1.1 / 1.5 ms; images equal within 1/255. Readback
+is unsuitable, so the GPU has to show the frame itself. Qt Shader Tools 6.8.3 installed in C:/Qt (47 new files); Vulkan
+headers are missing. Planned: shader frame, LED points from the point path, static overlay, CPU fallback. Stage 1 (owner
+GO 23:12): Effects canvas with two patterns, measured before the rest is built.
+
+R61 on the owner's PC (00:09-00:13): service 38-40 %, editor 147 % on average (R59 114-129 %): the row threads cost more
+CPU than they save. They go when the GPU preview comes; on one thread about 93 % is computed, not measured.
+Window prototype, canvas 1865x1166 at 30 frames, RTX 5080, no game (00:20): CPU picture with a moving overlay 25.8 % of a
+core (picture not computed), GPU frame alone 1.3 %, with a static overlay 2.1 %, with an overlay repainted every frame
+26.8 %. So the LED points have to be drawn by the GPU and labels, frames and photos only on a change. Readback without
+the game: D3D11 0.74 ms, p95 1.07. A first run of the window test was wrong (busy wait), its 94-98 % do not count.
+
+## Build GS-06-R60 - 2026-11-30 - editor preview, RAM at 15 frames
+
+23/23 CTest. Not checked in the real app. R59 measured on the owner's PC (22:05): service 125 % -> 54 % of one core
+(rendering 65 -> 1.5 %, RAM 2 x 21 %, GPU thread 9-10 %, threads matched by pattern); colors confirmed by the owner. The
+open editor used 114-129 % of one core.
+Editor, byte-identical output (digest of pointsMatchRaster unchanged against 7d45222): on Devices only LED colors are
+computed when the service owns output (25 -> about 3 ms per frame); rows on up to four threads; warp from sine tables;
+an all-white mask at full opacity is skipped. Owner project, canvas 1865x1166: 25 -> 6 ms rendering, painting 10-14 ms
+unchanged (spread over many small items). CPU time per frame 23 -> 17 ms; more frames per second can raise the load.
+RAM: at most 15 frames per second on average, the last frame is never lost (owner decision).
+Tried and dropped: palette table and polynomial atan2/sin saved only 17 % and change colors. Owner's demo folder
+(7363 files): list, shader names and samples read, nothing started; the material is GPU work. Next: GPU preview through
+Qt RHI, needs the Qt Shader Tools package (not installed), and Fireworks (33 ms, QPainter).
+
+## Build GS-06-R59 - 2026-11-30 - LED-point rendering, RAM transfers, MSI boards
+
+23/23 CTest (before the build ID and a line-ending fix in test_modules). Not checked on hardware.
+Service computes only the sampled LED pixels (implemented by Codex, reviewed and finished here): 2788 raster cases stay
+byte-identical, point output equals frame sampling. 308 LEDs: Pinwheel 9.5 -> 0.07 ms, Plasma 17.5 -> 0.07, 16 mixed
+layers 252 -> 0.6 ms. QPainter sources keep their raster; Fireworks still 33 ms. Measured before on R58: the service used
+125 % of one core, 65 % of it rendering, 2 x 24 % kernel time (the two RAM modules, inferred).
+RAM: direct mode once a second, only changed LEDs. The owner's project changes 98-99 % of the RAM LEDs per frame, so
+about 20 % less is expected. A lower RAM frame rate would halve the rest: owner decision.
+75 MSI boards for msi.gen1 (`docs/hardware-inventory/msi-gen1-boards.*`), not hardware-tested.
+
+## Boards: owner decision 2026-11-30, take over every board OpenRGB and SignalRGB provide
+
+Codex does the bulk in worktrees; it hit its usage limit at 20:14 and can continue from 2026-12-01 00:45. State:
+- `../msi-mystic-light-gigabyte` (`feat/gigabyte-fusion2`): research note done, tests written, module not finished.
+- `../msi-mystic-light-asus` (`feat/asus-aura-usb`): research note only. SMBIOS manufacturer string still without evidence.
+- `../msi-mystic-light-inventory` (`docs/motherboard-inventory`): script started, no inventory yet.
+- `../msi-mystic-light-perf`, `../msi-mystic-light-boards`: merged here, can be removed.
+Then: the MSI 0x52/0x53 and 112/162/185 families, full ASRock and Gigabyte tables, JGINYUE. SMBus and Super I/O need an
+owner decision (same bus as SPD). SignalRGB: facts only, no license. Run at most two Codex jobs at once.
+
 ## Decided, not built - 2026-11-30
 
 No build for colors or a few symbols (owner, 18:32): small changes wait for the next major feature or major fix.
@@ -79,6 +322,12 @@ turns yellow, so that red has one meaning.
 Also waiting: rotate cursor, its arrow head at the bottom is not clear enough (owner, low priority); Layout artwork at 40 %
 brightness instead of 60 %, now with the LED strip (built, editor and output_ui suites green, not packaged; owner 18:55). Measured in the owner's R58 screenshot: keyboard, fan and mouse photos have 0.54-0.64 of the photo's
 brightness, so the 60 % are applied; the strip was not dimmed.
+CodeRabbit (CLI, base 423a6c5, 14 findings): 7 fixed (Starfield fade, layer picture budget, number texture, failed GPU start, tooltip, two test points), 7 not:
+4 checked and wrong (readout name is set; stale picture and output frames are covered; 720 point/picture cases equal), schema 27 intended, Frame/Matrix with four LEDs
+identical, stops of the two base colors would change old projects. R68 (`Downloads\LightingStudio-local-r68.zip`, not pushed): glow drawn by the GPU (`light.vert/.frag`, `GpuComposer::drawLights`), picture tests 304/304
+on WARP, RTX 5080 and AMD, at most 2 of 255 off; other devices (Intel, OpenGL, Metal) untested. The R67 hardware runs had been WARP by mistake
+(GPU_TEST_HARDWARE=1 missing); repeated on the cards, 304/304. R67 (`Downloads\LightingStudio-local-r67.zip`): particle glow (schema 27, parameter `particleGlow`, `glowImage` in EffectRenderer.cpp), 1824 cases of the
+older sources byte-identical; not seen on real fans; Fireworks and Lightning unchanged. R66 (`Downloads\LightingStudio-local-r66.zip`): effect frames and handles are drawn beyond the canvas (owner request). Moon has the form of a real moon photo (terminator half an ellipse) in the middle of its frame (owner 2026-12-01).
 Undecided: Devices page rebuild (one list, one action bar), one name per device, recognizable disabled menu entries,
 stopping a single device, output states in the portable editor's Devices list.
 

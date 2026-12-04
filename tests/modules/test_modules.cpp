@@ -3,6 +3,8 @@
 #include "hid/FakeHidDevice.h"
 #include <QtTest>
 #include <QFile>
+#include <QDir>
+#include <QCryptographicHash>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QTemporaryDir>
@@ -30,6 +32,92 @@ private:
     }
 
 private slots:
+    void ownerProfileUnchanged()
+    {
+        // The owner's qualified channels take precedence over conflicting reference catalogs.
+        QFile file(TEST_PROFILE_PATH);
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        QCOMPARE(QCryptographicHash::hash(file.readAll().replace("\r\n", "\n"), QCryptographicHash::Sha256).toHex(),
+                 QByteArray("006530a67238c10f4fec5a0b44ced81310dd37d075666369d51a6600bee1bf56")); // 7d45222
+        const auto owner = profile();
+        const QStringList ids{"JARGB1", "JARGB2", "JARGB3", "EZConnector", "IOShield", "JRGB1"};
+        const int zones[]{0, 1, 2, 3, 4, 9};
+        const int limits[]{120, 120, 120, 120, 11, 1};
+        const int areas[]{1024, 1025, 1026, 2048};
+        const QStringList nativeModes{"off", "wave", "steady", "flame", "breathing", "color-ring",
+                                      "lightning", "recreation", "meteor", "godlike"};
+        QCOMPARE(owner.channels.size(), ids.size());
+        for (qsizetype i = 0; i < ids.size(); ++i) {
+            const auto& channel = owner.channels[i];
+            QCOMPARE(channel.id, ids[i]);
+            QCOMPARE(channel.address.value("zone").toInt(), zones[i]);
+            QCOMPARE(channel.maxLeds, limits[i]);
+            QCOMPARE(channel.fixedLeds, i == 5 ? 1 : 0);
+            QCOMPARE(channel.direct, i < 5);
+            QCOMPARE(channel.nativeModes, nativeModes);
+            QCOMPARE(channel.address.contains("area"), i < 4);
+            if (i < 4) QCOMPARE(channel.address.value("area").toInt(), areas[i]);
+            QCOMPARE(channel.address.value("componentId").toString(), i == 4 ? QString("msi.ioshield") : QString());
+        }
+    }
+
+    void shippedMsiProfiles()
+    {
+        ModuleRegistry registry;
+        QString error;
+        QVERIFY2(registry.load(TEST_MODULE_PATH, &error), qPrintable(error));
+        const QDir source(SOURCE_PROFILE_DIR), deployed(DEPLOYED_PROFILE_DIR);
+        const auto files = source.entryList({"msi-*.json"}, QDir::Files, QDir::Name);
+        QVERIFY(files.size() > 1);
+        QCOMPARE(deployed.entryList({"msi-*.json"}, QDir::Files, QDir::Name), files);
+        QSet<QString> ids, models;
+        QVector<DeviceProfile> boards;
+        for (const auto& file : files) {
+            try {
+                const auto board = DeviceProfile::load(source.filePath(file));
+                QVERIFY2(registry.acceptsProfile(board, &error), qPrintable(file + ": " + error));
+                QCOMPARE(board.driverId, QString("msi.gen1"));
+                const auto model = board.match.value("boardModel").toString().trimmed().toCaseFolded();
+                QVERIFY2(!model.isEmpty() && !models.contains(model), qPrintable(file));
+                QVERIFY2(!ids.contains(board.id), qPrintable(file));
+                ids.insert(board.id); models.insert(model);
+                QSet<QString> channels; QSet<int> zones;
+                for (const auto& channel : board.channels) {
+                    QVERIFY2(!channels.contains(channel.id), qPrintable(file));
+                    const int zone = channel.address.value("zone").toInt(-1);
+                    QVERIFY2(!zones.contains(zone), qPrintable(file));
+                    channels.insert(channel.id); zones.insert(zone);
+                }
+                // file(GENERATE) uses native newlines; the separate owner hash pins its source bytes verbatim.
+                QFile original(source.filePath(file)), copy(deployed.filePath(file));
+                QVERIFY(original.open(QIODevice::ReadOnly)); QVERIFY(copy.open(QIODevice::ReadOnly));
+                QCOMPARE(copy.readAll().replace("\r\n", "\n"), original.readAll().replace("\r\n", "\n"));
+                boards.append(board);
+            } catch (const std::exception& exception) {
+                QFAIL(qPrintable(file + ": " + QString::fromUtf8(exception.what())));
+            }
+        }
+        for (const auto& board : boards) {
+            auto device = identity();
+            const auto model = board.match.value("boardModel").toString();
+            QCOMPARE(board.matches(device), model == identity().boardModel);
+            device.boardModel = model;
+            QVERIFY(board.matches(device));
+            device.boardModel = " " + model.toLower() + " ";
+            QVERIFY(board.matches(device));
+            device.boardModel.clear(); QVERIFY(!board.matches(device));
+            device.boardModel = "different board"; QVERIFY(!board.matches(device));
+            for (const auto& peer : boards) {
+                device.boardModel = peer.match.value("boardModel").toString();
+                QCOMPARE(board.matches(device), board.id == peer.id);
+            }
+            HidDescriptor endpoint; endpoint.path = "fake-profile-test";
+            endpoint.vendorId = 0x0db0; endpoint.productId = 0x0076;
+            QVERIFY(findProfileCandidates({endpoint}, {}, {board}).isEmpty());
+            QCOMPARE(findProfileCandidates({endpoint}, {identity().boardManufacturer, model}, boards).size(), 1);
+        }
+    }
+
     void discoveryCandidates()
     {
         auto boardProfile = profile();

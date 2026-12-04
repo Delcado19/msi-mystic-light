@@ -94,7 +94,7 @@ int main(int argc, char** argv)
     QVector<DeviceProfile> availableProfiles;
     const QDir profiles(parser.value("profile-dir"));
     if (!profiles.exists()) { qWarning() << "Profile directory does not exist"; failed = true; }
-    // Experimental profiles (AJAZZ AK35I V4) only after the explicit opt-in in Edit > Settings (D1).
+    // Experimental profiles (AJAZZ AK35I V4) only after the explicit opt-in in File > Settings (D1).
     const bool experimental = QSettings().value("devices/ajazzAk35iV4", false).toBool();
     for (const auto& file : deviceProfileFiles(profiles.absolutePath(), experimental)) {
         try {
@@ -185,7 +185,7 @@ int main(int argc, char** argv)
     if(!parser.isSet("editor") && !resolveConflicts(nullptr))return 0;
     QSettings settings;
     // Start screen with the large banner (owner decision 2026-11-26): shown only while startup runs,
-    // after the conflict dialog so it never covers it; switched off in Edit > Settings.
+    // after the conflict dialog so it never covers it; switched off in File > Settings.
     std::unique_ptr<QSplashScreen> splash;
     if(settings.value("editor/showSplash",true).toBool()) {
         Q_INIT_RESOURCE(branding); // lives in lighting_editor; the window registers it only later

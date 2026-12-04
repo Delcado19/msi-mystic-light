@@ -2,7 +2,6 @@
 param(
     [string]$Source,
     [string]$OwnerSid,
-    [string]$PawnIOSetup,
     [switch]$Elevated,
     # Written by the elevated child only after it completed; proves this run, not a previous install.
     [string]$ResultFile
@@ -19,8 +18,8 @@ $destination = Join-Path ([Environment]::GetFolderPath('ProgramFiles')) 'Lightin
 $state = Join-Path ([Environment]::GetFolderPath('CommonApplicationData')) 'LightingStudio'
 $required = @('msi_mystic_light.exe','lighting_service_host.exe','Qt6Core.dll','Qt6Gui.dll','Qt6Widgets.dll','Qt6Svg.dll','Qt6Network.dll','hidapi.dll','imageformats/qsvg.dll',
     'modules/msi_gen1_module.dll','modules/peripherals_module.dll','modules/auxiliary_module.dll',
-    'modules/asrock_polychrome_module.dll','modules/lenovo_motherboard_module.dll','modules/hp_omen_module.dll',
-    'third_party/pawnio/SmbusPIIX4.bin','third_party/pawnio/source-0.2.11.zip','LICENSE','THIRD_PARTY_NOTICES.md','PORTABLE_README.txt')
+    'modules/asrock_polychrome_module.dll','modules/hp_omen_module.dll',
+    'third_party/pawnio/SmbusPIIX4.bin','third_party/pawnio/source-0.2.11.zip','third_party/pawnio/PawnIO_setup.exe','LICENSE','THIRD_PARTY_NOTICES.md','PORTABLE_README.txt')
 foreach ($relative in $required) { if (!(Test-Path -LiteralPath (Join-Path $Source $relative) -PathType Leaf)) { throw "Missing runtime input: $relative" } }
 foreach ($folder in @('profiles','components','platforms','imageformats','third_party/licenses')) { if (!(Test-Path -LiteralPath (Join-Path $Source $folder) -PathType Container)) { throw "Missing runtime folder: $folder" } }
 $uninstaller = Join-Path $PSScriptRoot 'Uninstall-LightingStudio.ps1'
@@ -40,10 +39,9 @@ $identity = [Security.Principal.WindowsPrincipal][Security.Principal.WindowsIden
 function Quote-Argument([string]$Path) { if ($Path.EndsWith('\')) { $Path += '.' }; return '"' + $Path + '"' }
 if (!$identity.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
     $arguments = @('-NoProfile','-ExecutionPolicy','Bypass','-File',(Quote-Argument $PSCommandPath),'-Source',(Quote-Argument $Source),'-OwnerSid',$OwnerSid)
-    if ($PawnIOSetup) { $arguments += @('-PawnIOSetup',(Quote-Argument ([IO.Path]::GetFullPath($PawnIOSetup)))) }
     $resultFile = Join-Path ([IO.Path]::GetTempPath()) ('LightingStudio-install-' + [guid]::NewGuid().ToString('N') + '.result')
     $arguments += @('-Elevated','-ResultFile',(Quote-Argument $resultFile))
-    foreach ($path in @($PSCommandPath,$Source,$PawnIOSetup,$resultFile)) { if ($path -match '["\r\n]') { throw 'Invalid installer path' } }
+    foreach ($path in @($PSCommandPath,$Source,$resultFile)) { if ($path -match '["\r\n]') { throw 'Invalid installer path' } }
     # The elevated window is visible and shows each step (owner report 2026-11-17: a hidden child left
     # only an empty window for minutes). Success is judged by the installed state, not the exit code,
     # so closing that window early can neither hide nor fake the result.
@@ -117,32 +115,20 @@ if (Test-EditorRunning) { throw $editorRunning }
 # PawnIO's own uninstaller removed its Apps entry but left the driver service registered
 # (observed 2026-11-17), so both must exist; otherwise the official setup runs again.
 if (!(Get-Service -Name PawnIO -ErrorAction SilentlyContinue) -or !(Test-Path -LiteralPath $pawnIOKey)) {
-    $downloadedSetup = $null
-    # Hash and run a copy in an administrators-only folder: a file in the user's temp folder could be
+    # The unchanged official installer ships in the package; the download was removed (owner decision
+    # 2026-12-03). Upstream allows redistributing the installer; see third_party/pawnio/README.md.
+    # Hash and run a copy in an administrators-only folder: a file in the user's folder could be
     # swapped by an unelevated process between the hash check and the start (audit 2026-11-14).
     $setupFolder = Join-Path ([Environment]::GetFolderPath('CommonApplicationData')) ('LightingStudio-PawnIO-' + [guid]::NewGuid().ToString())
-    # Download and staging run inside the cleanup scope: a failed download or folder setup must not
-    # leave the setup file behind (CodeRabbit review 2026-11-18).
     try {
-        if (!$PawnIOSetup) {
-            Write-Host '        Downloading PawnIO 2.2.0 from github.com/namazso ...'
-            $downloadedSetup = Join-Path ([IO.Path]::GetTempPath()) ('LightingStudio-PawnIO-' + [guid]::NewGuid().ToString() + '.exe')
-            $PawnIOSetup = $downloadedSetup
-            # Windows PowerShell 5.1 downloads many times slower while it draws its own progress bar.
-            $previousProgress = $ProgressPreference; $ProgressPreference = 'SilentlyContinue'
-            try { Invoke-WebRequest 'https://github.com/namazso/PawnIO.Setup/releases/download/2.2.0/PawnIO_setup.exe' -UseBasicParsing -OutFile $PawnIOSetup }
-            finally { $ProgressPreference = $previousProgress }
-        }
         Protect-Directory $setupFolder $false
         $protectedSetup = Join-Path $setupFolder 'PawnIO_setup.exe'
-        Copy-Item -LiteralPath $PawnIOSetup -Destination $protectedSetup
+        Copy-Item -LiteralPath (Join-Path $Source 'third_party/pawnio/PawnIO_setup.exe') -Destination $protectedSetup
         if ((Get-FileHash -LiteralPath $protectedSetup -Algorithm SHA256).Hash.ToLowerInvariant() -ne '1f519a22e47187f70a1379a48ca604981c4fcf694f4e65b734aaa74a9fba3032') { throw 'PawnIO installer digest rejected' }
         $exitCode = Wait-Visible (Start-Process -FilePath $protectedSetup -ArgumentList @('-install','-silent') -PassThru -WindowStyle Hidden) 'Installing PawnIO'
         if ($exitCode -ne 0) { throw "PawnIO installation failed or needs attention ($exitCode)." }
     } finally {
         Remove-Item -LiteralPath $setupFolder -Recurse -Force -ErrorAction SilentlyContinue
-        # Only our own download is deleted; a setup file supplied with -PawnIOSetup belongs to the caller.
-        if ($downloadedSetup) { Remove-Item -LiteralPath $downloadedSetup -Force -ErrorAction SilentlyContinue }
     }
     if (!(Get-Service -Name PawnIO -ErrorAction SilentlyContinue)) { throw 'PawnIO installation did not register its driver. Restart Windows if requested, then rerun installation.' }
 }
@@ -185,7 +171,7 @@ foreach ($root in @($destination,$state)) {
 }
 Show-Step 'Registering the service'
 $hashes = @{}
-foreach ($name in @('msi_gen1_module.dll','peripherals_module.dll','auxiliary_module.dll','asrock_polychrome_module.dll','lenovo_motherboard_module.dll','hp_omen_module.dll')) { $hashes[$name] = (Get-FileHash -LiteralPath (Join-Path $destination "modules/$name") -Algorithm SHA256).Hash.ToLowerInvariant() }
+foreach ($name in @('msi_gen1_module.dll','peripherals_module.dll','auxiliary_module.dll','asrock_polychrome_module.dll','hp_omen_module.dll')) { $hashes[$name] = (Get-FileHash -LiteralPath (Join-Path $destination "modules/$name") -Algorithm SHA256).Hash.ToLowerInvariant() }
 @{ownerSid=$OwnerSid;modules=$hashes} | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $destination 'service.json') -Encoding UTF8
 $exe = Join-Path $destination 'lighting_service_host.exe'
 if (!$existing) { New-Service -Name LightingStudio -DisplayName 'Lighting Studio' -BinaryPathName ('"'+$exe+'" --service') -StartupType Automatic | Out-Null }

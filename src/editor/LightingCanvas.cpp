@@ -1,4 +1,5 @@
 #include "LightingCanvas.h"
+#include "GpuSurface.h"
 #include "SnapGrid.h"
 #include "HardwareIdentity.h"
 #include "HardwareArtwork.h"
@@ -32,6 +33,7 @@
 #include <QMenu>
 
 namespace {
+const QColor minimapColor("#10151f");
 // Static Color covers the canvas and Chase follows LED addresses: neither can be moved, resized or rotated.
 bool hasGeometry(const EffectLayer& layer) { return layer.effect!=EffectKind::StaticColor && layer.effect!=EffectKind::Chase; }
 bool centeredGradient(EffectKind kind) { return kind==EffectKind::RadialGradient || kind==EffectKind::ConicalGradient || kind==EffectKind::Pinwheel || kind==EffectKind::Spiral; }
@@ -80,6 +82,7 @@ LightingCanvas::LightingCanvas(LightingDocument& document, Context context, QWid
         // components end up outside the visible area (owner report 2026-11-14). Manual zoom/pan clears autoFit_.
         if(previewOnly_ || autoFit_) fitToView();
         rendered_ = previewChannel_.isNull() ? document_.render(seconds_) : LightingDocument::render(document_.state(),seconds_,previewChannel_);
+        gpuActive_=false; renderedStale_=false; // until the window asks for the next frame
         emptyAction_->setVisible(!previewOnly_ && (context_==Context::Effects ? document_.state().layers.isEmpty() : document_.state().placements.isEmpty()));
         update();
     });
@@ -150,7 +153,146 @@ void LightingCanvas::resizeEvent(QResizeEvent*)
 
 void LightingCanvas::setPreviewFrame(const QImage& frame, double seconds, const QUuid& channel, double componentSeconds)
 {
-    seconds_ = seconds; componentSeconds_ = componentSeconds; previewChannel_=channel; rendered_ = frame; update();
+    seconds_ = seconds; componentSeconds_ = componentSeconds; previewChannel_=channel; rendered_ = frame; renderedStale_=false;
+    if(isVisible() && channel.isNull() && gpuUsable()) { presentGpu({},showEffects_ ? frame : QImage{}); return; }
+    gpuActive_=false; update();
+}
+
+void LightingCanvas::enableGpu()
+{
+    if(gpu_) return;
+    gpu_=new GpuSurface(this); gpuOverlay_=new QWidget(this); gpuOverlay_->setObjectName("gpuOverlay");
+    gpuOverlay_->setAttribute(Qt::WA_TransparentForMouseEvents); gpuOverlay_->setAttribute(Qt::WA_NoSystemBackground);
+    gpuOverlay_->installEventFilter(this);
+    gpuMinimap_=new GpuSurface(this); gpuMinimap_->setBackground(minimapColor);
+    gpuOverlay_->lower(); gpuMinimap_->lower(); gpu_->lower(); // scrollbars and buttons stay on top
+    gpu_->hide(); gpuMinimap_->hide(); gpuOverlay_->hide();
+    // No usable graphics device: back to the CPU picture for good. The signal may repeat.
+    connect(gpu_,&QRhiWidget::renderFailed,this,[this] {
+        if(!gpu_) return;
+        qWarning("GPU preview is not available, the processor draws the preview");
+        gpuBase_+=gpu_->frames(); paintNanoseconds_+=gpu_->nanoseconds();
+        gpu_->hide(); gpu_->deleteLater(); gpu_=nullptr; gpuOverlay_->hide();
+        gpuMinimap_->hide(); gpuMinimap_->deleteLater(); gpuMinimap_=nullptr;
+        gpuActive_=false; update();
+    },Qt::QueuedConnection);
+}
+
+qint64 LightingCanvas::framesDrawn() const { return paintFrames_+gpuBase_+(gpu_ ? gpu_->frames() : 0); }
+qint64 LightingCanvas::drawingNanoseconds() const { return paintNanoseconds_+(gpu_ ? gpu_->nanoseconds() : 0); }
+
+// Gestures and mask editing are drawn by the processor.
+bool LightingCanvas::gpuUsable() const
+{
+    return gpu_ && !gpu_->failed() && !previewOnly_ && !maskTarget_ && !workingState() &&
+        !(context_==Context::Effects ? document_.state().layers.isEmpty() : document_.state().placements.isEmpty());
+}
+
+bool LightingCanvas::showGpuFrame(double seconds)
+{
+    if(!gpuUsable()) return false;
+    const SharedSources shared; // picture and LED colors
+    QVector<GpuEffect> layers;
+    if(showEffects_ || !minimapRect().isEmpty()) { // the overview shows the effects even when the canvas hides them
+        auto all=gpuLayers(document_.state(),seconds);
+        if(!all) return false;
+        layers=std::move(*all);
+    }
+    seconds_=seconds; componentSeconds_=-1; previewChannel_={}; renderedStale_=true;
+    presentGpu(std::move(layers),{});
+    return true;
+}
+
+void LightingCanvas::presentGpu(QVector<GpuEffect> layers, const QImage& picture)
+{
+    // Repainting everything above the picture costs more than the picture (2.1 against 26.8 % of a core, measured
+    // 2026-12-01), so only when something there moves: the frame of a moving selection.
+    bool moving=!gpuActive_ || gpu_->isHidden();
+    gpuActive_=true;
+    if(context_==Context::Effects) for(const auto& layer:document_.state().layers) if(selectedIds_.contains(layer.id) || selected_==layer.id)
+        moving|=layer.spin!=0 || layer.zoom!=0 || (!isGradient(layer.effect) && (layer.driftX!=0 || layer.driftY!=0));
+    // Every frame like the canvas: once a second looked like a slide show (owner, 2026-12-01).
+    if(!minimapRect().isEmpty()) gpuMinimap_->setFrame(layers,renderedStale_ ? QImage{} : rendered_);
+    if(!showEffects_) layers.clear();
+    gpu_->setFrame(std::move(layers),picture);
+    if(moving) update(); // paintEvent() collects the LEDs again
+    else updateGpuLeds();
+}
+
+void LightingCanvas::updateGpuLeds()
+{
+    if(ledSources_.isEmpty()) return;
+    const auto colors=document_.previewComponentColors(componentSeconds_<0 ? seconds_ : componentSeconds_);
+    auto& leds=gpu_->leds();
+    for(int i=0;i<leds.size() && i<ledSources_.size();++i) {
+        const auto& source=ledSources_[i];
+        auto light=colors.value(source.placement).value(source.address,Qt::black);
+        if(source.dimmed) { light=light.darker(550); light.setAlpha(255); } // display only
+        leds[i].color=light;
+    }
+}
+
+QRectF LightingCanvas::gpuWorld() const
+{
+    if(context_==Context::Effects) return {0,0,640,400};
+    return document_.layoutBounds();
+}
+
+GpuComposer::View LightingCanvas::gpuView() const
+{
+    const auto world=gpuWorld(); const auto scale=displayScale()*zoom_;
+    GpuComposer::View view;
+    view.origin=viewportPoint(world.topLeft())-QPointF(gpu_->pos());
+    view.scale={scale.width()*world.width()/640,scale.height()*world.height()/400};
+    view.tile=16/std::min(1.0,zoom_)*640/world.width();
+    return view;
+}
+
+void LightingCanvas::placeGpuSurface()
+{
+    const auto world=gpuWorld();
+    const auto area=QRectF(viewportPoint(world.topLeft()),viewportPoint(world.bottomRight())).intersected(contentRect()).toAlignedRect();
+    if(gpu_->geometry()!=area) gpu_->setGeometry(area);
+    if(gpuOverlay_->geometry()!=rect()) gpuOverlay_->setGeometry(rect());
+    gpu_->setVisible(!area.isEmpty()); gpuOverlay_->show();
+}
+
+void LightingCanvas::placeGpuMinimap()
+{
+    const auto box=minimapRect();
+    if(box.isEmpty()) { gpuMinimap_->hide(); return; }
+    if(gpuMinimap_->geometry()!=box.toAlignedRect()) gpuMinimap_->setGeometry(box.toAlignedRect());
+    const auto image=minimapImage();
+    GpuComposer::View view; view.checkerboard=false;
+    view.origin=image.topLeft()-QPointF(gpuMinimap_->pos()); view.scale={image.width()/640,image.height()/400};
+    gpuMinimap_->setView(view); gpuMinimap_->show(); gpuMinimap_->update();
+}
+
+// Everything above the GPU picture, with holes where its LEDs shine through. Part order is kept: later artwork closes the
+// holes of parts below it.
+void LightingCanvas::paintGpuForeground()
+{
+    const double ratio=devicePixelRatioF(); const auto size=this->size()*ratio;
+    if(gpuForeground_.size()!=size) gpuForeground_=QPixmap(size);
+    gpuForeground_.setDevicePixelRatio(ratio); gpuForeground_.fill(Qt::transparent);
+    QImage numbers(gpu_->size()*ratio,QImage::Format_Alpha8); numbers.setDevicePixelRatio(ratio); numbers.fill(0);
+    LedCollector collected;
+    {
+        QPainter painter(&gpuForeground_),numberPainter(&numbers);
+        painter.setFont(font()); painter.setPen(palette().color(foregroundRole()));
+        numberPainter.translate(-gpu_->pos()); numberPainter.setPen(Qt::white); collected.numbers=&numberPainter;
+        collector_=&collected; paintCanvas(painter,Part::Foreground); collector_=nullptr;
+    }
+    ledSources_=std::move(collected.sources);
+    gpu_->setLeds(std::move(collected.leds),numbers);
+    updateGpuLeds();
+}
+
+bool LightingCanvas::eventFilter(QObject* watched, QEvent* event)
+{
+    if(watched!=gpuOverlay_ || event->type()!=QEvent::Paint) return QWidget::eventFilter(watched,event);
+    QPainter(gpuOverlay_).drawPixmap(0,0,gpuForeground_);
+    return true;
 }
 
 QSizeF LightingCanvas::displayScale() const
@@ -256,18 +398,35 @@ const QCursor& rotateCursor()
 
 void LightingCanvas::paintEvent(QPaintEvent*)
 {
+    QElapsedTimer timer; timer.start();
     syncScrollbars();
+    const bool gpu=gpuActive_ && gpuUsable();
+    if(gpu) { placeGpuSurface(); gpu_->setView(gpuView()); placeGpuMinimap(); paintGpuForeground(); } // zoom, pan, hover: not only new frames
+    else {
+        if(renderedStale_) { rendered_=document_.render(seconds_); renderedStale_=false; } // a gesture began on the GPU picture
+        ledSources_.clear();
+        if(gpu_) { gpu_->hide(); gpuMinimap_->hide(); }
+        if(gpuOverlay_) gpuOverlay_->hide();
+        ++paintFrames_;
+    }
     QPainter painter(this);
+    paintCanvas(painter,gpu ? Part::Background : Part::Everything);
+    paintNanoseconds_+=timer.nsecsElapsed();
+}
+
+void LightingCanvas::paintCanvas(QPainter& painter, Part part)
+{
+    const bool below=part!=Part::Foreground;
     // Only the outer workplane reveals scenery; the document checkerboard below stays opaque.
     const bool scenery=window()->property("studioBackground").toBool();
-    painter.fillRect(rect(),studioThemeColor("@surround",scenery && !previewOnly_ ? 140 : 255));
+    if(below) painter.fillRect(rect(),studioThemeColor("@surround",scenery && !previewOnly_ ? 140 : 255));
     // A quiet editor workplane only: this never enters the rendered effect/device frame.
-    if(!previewOnly_) {painter.setPen(studioThemeColor("@separator"));for(int y=60;y<height();y+=24)for(int x=12;x<width();x+=24)painter.drawPoint(x,y);}
+    if(below && !previewOnly_) {painter.setPen(studioThemeColor("@separator"));for(int y=60;y<height();y+=24)for(int x=12;x<width();x+=24)painter.drawPoint(x,y);}
     painter.setPen(studioThemeColor("@secondary"));
     const auto placementsForBounds=previewPlacements();
     const auto world=context_==Context::Layout ? document_.layoutBounds(&placementsForBounds) : QRectF(0,0,640,400);
     const auto displayedWorld=context_==Context::Layout ? world : document_.layoutBounds();
-    painter.drawText(QRect(20,12,std::max(0,width()-70-(labelsButton_ && labelsButton_->isVisible()?labelsButton_->width()+8:0)),24),Qt::AlignLeft|Qt::AlignVCenter,
+    if(below) painter.drawText(QRect(20,12,std::max(0,width()-70-(labelsButton_ && labelsButton_->isVisible()?labelsButton_->width()+8:0)),24),Qt::AlignLeft|Qt::AlignVCenter,
         QString("%1    /    "+QString::number(std::ceil(displayedWorld.width()))+" x "+QString::number(std::ceil(displayedWorld.height()))+"    /    %2%").arg(previewOnly_ ? QString("LIVE HARDWARE") : context_==Context::Layout ? "LAYOUT" : "EFFECT CANVAS").arg(qRound(zoom_*100)));
     const bool empty=context_==Context::Effects ? document_.state().layers.isEmpty() : document_.state().placements.isEmpty();
     if(empty && previewOnly_) {
@@ -286,12 +445,13 @@ void LightingCanvas::paintEvent(QPaintEvent*)
     painter.scale(zoom_*scale.width(),zoom_*scale.height());
     painter.setPen(QPen(QColor("#626d85"),1/zoom_)); painter.setBrush(Qt::NoBrush);
     if(!previewOnly_) {
-    painter.drawRect(world.adjusted(-1,-1,1,1));
+    if(below) painter.drawRect(world.adjusted(-1,-1,1,1));
+    if(part==Part::Background) return;
     painter.setClipRect(world,Qt::IntersectClip);
     // Bound checkerboard work to the visible world even when distant hardware expands the layout.
     const auto visible=world.intersected(QRectF(canvasPoint(QPointF()),canvasPoint(QPointF(width(),height()))));
     const double tile=16/std::min(1.0,zoom_);
-    for(double y=std::floor(visible.top()/tile)*tile;y<visible.bottom();y+=tile)
+    if(part==Part::Everything) for(double y=std::floor(visible.top()/tile)*tile;y<visible.bottom();y+=tile)
         for(double x=std::floor(visible.left()/tile)*tile;x<visible.right();x+=tile)
             painter.fillRect(QRectF(x,y,tile,tile),std::fmod(std::floor(x/tile)+std::floor(y/tile),2.0)!=0 ? QColor("#484b50") : QColor("#35383d"));
     }
@@ -307,7 +467,7 @@ void LightingCanvas::paintEvent(QPaintEvent*)
                     frame=preview.mask;
                 }
         }
-        if(showEffects_) painter.drawImage(0, 0, frame);
+        if(showEffects_ && part==Part::Everything) painter.drawImage(0, 0, frame);
         if(showComponents_) {
             painter.save();const auto bounds=document_.layoutBounds();
             painter.scale(640/bounds.width(),400/bounds.height());painter.translate(-bounds.topLeft());
@@ -323,6 +483,8 @@ void LightingCanvas::paintEvent(QPaintEvent*)
             painter.setPen(QPen(QColor("#a9c2ff"), 1 / zoom_));
             painter.drawLine(start_, last_);
         }
+        // Frames and handles of an effect larger than the canvas reach beyond it (owner request 2026-12-01).
+        painter.setClipRect(QRectF(canvasPoint(contentRect().topLeft()),canvasPoint(contentRect().bottomRight())));
         if(!maskTarget_ && selections().size()<=1 && (drawingTool_==Tool::Gradient || drawingTool_==Tool::Move)) for(const auto& stored:document_.state().layers) if(stored.id==selected_ && ((isGradient(stored.effect) && (drawingTool_==Tool::Gradient || !isPattern(stored.effect))) || stored.gradientFill)) {
             const auto& layer=workingEffect_ ? *workingEffect_ : stored;
             const auto endpoints=gradientEndpoints(layer,seconds_); const auto a=endpoints.first,b=endpoints.second;
@@ -378,7 +540,7 @@ void LightingCanvas::paintEvent(QPaintEvent*)
         paintMinimap(painter);return;
     }
     // The same live raster explains sampling positions; Layout edits placements only.
-    if(showEffects_) painter.drawImage(world,frame);
+    if(showEffects_ && part==Part::Everything) painter.drawImage(world,frame);
     if(!previewOnly_) SnapGrid::load().paint(painter,world.intersected(QRectF(canvasPoint({0,0}),canvasPoint({double(width()),double(height())}))),zoom_,dragging_);
     if(!previewOnly_) painter.setClipRect(QRectF(canvasPoint(contentRect().topLeft()),canvasPoint(contentRect().bottomRight())));
     if(showComponents_) paintComponents(painter,frame,world);
@@ -398,7 +560,9 @@ void LightingCanvas::paintComponents(QPainter& painter,const QImage& frame,const
     // With a channel selected, frame shows only that channel; the global composition must still include an
     // uncommitted drag or mask stroke, or component colors freeze until release (CodeRabbit review 2026-11-15).
     const auto global=previewChannel_.isNull() ? QImage{} : working ? LightingDocument::render(*working,globalSeconds) : document_.render(globalSeconds);
-    auto sampled=document_.previewComponentColors(frame,globalSeconds,&placements,global.isNull()?nullptr:&global);
+    // The GPU draws the LEDs, updateGpuLeds() gives them their colors.
+    auto sampled=collector_ ? QMap<QUuid,QVector<QColor>>{}
+        : document_.previewComponentColors(frame,globalSeconds,&placements,global.isNull()?nullptr:&global);
     // Numbers show the physical output position, so serial and shared chain items number correctly.
     const auto ledOffsets=document_.componentLedOffsets();
     const bool layoutChrome=!previewOnly_ && context_==Context::Layout;
@@ -426,8 +590,9 @@ void LightingCanvas::paintComponents(QPainter& painter,const QImage& frame,const
         painter.setOpacity(1); // LED markers must darken even over a same-color effect raster.
         const bool keyboard=hardwareCategory(definition)=="Keyboards" && definition.positions.size()-definition.nonPhysicalSlots.size()>20;
         const double ledRadius=keyboard ? 6. : hardwarePreviewLedRadius(definition,placement.scale);
-        painter.setPen(QPen(selectedPlacement(placement.id) ? QColor("#a9c2ff") : Qt::white,
-                            std::min(1.5/zoom_,ledRadius*.3)));
+        QColor outline=selectedPlacement(placement.id) ? QColor("#a9c2ff") : QColor(Qt::white);
+        if(dimmed) outline.setAlphaF(.18); // like the artwork: a full white ring kept other outputs visible (owner 2026-12-03)
+        painter.setPen(QPen(outline,std::min(1.5/zoom_,ledRadius*.3)));
         const auto keyBody=hardwareBodyBounds(definition);
         const QSizeF keySize(20*placement.scale.width()*keyBody.width()*.2/6.75,
                             20*placement.scale.height()*keyBody.height()*.2/2.25);
@@ -440,7 +605,21 @@ void LightingCanvas::paintComponents(QPainter& painter,const QImage& frame,const
             auto light=sampled[placement.id].value(definition.mapping[i],Qt::black);
             if(dimmed){light=light.darker(550);light.setAlpha(255);} // Display only; sampled output values stay unchanged.
             painter.setBrush(light);
-            if(keyboard) {
+            if(collector_) {
+                // A hole for the GPU's LED, and its outline.
+                const double unit=zoom_; // screen pixels per world unit, in both canvases
+                const auto center=painter.transform().map(point)-QPointF(gpu_->pos());
+                const QSizeF half=keyboard ? keySize/2 : QSizeF(ledRadius,ledRadius);
+                collector_->leds.append({center,half*unit,(keyboard ? .8 : ledRadius)*unit,keyboard ? placement.rotation : 0,Qt::black});
+                collector_->sources.append({placement.id,definition.mapping[i],dimmed});
+                const auto outline=painter.pen();
+                painter.save();painter.translate(point);if(keyboard)painter.rotate(placement.rotation);
+                const QRectF shape(-half.width(),-half.height(),2*half.width(),2*half.height());
+                const double corner=keyboard ? .8 : ledRadius;
+                painter.setCompositionMode(QPainter::CompositionMode_Clear);painter.setPen(Qt::NoPen);painter.drawRoundedRect(shape,corner,corner);
+                painter.setCompositionMode(QPainter::CompositionMode_SourceOver);painter.setPen(outline);painter.setBrush(Qt::NoBrush);painter.drawRoundedRect(shape,corner,corner);
+                painter.restore();
+            } else if(keyboard) {
                 painter.save();painter.translate(point);painter.rotate(placement.rotation);
                 painter.drawRoundedRect(QRectF(-keySize.width()/2,-keySize.height()/2,keySize.width(),keySize.height()),.8,.8);painter.restore();
             } else {
@@ -456,12 +635,14 @@ void LightingCanvas::paintComponents(QPainter& painter,const QImage& frame,const
             {
                 // Every LED and keyboard key shows its number once it is large enough to read; same number = same output.
                 const double screenRadius=keyboard ? std::min(keySize.width(),keySize.height())*zoom_/2 : ledRadius*zoom_;
-                if(!previewOnly_ && screenRadius>=6) {
+                if(!previewOnly_ && !dimmed && screenRadius>=6) { // a dimmed LED's bright number stood out (owner 2026-12-03)
                     // Drawn in screen pixels so numbers stay readable at every zoom level.
                     painter.save();const auto center=painter.transform().map(point);painter.resetTransform();
                     auto numberFont=font();numberFont.setPixelSize(int(std::clamp(screenRadius*1.05,8.,14.)));numberFont.setBold(true);painter.setFont(numberFont);
                     painter.setPen(light.lightnessF()>.55 ? QColor("#0b1220") : QColor("#f4f8ff"));
-                    painter.drawText(QRectF(center-QPointF(screenRadius,screenRadius),QSizeF(2*screenRadius,2*screenRadius)),Qt::AlignCenter,QString::number(ledOffsets.value(placement.id)+definition.mapping[i]+1));
+                    auto* text=&painter;
+                    if(collector_) { text=collector_->numbers; text->setFont(numberFont); } // its color follows the light (led.frag)
+                    text->drawText(QRectF(center-QPointF(screenRadius,screenRadius),QSizeF(2*screenRadius,2*screenRadius)),Qt::AlignCenter,QString::number(ledOffsets.value(placement.id)+definition.mapping[i]+1));
                     painter.restore();
                 }
             }
@@ -592,19 +773,33 @@ QRectF LightingCanvas::minimapRect() const {
     const int gutter=style()->pixelMetric(QStyle::PM_ScrollBarExtent);
     return QRectF(width()-16-gutter-188,height()-16-gutter-122,176,110);
 }
+QPointF LightingCanvas::minimapPoint(QPointF point, const QRectF& world) const
+{
+    const auto box=minimapRect();
+    return box.topLeft()+QPointF((point.x()-world.left())/world.width()*box.width(),(point.y()-world.top())/world.height()*box.height());
+}
+QRectF LightingCanvas::minimapImage() const
+{
+    const auto placements=previewPlacements();
+    const auto bounds=context_==Context::Layout ? document_.layoutBounds(&placements) : QRectF(0,0,640,400);
+    const auto world=navigationBounds();
+    return {minimapPoint(bounds.topLeft(),world),minimapPoint(bounds.bottomRight(),world)};
+}
 void LightingCanvas::paintMinimap(QPainter& painter)
 {
     if(minimapRect().isEmpty())return;
     painter.save();painter.resetTransform();painter.setClipping(false);
-    const auto box=minimapRect();const auto world=navigationBounds();
-    painter.fillRect(box,QColor("#10151f"));
+    const auto box=minimapRect();
+    if(collector_) { // a hole: the GPU's picture lies below
+        painter.setCompositionMode(QPainter::CompositionMode_Clear); painter.fillRect(box,Qt::transparent);
+        painter.setCompositionMode(QPainter::CompositionMode_SourceOver);
+    } else painter.fillRect(box,minimapColor);
     // The raster spans hidden parts too, which can lie outside the visible-only bounds (CodeRabbit PR #10).
     painter.setClipRect(box);
-    const auto map=[&](QPointF point){return box.topLeft()+QPointF((point.x()-world.left())/world.width()*box.width(),(point.y()-world.top())/world.height()*box.height());};
-    const auto placements=previewPlacements();
-    const auto rasterBounds=context_==Context::Layout ? document_.layoutBounds(&placements) : QRectF(0,0,640,400);
-    const auto image=QRectF(map(rasterBounds.topLeft()),map(rasterBounds.bottomRight()));
-    painter.drawImage(image,rendered_);painter.setPen(QColor("#e6f1ff"));
+    const auto world=navigationBounds();
+    const auto map=[&](QPointF point){return minimapPoint(point,world);};
+    if(!collector_) painter.drawImage(minimapImage(),rendered_);
+    painter.setPen(QColor("#e6f1ff"));
     if(context_==Context::Layout)for(const auto& placement:previewPlacements())if(!hiddenPlacement(placement.id))for(const auto& point:componentPoints(placement))painter.drawEllipse(map(point),2,2);
     const auto viewport=QRectF(map(canvasPoint(contentRect().topLeft())),map(canvasPoint(contentRect().bottomRight()))).intersected(box);
     painter.setBrush(Qt::NoBrush);painter.setPen(QPen(QColor("#93bfff"),2));painter.drawRect(viewport);

@@ -53,6 +53,9 @@ public:
     void loadProject(const QString& path, bool recovered = false, const QString& original = {}, const QJsonArray& playbackDefinitions = {});
     void saveProject(const QString& path);
     const QImage& previewFrame() const { return previewFrame_; }
+    // False when nobody reads previewFrame() (the service owns output): then it is only rendered for a visible canvas.
+    // On Devices that leaves the LED colors, 2 ms instead of 25 ms per frame (measured 2026-11-30).
+    void setPreviewFrameNeeded(bool needed) { previewFrameNeeded_=needed; }
     // False beside the installed service: it renders the lights itself, so a minimized editor only keeps
     // its clock and repaints once on restore. Portable output needs the frames, so the default is true.
     void setRenderWhenMinimized(bool render) { renderWhenMinimized_ = render; }
@@ -87,6 +90,8 @@ protected:
 private:
     void refresh();
     void scanHeaders();
+    // Scan results the editor may show: drops untested devices the user has not enabled (owner 2026-12-03).
+    QVector<ProfileCandidate> detectable(QVector<ProfileCandidate> candidates) const;
     void refreshHeader();
     QString offlineProfile_;
     void addHeaderComponents(const QString& preselect = {});
@@ -118,6 +123,7 @@ private:
     void refreshPlacement();
     void showConnectorState(QTreeWidgetItem* connector);
     QMap<QString,QString> outputStates_;
+    bool previewFrameNeeded_=true,frameStale_=false;
     void syncSelectionTrees();
     void updateWorkspacePanels();
     // Current tab, or 2 (no canvas, like Devices) while a full-window page such as the Component Editor is open.
@@ -170,6 +176,7 @@ private:
     ColorListEditor* colorCycle_;
     QCheckBox* maskLinked_;
     QElapsedTimer previewClock_;
+    qint64 previewNanoseconds_=0; // time spent in updatePreview(), for the performance readout
     double playbackStart_ = 0;
     bool renderWhenMinimized_ = true, previewStale_ = false;
     QUuid selectedLayer_, activeLayer_;

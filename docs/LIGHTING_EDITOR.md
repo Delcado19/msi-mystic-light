@@ -165,7 +165,10 @@ are not click targets; navigation reserves the same footprint in both states so
 revealing them never moves the camera. Controller group captions remain visible.
 The rotation grip follows the selected
 component's angle (the first member for a group). Strip artwork uses each model's
-physical LED positions/count with an SVG housing and one SVG module per LED.
+physical LED positions/count with an SVG housing and one SVG module per LED; a strip bent into another
+shape is drawn from the Component Editor's tiles along its LEDs (owner report 2026-12-01). Lit case, PSU
+shroud, GPU holder and light tower parts with three or more LEDs are strips in any shape, parts of the
+category Other only while straight.
 Strimer cables use a separate multi-wire SVG and preserve rows on new imports. They have their own
 category **Strimers** (owner decision 2026-11-29; were Cables), and Add LED continues their row like a strip.
 Preview LED circles fit the closest physical LED spacing and housing size, so
@@ -184,7 +187,7 @@ Discovery reads descriptors and OS board identity without opening HID. Refresh
 headers repeats discovery and deduplicates profile/endpoint/header matches. Saved
 chains stay listed as offline groups in Devices when their controller is absent.
 On the Layout and Effects canvases, components of an absent controller are hidden
-by default; *Edit > Settings... > Disconnected devices* switches to Dim (per-user
+by default; *File > Settings... > Disconnected devices* switches to Dim (per-user
 setting `editor/disconnectedDevices`, not stored in the project). Hidden or dimmed
 components cannot be picked on the canvas and show no hover name (owner report 2026-11-29); they keep
 layout, effects and output data,
@@ -264,14 +267,27 @@ edits resample the linked mask; undo restores the prior pixels. Spatial motion
 is evaluated from original stored pixels during preview. Mask strokes edit stored mask pixels while the live composition retains linked projection and animation. No mask data is discarded.
 
 Gradient and pattern sources fill the whole canvas by default, so rotation never exposes edges.
-**Limit source to its frame** (Source tab, off by default, saved as
-`advanced.clipToFrame`) draws the pattern only inside its frame. Legacy
+**Limit source to its frame** (Source tab, a row directly under Blend mode, off by default, saved as
+`advanced.clipToFrame`) draws the source only inside its frame. Since 2026-12-02 (owner, after an Impeccable
+critique) it also applies to particles (Rain, Orbit, Fireflies, Burst, Starfield, Fireworks, Lightning); the frame's
+wrapped copies count as inside, as for gradients. Particles (owner 2026-12-02, build R74): a new particle source gets
+a small 120 x 120 frame whose corners and rotation handle are easy to grab. Without the option the effect covers the
+whole canvas and the frame size is ignored: Rain and Fireflies flow over the canvas in its own coordinates and wrap
+seamlessly at its edges (the frame's rotation only turns the fall direction of Rain; Fireflies drift about 40 pixels
+around homes all over the canvas); Orbit, Burst, Starfield, Fireworks and Lightning spread out from the frame's center
+on a round 755 x 755 field (the canvas diagonal), drawn once, so a turned frame leaves no empty corners and Orbit is a
+circle. Spread Starfield draws far stars brighter (opacity min(1, 1.15 - 0.7 depth) instead of 1.05 - depth; variant C
+of four compared by the owner), because the canvas looked sparse. With the option the effect is drawn at frame size,
+as before, and cut to the frame. Shapes (their outline is the frame), Static Color, Paint and Chase do not
+offer it. Images are always cut to their frame: for them the row stays visible, checked and greyed out, so the
+inspector card does not move (owner 2026-12-02, after CodeRabbit found that the option changed nothing for images). A limited glowing source is drawn by the processor, not by the light pass on the graphics card. Legacy
 projects without the setting load with the option off.
 
 ## Effects and direct tools
 
 Available sources: Static Color; Linear, Radial and Conical Gradient; Stripes;
-Waves; Circle, Ring, Star, Heart, Triangle, Hexagon, Diamond, Cross, Moon;
+Waves; Circle, Ring, Star, Heart, Triangle, Hexagon, Diamond, Cross, Moon (a crescent measured in a photo:
+half a circle and half an ellipse, lit on the left, in the middle of its frame; 2026-12-01);
 Image; Particle Rain, Particle Orbit, Fireflies and Particle Burst;
 Gradient Pinwheel, Spiral, Visor, Sine Wave, DNA, Pixel Fill, Voronoi, Fireplace,
 Radar, Fireworks, Plasma and Ripples. Multizone is a four-source editor template.
@@ -336,7 +352,8 @@ Select Move, then drag inside the selected source's yellow frame to
 move it. Dragging one of the four corner grips keeps the opposite corner fixed and the aspect
 ratio unchanged; hold Shift to change width and height freely, Alt to resize about the center
 (both together combine). The modifier is read while dragging. The external circular grip
-rotates. Direct gestures pause/reset the preview clock before editing. Numeric
+rotates. Frames and grips of a source larger than the canvas reach beyond it (owner request
+2026-12-01); zoom out when a corner lies outside the window. Direct gestures pause/reset the preview clock before editing. Numeric
 center, width, height and rotation provide keyboard-accessible alternatives.
 Positive rotation is clockwise. Static Color covers the canvas and has no
 spatial handles. Effect geometry does not move Layout components. Escape/tab
@@ -350,10 +367,14 @@ Import image creates a new Image layer from PNG, JPEG, WebP, GIF or BMP. JPEG
 orientation is applied. Animated GIF/WebP inputs import their first frame only;
 image animation/video decoding is not part of the authoring feature set.
 Decoded pixels are embedded losslessly, so source removal does not affect a
-project. An empty Image layer is transparent.
+project. An empty Image layer is transparent. A new import gets a frame in the
+image's aspect ratio, as large as fits the 640 x 400 canvas, centered (owner
+2026-12-03; before, the frame was the whole canvas and the picture sat
+letterboxed in it). Projects saved earlier keep their frames.
 
 Fit whole image preserves aspect ratio with transparent margins. Fill and crop
-preserves aspect ratio and clips opposite edges equally. Enable Crop image in
+preserves aspect ratio and clips opposite edges equally. Both look the same
+until the frame is resized freely (Shift on a corner). Enable Crop image in
 the left toolbar with an editable image selected. Drag a pending rectangle over
 the visible image; move it or resize its corners. Enter or double-click applies
 one undoable crop; Escape discards the pending frame. Crop is disabled for other
@@ -413,10 +434,32 @@ The speed value advances normalized path phase by speed/200 cycles per second.
 The seed and absolute time determine every frame, independently of playback
 history. Changing a seed changes the pattern. Particles have no hardware I/O.
 
+**Glow** (0..60 canvas pixels, slider to 40; Rain, Orbit, Fireflies, Burst and Starfield) turns each particle
+into a soft light with a tail: lights add up, the palette runs along a particle's life or path, and an LED
+brightens and fades instead of being hit for one or two frames (owner request 2026-12-01). Each light keeps the exact palette color, its core is not whitened (owner 2026-12-02). Glow 1 stays close to the hard dots: the core is about as wide as a hard dot (half the particle radius as its bell width), the tail grows with the glow up to 8, and Burst picks each particle's color at random like the hard dots (one cohort shares its age, so colors along the life turned it one color). Measured with three
+simulated 16-LED fans for a minute at 30 frames, default values: an LED was lit 0.7 to 2.5 % of the time without
+and 36 to 92 % with glow. New sources start with 16 and their own palette; sources saved before keep 0, the hard
+dots. Fireworks and Lightning draw their own glow. The LEDs are computed from the formula alone (500 LEDs 0.1 ms
+instead of 0.7 to 1.1 ms). The GPU preview adds the lights up on the graphics card (one quad per particle into a
+1280x800 half-float texture per glowing layer); the processor only places them (0.02 ms a frame, with trails 0.13).
+A never-shown 1700x1000 Effects canvas at 30 frames took 1.0 % of a core with glow, 1.5 % with trails and 1.3 % with
+five glowing layers, against 4 to 8 % for hard dots; without the GPU preview 68 to 160 %. Simulated only, no fan was watched.
+
 The test suite logs the mean composed frame time for a 400-particle layer with
 seven trail samples. This is a local performance measurement, not a 30 fps
 promise for 64 simultaneously animated layers. Playback skips stale time steps
 rather than queueing old frames. See CONTINUE.md for the latest measured result.
+
+### Preview on the graphics card
+
+Settings > Preview > "Draw the preview with the graphics card" (on by default, a change needs a restart) draws the Effects and Layout
+canvases through Qt (Direct3D 11, Metal or OpenGL; any vendor). Colors, gradients, patterns, warp, masks, blending, groups
+and trails are computed there. Shapes, particles and images are drawn by the processor one layer at a time (640x400), once for picture and LED colors, and
+warped, masked and blended on the card. The picture is very similar to the processor's, not identical; LED colors always
+come from the processor. The processor draws the whole frame while something is dragged, a mask is edited, one channel or the separate
+hardware preview is shown, when no graphics device is usable, or with more than 64 steps, 16 masks or 16 layer pictures (a trailing
+shape or particle layer needs seven). Settings > "Show performance in the status bar" shows frames per second, time per
+frame, processor load (100 % = one core) and whether the GPU preview is on; off by default.
 
 ## Effects library and custom effects
 
@@ -446,7 +489,8 @@ objects copies only intensity and color animation when Chase is the source or th
 ## Project files and boundaries
 
 Current `.lighting.json` files use schema 25 for component references and
-schema 26 when a Chase source is present. Project files store placement IDs,
+schema 26 when a Chase source is present, 27 when a source has particle glow, 28 with a Starfield spiral (an older
+editor or service rejects that file instead of showing hard dots). Project files store placement IDs,
 component references, transforms, wiring and effects including PNG masks and
 images. Opening earlier layouts migrates embedded component definitions into the
 user library. Identical definitions are reused. ID collisions preserve both
@@ -586,7 +630,8 @@ workspaces or closing the window.
   Rotate 90° (R), Delete (Del), grid (G), wire path (P), zoom (+ / - / 0), Help (?).
   Ctrl+Z / Ctrl+Y undo and redo every finished gesture; Ctrl+A selects all.
 - **Properties** (right): Device (name, manufacturer, category, ID), Shape
-  (Matrix, Strip, Ring, Fan, L-Shape, U-Shape; the LEDs field opens at the part's own
+  (Matrix, Strip, Ring, Frame, L-Shape, U-Shape; Frame goes once around a square, clockwise from the top left, and
+  replaced Fan, which placed the LEDs like Ring (owner request 2026-12-01; the Category field makes a part a fan); the LEDs field opens at the part's own
   count, which arranges the existing LEDs and keeps their wiring; another count replaces
   all LEDs; the highlighted button is the part's current shape, none when its LEDs follow no
   shape; **Rows** and **Columns** (slider and number) appear for Matrix only and follow each
@@ -644,7 +689,7 @@ number of light points. Schema 1 definitions retain their one-to-one mappings.
 Own components are files: one JSON file per component in a folder the user chooses (plan
 2026-11-27). The folder is asked for at the first save of an own component (suggested:
 `Documents/Lighting Studio/Components`, an existing folder can be picked) and stored in QSettings
-`components/userFolder`; **Edit > Settings > My components** changes it and offers to move the component files
+`components/userFolder`; **File > Settings > My components** changes it and offers to move the component files
 (only files that read as a component; projects and other JSON in the folder stay). The new folder is stored
 before the old files are removed, so an interruption leaves duplicates, never a missing library.
 Open and the first Save of a project start in `Documents/Lighting Studio`, created on first use
@@ -682,6 +727,31 @@ the service gets the definitions with the project (playback definitions).
   it to the component folder and attaches it; **Open in editor…** opens the Component Editor with a
   banner, where **Save & attach** saves it and brings the dialog back with the new component selected.
 
+## Untested hardware
+
+A device profile with `"untested": true` was never checked on real hardware (75 MSI boards; the owner's
+MPG B850 EDGE TI WIFI is the confirmed one). **File > Untested hardware...** lists them like the Attach dialog:
+type and manufacturer filters, a model search, rows grouped by manufacturer showing `model · category`
+(`Motherboards` when the profile names a board model, `Controllers` when it matches on manufacturer and
+USB ID only). Each row has a check box.
+
+**Save** asks for confirmation only when it enables a device that was off: a warning box titled
+`⚠️ WARNING` lists the newly enabled devices, states the risk and that the authors accept no liability,
+and offers Yes / No / Cancel (No is the default; Esc cancels). Turning a device off needs no
+confirmation. The choice is a per-user setting (`devices/untestedEnabled`, profile IDs) and takes effect
+at the next hardware scan (Save rescans when a scan has run).
+
+The gate is in the editor's hardware scan: an untested device that is not enabled is not detected, so
+nothing can be attached to it. Exception: a device the project already uses (a non-offline assignment
+with that profile) stays detected, so an existing setup keeps working and its saved project still opens.
+The installed service is unaffected: it reads no per-user setting and drives only what a project assigns.
+An enabled untested board never gets the automatic I/O shield assignment that tested boards get (Z890 Carbon and
+Z890 Edge TI have one): enabling alone sends nothing until the user attaches parts. Restoring the old app's
+settings goes through the same gate. All profiles stay loaded, so offline planning still lists them; planning
+sends nothing.
+`tests/docs/test_msi_gen1_inventory.py` fails when a profile without the flag appears that is not on its
+short allowlist.
+
 ## Staged channel configuration
 
 In Layout, scan supported devices, explicitly choose a profile/endpoint and one
@@ -713,7 +783,11 @@ paths identify intended targets, not verified connections or permission to write
 
 `sampleChannels(frame, seconds)` returns software channel samples in physical wire
 order. Default channels share the supplied composition; scoped layers or custom
-clocks render a channel-specific composition before sampling.
+clocks render a channel-specific composition before sampling. The overload
+`sampleChannels(seconds)` uses the same channel/address rules with point atlases
+for service output; analytic effects and linked masks evaluate only sampled pixels,
+while QPainter sources retain their raster fallback. Both paths sample the same
+containing raster pixel and preserve premultiplied RGB over black.
 
 ## Channel targets and clocks (schema 9)
 
@@ -1422,8 +1496,14 @@ per-flash geometry and an explicit flash lifetime; Organic and noise contains it
 Bolt count (1..12), flash rate, width, seed and palette are editable. **Starfield**
 projects moving stars through depth, creating perspective acceleration and size
 changes rather than a translated 2D particle field; it lives in Particles. Count,
-speed, size, seed and palette remain normal particle controls. Both are independent
-root sources. Neither imports upstream scripts or requires new dependencies.
+speed, size, seed and palette remain normal particle controls. **Spiral** (-360..360
+degrees, Starfield only, schema 28) turns each star on its way out: with 90, a star that
+starts at 20 degrees leaves the side of its frame at 110 degrees, also towards a corner: the turn
+follows the square distance max(|x|,|y|) to the frame side, not the round one (CodeRabbit 2026-12-02); beyond the
+frame the turn eases out to at most one more spiral (owner 2026-12-02). Object rotation still turns the whole
+field. Stars are not cut at their frame: like glowing stars they fly past it and fade out
+between 1.6 and 2.4 half frames, and only stars inside the frame wrap around the canvas
+(a turned frame had cut big stars into wedges). Both are independent root sources. Neither imports upstream scripts or requires new dependencies.
 
 Schema 20 adds their IDs. Schemas 1..19 remain readable; files assigning the new
 IDs to older schemas reject atomically. Existing Aurora IDs remain readable.
@@ -1501,6 +1581,8 @@ invalid selections do not create an edit.
 
 Preview scope affects the canvases and separate hardware preview only. Other
 channels' housings fade and their displayed LED markers darken directly, even
-over an equally colored raster. Canonical output frames, sampled channel values
+over an equally colored raster; their outlines fade like the housing and they show
+no LED numbers (owner report 2026-12-03: full white rings and numbers kept other
+outputs visible). Dimmed disconnected devices look the same. Canonical output frames, sampled channel values
 and the undo history do not change. Global effects can legitimately look identical
 on multiple channels; scope does not retarget layers or stop output.

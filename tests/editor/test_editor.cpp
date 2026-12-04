@@ -9,6 +9,7 @@
 #include <QColorDialog>
 #include <QVariantAnimation>
 #include "editor/LightingWindow.h"
+#include "editor/PerformanceReadout.h"
 #include "editor/ComponentDraft.h"
 #include "editor/ComponentCanvas.h"
 #include "editor/ComponentEditorPage.h"
@@ -21,6 +22,7 @@
 #include "editor/StudioWidgets.h"
 #include "editor/StudioTheme.h"
 #include "editor/HardwarePicker.h"
+#include "editor/UntestedHardware.h"
 #include "editor/LegacyHardware.h"
 #include "components/ComponentLibrary.h"
 #include <QStackedWidget>
@@ -80,6 +82,7 @@
 #include <QGraphicsSimpleTextItem>
 #include <QGraphicsScene>
 #include <QtTest>
+#include <QLibrary>
 #include <QScopeGuard>
 #include <stdexcept>
 
@@ -151,6 +154,8 @@ class EditorTest : public QObject {
     Q_OBJECT
     QTemporaryDir settingsDirectory_;
 private slots:
+    void pointsMatchRaster();
+    void pointOutputMatchesFrameSampling();
     void initTestCase() {
         QVERIFY(settingsDirectory_.isValid());
         QCoreApplication::setOrganizationName("LightingStudioTests");
@@ -244,6 +249,7 @@ private slots:
     void hardwareLibrary();
     void visualWorkspace();
     void channelScopesAndClocks();
+    void scopedPreviewDimsForeignLeds();
     void sessionRecovery();
     void recoveryDuringContinuousEdits();
     void recoveryTimerFailureAndCleanState();
@@ -276,6 +282,14 @@ private slots:
     void attachComponentDialog();
     void attachQuickCreate();
     void stripFixedTiles();
+    void moonIsCentred();
+    void glowingParticles();
+    void flowingParticlesWrapCleanly();
+    void starfieldSpiral();
+    void limitToFrameForParticles();
+    void particlesCoverTheCanvas();
+    void gripsBeyondTheCanvas();
+    void bentStripsStayStrips();
     void componentEditorCleanup();
     void libraryReviewFixes();
     void chaseProjectWithoutLibrary();
@@ -353,8 +367,12 @@ private slots:
     void sessionRestoresWorkspaceTab();
     void panelsSurviveMinimizeAndClose();
     void disconnectedDevicesHidden();
+    void untestedHardwareNeedsOptIn();
     void portChangeKeepsSetup();
     void cornerCursorOnWideParts();
+    void devicesPreviewNeedsNoCanvas();
+    void previewRunsAtThirtyFrames();
+    void threadedRasterIsIdentical();
     void rotateGripStartsWhereItsCursorShows();
     void moveRefusesTakenComponentIds();
     void libraryWritesCheckTheFilesThemselves();
@@ -396,6 +414,91 @@ private slots:
     void scrollbarExactFit();
     void advancedControls();
 };
+
+void EditorTest::pointsMatchRaster()
+{
+    // The service evaluates only the sampled pixels (2026-11-30); they must equal the editor raster bit for bit.
+    QVector<QPoint> points;
+    for(int y=0;y<21;++y) for(int x=0;x<21;++x) points.append({x*639/20,y*399/20});
+    const QStringList variants{"plain","rotated+spin","drift","zoom","warp+warpY","trails","pulse+breathe",
+        "hueShift","cycleRate","clipToFrame","transparency","mask","linked spin","linked warp","gradient fill","combined","disabled linked mask"};
+    for(const auto& definition:effectDefinitions()) {
+        if(definition.kind==EffectKind::Chase) continue;
+        for(int variant=0;variant<variants.size();++variant) {
+            const double seconds=QVector<double>{0.0,.4,7.3,1234.5}[variant%4];
+            auto effect=LightingDocument::effectDefaults(definition.kind);
+            effect.color=QColor(219,37,93,179);effect.secondaryColor=QColor(19,181,231,113);
+            effect.gradientColors={effect.color,QColor(71,219,43,207),effect.secondaryColor};
+            effect.gradientPositions={0,.31,1};
+            effect.image=QImage(640,400,QImage::Format_ARGB32_Premultiplied);effect.image.fill(effect.color);
+            switch(variant) {
+            case 1:effect.rotation=37;effect.spin=19;break;
+            case 2:effect.driftX=73;effect.driftY=-41;break;
+            case 3:effect.zoom=63;break;
+            case 4:effect.warp=23;effect.warpY=17;break;
+            case 5:effect.trails=.8;break;
+            case 6:effect.pulse=.7;effect.breathe=.3;break;
+            case 7:effect.hueShift=83;break;
+            case 8:effect.cycleRate=.37;effect.colorCyclePositions={0,.23,1};break;
+            case 9:effect.clipToFrame=true;effect.center={19,27};effect.rotation=31;break;
+            case 10:effect.transparency=30;break;
+            case 16:effect.maskEnabled=false;effect.maskLinked=true;effect.mask.fill(0);effect.spin=19;effect.warp=17;break;
+            case 14:effect.gradientFill=isShape(effect.effect);break;
+            case 15:effect.rotation=37;effect.spin=19;effect.zoom=63;effect.warp=23;effect.warpY=17;
+                effect.driftX=73;effect.driftY=-41;effect.trails=.8;effect.clipToFrame=true;break;
+            case 11:case 12:case 13:
+                LightingDocument::gradientMask(effect.mask,{17,23},{597,359});
+                effect.maskLinked=variant!=11;effect.spin=variant==12 ? 31 : 0;
+                if(variant==13){effect.warp=23;effect.warpY=17;}break;
+            }
+            const auto raster=renderEffect(effect,seconds);
+            const auto atlas=renderEffectPoints(effect,points,seconds);
+            QCOMPARE(atlas.size(),QSize(points.size(),1));
+            const auto maskRaster=renderMask(effect,seconds);
+            const auto maskAtlas=renderMaskPoints(effect,points,seconds);
+            for(int i=0;i<points.size();++i) {
+                const auto message=QString("%1 %2 t=%3 pixel=(%4,%5)").arg(definition.id,variants[variant]).arg(seconds).arg(points[i].x()).arg(points[i].y());
+                QVERIFY2(atlas.pixel(i,0)==raster.pixel(points[i]),qPrintable(message));
+                QVERIFY2(maskAtlas.pixel(i,0)==maskRaster.pixel(points[i]),qPrintable("mask "+message));
+            }
+        }
+    }
+}
+
+void EditorTest::pointOutputMatchesFrameSampling() try
+{
+    for(int count:{2,5}) for(auto blend:{LayerBlend::Normal,LayerBlend::Multiply,LayerBlend::Screen,LayerBlend::Overlay})
+    for(int scenario=0;scenario<3;++scenario) {
+        auto parts=catalog();parts["test.strip"].positions[1]={0,0};
+        parts["test.strip"].positions.append({2,0});parts["test.strip"].mapping.append(1);parts["test.strip"].addressCount=3;
+        LightingDocument doc(parts,nullptr,{channelProfile()});
+        const auto first=doc.addComponent("test.strip"),second=doc.addComponent("test.strip");
+        ChannelAssignment a;a.profileId="test.device";a.endpoint="fixture:first";a.channelId="Direct";
+        a.software=true;a.placements={first,second};a.starts.insert(first,3);a.starts.insert(second,4);doc.assignChannel(a);
+        auto b=a;b.id=QUuid::createUuid();b.endpoint="fixture:second";b.placements={doc.addComponent("test.strip")};b.starts.clear();
+        if(scenario>0){b.timeScale=.37;b.timeOffset=7.3;}doc.assignChannel(b);
+        for(int i=0;i<count;++i)doc.addLayer(i%2 ? EffectKind::Plasma : EffectKind::Pinwheel);
+        doc.edit("Point parity fixture",[&](auto& state){
+            state.placements[1].origin={479,301};state.placements[1].rotation=37;
+            for(auto& effect:state.layers){effect.blend=blend;effect.transparency=30;effect.maskLinked=true;effect.spin=17;
+                LightingDocument::gradientMask(effect.mask,{17,23},{597,359});}
+            if(scenario==1 || scenario==2){state.layers[1].parentId=state.layers[0].id;
+                if(scenario==2){state.layers[0].container=true;state.layers[0].effect=EffectKind::Paint;}}
+            state.layers[0].allChannels=false;state.layers[0].channelTargets={a.id};
+            if(scenario==0){state.layers.last().effect=EffectKind::Circle;state.layers.last().gradientFill=true;}
+            if(scenario==2){state.layers.last().effect=EffectKind::Chase;state.layers.last().chaseLength=1;state.layers.last().chaseSpeed=3;}
+        });
+        for(double seconds:{7.3}) {
+            QCOMPARE(doc.sampleChannels(seconds),doc.sampleChannels(doc.render(seconds),seconds));
+            doc.setIdentifyPlacement(first);
+            auto preview=doc.state().placements;preview[0].origin={-73,431};preview[0].rotation=61;
+            QCOMPARE(doc.sampleChannels(seconds,&preview),doc.sampleChannels(doc.render(seconds),seconds,&preview));
+            preview.removeAt(1);
+            QCOMPARE(doc.sampleChannels(seconds,&preview),doc.sampleChannels(doc.render(seconds),seconds,&preview));
+            doc.setIdentifyPlacement({});
+        }
+    }
+} catch(const std::exception& error) { QFAIL(error.what()); }
 
 void EditorTest::periodicEffectsAndGradientStops()
 {
@@ -781,6 +884,40 @@ void EditorTest::channelScopesAndClocks()
     QVERIFY(visibleAll!=visibleScoped);QCOMPARE(window.document().render(),global);
     QCOMPARE(window.document().sampleChannels(global,0),output);QCOMPARE(window.document().history()->index(),index);
     window.document().history()->setClean();
+}
+
+// Owner report 2026-12-03: with one output in the preview scope, the other outputs' artwork dimmed but their LEDs kept a
+// full white outline and a bright number. The whole LED of another output must stay dark.
+void EditorTest::scopedPreviewDimsForeignLeds()
+{
+    const auto profile=channelProfile(); LightingDocument document(catalog(),nullptr,{profile});
+    const auto first=document.addComponent("test.strip"), second=document.addComponent("test.strip");
+    ChannelAssignment a; a.endpoint="first"; a.profileId=profile.id; a.channelId="Direct"; a.software=true; a.placements={first};
+    auto b=a; b.id=QUuid::createUuid(); b.endpoint="second"; b.placements={second};
+    document.assignChannel(a); document.assignChannel(b);
+    document.addLayer(); document.addLayer();
+    document.edit("Black for the first, white for the second",[&](LightingState& state) {
+        state.layers[0].color=Qt::black; state.layers[0].allChannels=false; state.layers[0].channelTargets={a.id};
+        state.layers[1].color=Qt::white; state.layers[1].allChannels=false; state.layers[1].channelTargets={b.id};
+        // Large LEDs, so their numbers are drawn too; LEDs at origin + 0, 120, 240.
+        for(auto& placement:state.placements) { placement.scale={6,6}; placement.origin=placement.id==second ? QPointF(360,200) : QPointF(40,200); }
+    });
+    LightingCanvas canvas(document,LightingCanvas::Context::Layout); canvas.resize(900,600); canvas.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&canvas));
+    QImage image;
+    const auto brightest=[&](QPointF world) {
+        // Inside the LED only: the faded artwork around it may be light.
+        const double unit=QLineF(canvas.viewportPoint({0,0}),canvas.viewportPoint({1,0})).length();
+        const double ratio=image.devicePixelRatio(), radius=(hardwarePreviewLedRadius(document.catalog()["test.strip"],{6,6})*unit-1)*ratio;
+        const auto center=canvas.viewportPoint(world)*ratio; int most=0;
+        for(int y=int(center.y()-radius);y<=int(center.y()+radius);++y) for(int x=int(center.x()-radius);x<=int(center.x()+radius);++x)
+            if(image.rect().contains(x,y) && QLineF(center,QPointF(x,y)).length()<=radius) most=std::max(most,image.pixelColor(x,y).lightness());
+        return most;
+    };
+    canvas.setPreviewFrame(document.render(),0); image=canvas.grab().toImage();
+    QVERIFY(brightest({480,200})>200); // unscoped, the second output's middle LED is white
+    canvas.setPreviewFrame(document.render(),0,a.id); image=canvas.grab().toImage();
+    QVERIFY2(brightest({480,200})<128,qPrintable(QString::number(brightest({480,200}))));
 }
 
 void EditorTest::sessionRecovery()
@@ -1767,7 +1904,19 @@ void EditorTest::componentDraftOperations()
     QCOMPARE(ring.positions.size(),12);
     for(const auto& p:ring.positions) QVERIFY(qAbs(QLineF(p,QPointF(1.3,1.3)).length()-1.3)<1e-9);
     QCOMPARE(ring.mapping,(QVector<int>{0,1,2,3,4,5,6,7,8,9,10,11}));
-    QCOMPARE(withShape(empty,DraftShape::Fan,12).category,QString("Fans"));
+    QCOMPARE(withShape(empty,DraftShape::Ring,12).category,QString()); // only the Category field makes a part a fan
+    // Frame (owner request 2026-12-01, replaces Fan): once around a square from the top-left corner, clockwise, every
+    // LED one unit further along the edge. 16 LEDs: five on each side, the corners shared.
+    const auto frame=withShape(empty,DraftShape::Frame,16).positions;
+    QCOMPARE(frame[0],QPointF(0,0)); QCOMPARE(frame[4],QPointF(4,0)); QCOMPARE(frame[8],QPointF(4,4)); QCOMPARE(frame[12],QPointF(0,4)); QCOMPARE(frame[15],QPointF(0,1));
+    for(const int n:{1,2,3,5,14,17,1024}) {
+        const double side=n/4.0; const auto points=withShape(empty,DraftShape::Frame,n).positions; QCOMPARE(points.size(),n);
+        for(int i=0;i<n;++i) {
+            const auto p=points[i]; double along=-1; // how far along the edge it lies
+            if(p.y()==0) along=p.x(); else if(p.x()==side) along=side+p.y(); else if(p.y()==side) along=3*side-p.x(); else if(p.x()==0) along=4*side-p.y();
+            QVERIFY2(qAbs(along-i)<1e-9,qPrintable(QString("%1 of %2: %3,%4").arg(i).arg(n).arg(p.x()).arg(p.y())));
+        }
+    }
     const auto strip=withShape(empty,DraftShape::Strip,16);
     for(int i=1;i<16;++i) {QCOMPARE(strip.positions[i].y(),strip.positions[0].y());QVERIFY(strip.positions[i].x()>strip.positions[i-1].x());}
     ComponentDraft matrix=empty; matrix.positions={{0,0},{1,0},{2,0},{0,1},{1,1},{2,1}}; matrix.mapping={5,4,3,2,1,0};
@@ -1782,7 +1931,7 @@ void EditorTest::componentDraftOperations()
         ComponentDraft fixed=empty; fixed.nonPhysicalSlots={3};
         for(int i=0;i<n;++i){fixed.positions.append({double(i),0.0});fixed.mapping.append(n-1-i);fixed.layers.append(i%2);}
         QVERIFY(draftLocksCount(fixed));
-        for(const auto shape:{DraftShape::Matrix,DraftShape::Strip,DraftShape::Ring,DraftShape::Fan,DraftShape::LShape,DraftShape::UShape}) {
+        for(const auto shape:{DraftShape::Matrix,DraftShape::Strip,DraftShape::Ring,DraftShape::Frame,DraftShape::LShape,DraftShape::UShape}) {
             const auto reshaped=withReshaped(fixed,shape);
             QCOMPARE(reshaped.positions.size(),n);QCOMPARE(reshaped.mapping,fixed.mapping);
             QCOMPARE(reshaped.layers,fixed.layers);QCOMPARE(reshaped.nonPhysicalSlots,fixed.nonPhysicalSlots);
@@ -2036,7 +2185,7 @@ void EditorTest::componentFolderSetup()
     auto* page=window.findChild<ComponentEditorPage*>("componentEditorPage"); QVERIFY(page);
     auto* message=page->findChild<QLabel*>("componentMessage");
     page->findChild<QPushButton*>("componentNew")->click();
-    page->findChild<QPushButton*>("componentShapeFan")->click();
+    page->findChild<QPushButton*>("componentShapeRing")->click();
     page->findChild<QPushButton*>("componentSave")->click();
     QCOMPARE(prompts,1);
     QCOMPARE(suggested,QDir(QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation)).filePath("Lighting Studio/Components"));
@@ -2279,6 +2428,308 @@ void EditorTest::stripFixedTiles()
     QVERIFY(QLineF(draft.positions.last(),QPointF(16*kStripTile,0)).length()<1e-9);
 }
 
+void EditorTest::moonIsCentred()
+{
+    // Owner report 2026-12-01: the crescent hung in the left of its frame with two different horns. Measured in a
+    // reference photo: half a circle outside, half an ellipse with .65 of its width inside, horns at the poles.
+    auto moon=layer(Qt::white); moon.effect=EffectKind::Moon; moon.center={320,200}; moon.extent={300,300};
+    LightingState state; state.layers={moon}; const auto image=LightingDocument::render(state,0); QVERIFY(image.save(artifactDirectory()+"/moon.png"));
+    int left=640,right=-1,top=400,bottom=-1;
+    for(int y=0;y<400;++y) for(int x=0;x<640;++x) {
+        QVERIFY(qAbs(qGray(image.pixel(x,y))-qGray(image.pixel(x,399-y)))<=8); // upper and lower horn alike
+        if(qGray(image.pixel(x,y))>5) {left=std::min(left,x); right=std::max(right,x); top=std::min(top,y); bottom=std::max(bottom,y); } // the horns end thinner than a pixel
+    }
+    QVERIFY2(qAbs(left+right-639)<=4 && qAbs(top+bottom-399)<=2,qPrintable(QString("%1-%2 %3-%4").arg(left).arg(right).arg(top).arg(bottom)));
+    QVERIFY2(qAbs(right-left-150)<=3 && bottom-top>285,qPrintable(QString("%1x%2").arg(right-left).arg(bottom-top)));
+    const auto lit=[&](int y) { int count=0; for(int x=0;x<640;++x) count+=qGray(image.pixel(x,y))>127; return count; };
+    QVERIFY2(qAbs(lit(200)-52)<=2 && qAbs(lit(110)-42)<=2,qPrintable(QString("%1 %2").arg(lit(200)).arg(lit(110))));
+}
+
+void EditorTest::gripsBeyondTheCanvas()
+{
+    // Owner request 2026-12-01: the handles of an effect larger than the canvas were cut off at its edge.
+    LightingDocument document(catalog()); const auto id=document.addLayer(EffectKind::Plasma);
+    document.edit("size",[](auto& s){s.layers[0].center={320,200};s.layers[0].extent={900,560};});
+    LightingCanvas canvas(document,LightingCanvas::Context::Effects); canvas.resize(1000,720); canvas.show(); QVERIFY(QTest::qWaitForWindowExposed(&canvas));
+    canvas.fitToView(); canvas.zoomBy(.6); QCoreApplication::processEvents();
+    canvas.select({}); const auto without=canvas.grab().toImage();
+    canvas.select(id); const auto with=canvas.grab().toImage();
+    const auto differs=[&](QPointF world) { const auto p=(canvas.viewportPoint(world)*with.devicePixelRatio()).toPoint(); int n=0; for(int y=-6;y<=6;++y) for(int x=-6;x<=6;++x) n+=with.pixel(p+QPoint(x,y))!=without.pixel(p+QPoint(x,y)); return n; };
+    for(const QPointF corner:{QPointF(-130,-80),QPointF(770,-80),QPointF(770,480),QPointF(-130,480)}) QVERIFY2(differs(corner)>30,qPrintable(QString("%1,%2: %3").arg(corner.x()).arg(corner.y()).arg(differs(corner))));
+    QVERIFY(differs({320,-80})>0 && differs({-130,200})>0); // frame and rotation line
+    QCOMPARE(differs({-220,200}),0); // nothing else out there
+    const auto corner=canvas.viewportPoint({770,480}).toPoint();
+    QTest::mousePress(&canvas,Qt::LeftButton,Qt::NoModifier,corner); QTest::mouseMove(&canvas,corner-QPoint(40,25)); QTest::mouseRelease(&canvas,Qt::LeftButton,Qt::NoModifier,corner-QPoint(40,25));
+    QVERIFY2(document.state().layers[0].extent.width()<880,qPrintable(QString::number(document.state().layers[0].extent.width())));
+}
+
+// CodeRabbit 2026-12-03: flowing particles (spread Rain and Fireflies) cross the canvas edges without artefacts.
+void EditorTest::flowingParticlesWrapCleanly()
+{
+    // A turned Rain draws an unturned field; its wrapped side copies were culled with the frame's rotation and cut drops at
+    // the left and right edges. At time 0 the fall direction moves nothing, so both pictures must be equal.
+    auto rain=LightingDocument::effectDefaults(EffectKind::Rain); rain.clipToFrame=false; rain.particleGlow=0;
+    rain.particleCount=400; rain.particleSize=8;
+    auto turned=rain; turned.rotation=90;
+    QCOMPARE(renderEffect(turned,0),renderEffect(rain,0));
+    // A Firefly crossing an edge wrapped head and tail apart: a glow streak across the whole canvas.
+    auto flies=LightingDocument::effectDefaults(EffectKind::Fireflies); flies.clipToFrame=false; flies.particleCount=400;
+    double longest=0;
+    for(int frame=0;frame<200;++frame) {
+        const auto steps=gpuEffect(flies,frame*.37); QVERIFY(steps);
+        for(const auto& step:*steps) for(const auto& light:step.lights) longest=std::max(longest,double(light.length2));
+    }
+    QVERIFY2(longest>0 && longest<40*40,qPrintable(QString::number(std::sqrt(longest))));
+}
+
+void EditorTest::glowingParticles()
+{
+    // Owner request 2026-12-01: hard particles hit an LED for one or two frames and looked like gray flicker. Glow is on for
+    // new sources and off in older projects.
+    QCOMPARE(EffectLayer{}.particleGlow,0.0);
+    QVector<QPoint> leds; for(const QPoint center:{QPoint(130,110),QPoint(320,235),QPoint(520,130)})
+        for(int i=0;i<16;++i) leds.append(center+QPoint(qRound(26*std::cos(i*.3926990817)),qRound(26*std::sin(i*.3926990817))));
+    leds.append({-1,-1});
+    QTemporaryDir dir;
+    for(const auto kind:{EffectKind::Rain,EffectKind::Orbit,EffectKind::Fireflies,EffectKind::Burst,EffectKind::Starfield}) for(bool spread:{false,true}) {
+        const auto name=effectDefinition(kind).label+(spread ? " spread" : "");
+        // The frame limit at canvas size keeps the measured R67 geometry; spread particles cover the canvas (owner 2026-12-02).
+        auto source=LightingDocument::effectDefaults(kind); source.extent={640,400}; source.clipToFrame=!spread; QCOMPARE(source.particleGlow,newParticleGlow);
+        auto hard=source; hard.particleGlow=0;
+        int jumps[2]{},lit[2]{}; QVector<QRgb> before[2];
+        for(int frame=0;frame<300;++frame) for(int glow=0;glow<2;++glow) {
+            const auto atlas=renderEffectPoints(glow ? source : hard,leds,5+frame/30.0); QVector<QRgb> now(leds.size());
+            for(int i=0;i<leds.size();++i) {
+                now[i]=reinterpret_cast<const QRgb*>(atlas.constScanLine(0))[i]; const int brightest=std::max({qRed(now[i]),qGreen(now[i]),qBlue(now[i])});
+                QVERIFY(brightest<=qAlpha(now[i])); // premultiplied
+                lit[glow]+=brightest>8;
+                if(frame) jumps[glow]+=std::max({qAbs(qRed(now[i])-qRed(before[glow][i])),qAbs(qGreen(now[i])-qGreen(before[glow][i])),qAbs(qBlue(now[i])-qBlue(before[glow][i]))})>85;
+            }
+            QCOMPARE(now.last(),0u); before[glow]=now;
+        }
+        qInfo("%s: lit %d -> %d, jumps %d -> %d",qPrintable(name),lit[0],lit[1],jumps[0],jumps[1]);
+        if(spread) continue;
+        QVERIFY2(lit[1]>5*lit[0] && jumps[1]*5<jumps[0],qPrintable(QString("%1: lit %2 -> %3, jumps %4 -> %5").arg(name).arg(lit[0]).arg(lit[1]).arg(jumps[0]).arg(jumps[1])));
+        // LEDs read what the picture shows, also across the edge, turned and distorted; the frame is reproducible.
+        auto moved=source; moved.center={30,390}; moved.rotation=25; moved.extent={300,200};
+        auto distorted=source; distorted.warp=20; distorted.warpY=9; distorted.trails=.3;
+        for(const auto& layer:{source,moved,distorted}) {
+            const auto picture=renderEffect(layer,3.7),atlas=renderEffectPoints(layer,leds,3.7); QCOMPARE(picture,renderEffect(layer,3.7));
+            for(int i=0;i+1<leds.size();++i) QCOMPARE(reinterpret_cast<const QRgb*>(atlas.constScanLine(0))[i],reinterpret_cast<const QRgb*>(picture.constScanLine(leds[i].y()))[leds[i].x()]);
+        }
+        // Colors stay saturated, also where lights overlap: a red palette gives no green or blue (owner 2026-12-02).
+        auto red=source; red.gradientColors.clear(); red.color=red.secondaryColor=QColor(255,0,0);
+        const auto redPicture=renderEffect(red,3.7); bool anyRed=false;
+        for(int y=0;y<redPicture.height();++y) for(int x=0;x<redPicture.width();++x) { const auto pixel=redPicture.pixel(x,y); QCOMPARE(qGreen(pixel)|qBlue(pixel),0); anyRed|=qRed(pixel)>200; }
+        QVERIFY2(anyRed,qPrintable(name));
+        auto frozen=source; frozen.particleSpeed=0; QCOMPARE(renderEffect(frozen,0),renderEffect(frozen,10));
+        auto clear=source; for(auto& color:clear.gradientColors) color.setAlpha(0); QImage empty(640,400,QImage::Format_ARGB32_Premultiplied); empty.fill(Qt::transparent); QCOMPARE(renderEffect(clear,3.7),empty);
+        // Project file: 27 with glow (no Chase in it), as before without; an older number with glow keeps the hard dots.
+        LightingDocument document(catalog()); document.addLayer(kind); const auto path=dir.filePath(effectDefinition(kind).id+".json"); document.save(path);
+        const auto read=[&] { QFile file(path); if(!file.open(QIODevice::ReadOnly)) return QJsonObject{}; return QJsonDocument::fromJson(file.readAll()).object(); };
+        auto json=read(); QCOMPARE(json.value("schemaVersion").toInt(),27);
+        LightingDocument loaded(catalog()); loaded.load(path); QCOMPARE(loaded.state().layers[0].particleGlow,newParticleGlow); QCOMPARE(loaded.render(2),document.render(2));
+        auto layers=json.value("layers").toArray(); auto first=layers[0].toObject(); auto advanced=first.value("advanced").toObject(); advanced.remove("particleGlow"); first["advanced"]=advanced; layers[0]=first; json["layers"]=layers;
+        { QFile file(path); QVERIFY(file.open(QIODevice::WriteOnly)); file.write(QJsonDocument(json).toJson()); }
+        QVERIFY_EXCEPTION_THROWN(loaded.load(path),std::invalid_argument); // 27 without its parameter
+        document.edit("off",[](auto& s){s.layers[0].particleGlow=0;}); document.save(path); QCOMPARE(read().value("schemaVersion").toInt(),22);
+        LightingDocument old(catalog()); old.load(path); QCOMPARE(old.state().layers[0].particleGlow,0.0);
+    }
+    for(const auto kind:{EffectKind::Fireworks,EffectKind::Lightning}) { auto source=LightingDocument::effectDefaults(kind); QCOMPARE(source.particleGlow,0.0); const auto plain=renderEffect(source,.1); source.particleGlow=20; QCOMPARE(renderEffect(source,.1),plain); }
+    auto invalid=LightingDocument::effectDefaults(EffectKind::Rain); invalid.particleGlow=61; QVERIFY_EXCEPTION_THROWN(validateEffect(invalid),std::invalid_argument);
+    LightingWindow window(catalog(),[]{return QVector<ProfileCandidate>{};}); window.resize(1440,960); addEffect(window,EffectKind::Starfield); window.show(); QVERIFY(QTest::qWaitForWindowExposed(&window));
+    auto* glow=window.findChild<QDoubleSpinBox*>("particleGlow"); QVERIFY(glow->isVisible()); QCOMPARE(glow->value(),newParticleGlow);
+    glow->setValue(8); QCOMPARE(window.document().state().layers[0].particleGlow,8.0);
+    addEffect(window,EffectKind::Fireworks); QVERIFY(!glow->isVisible());
+    window.document().history()->setClean();
+}
+
+void EditorTest::limitToFrameForParticles()
+{
+    // Owner 2026-12-02: "Limit source to its frame" for every source where it makes sense, not for shapes.
+    for(const auto& definition:effectDefinitions()) {
+        const auto kind=definition.kind;
+        QCOMPARE(canClipToFrame(kind),isGradient(kind) || isParticle(kind));
+    }
+    for(auto kind:{EffectKind::Circle,EffectKind::Star,EffectKind::StaticColor,EffectKind::Paint,EffectKind::Chase,EffectKind::Image}) QVERIFY(!canClipToFrame(kind));
+    // Images are always cut to their frame (owner 2026-12-02): the option changes nothing for them.
+    QImage photo(300,100,QImage::Format_ARGB32); photo.fill(QColor(255,120,0));
+    auto picture=LightingDocument::effectDefaults(EffectKind::Image); picture.image=photo; picture.imageFill=true; picture.center={320,200}; picture.extent={200,200}; picture.rotation=0;
+    auto cutPicture=picture; cutPicture.clipToFrame=true;
+    const auto pictureImage=renderEffect(picture,1);
+    QCOMPARE(renderEffect(cutPicture,1),pictureImage);
+    QCOMPARE(qAlpha(pictureImage.pixel(230,200)),255); QCOMPARE(qAlpha(pictureImage.pixel(210,200)),0); // the filled photo (600 wide) is cut at its frame (220..420)
+    QVector<QPoint> points; for(int i=0;i<400;++i) points.append({(i*53)%640,(i*37)%400}); points.append({-1,-1});
+    for(const auto& definition:effectDefinitions()) {
+        const auto kind=definition.kind; if(!canClipToFrame(kind) || isGradient(kind)) continue;
+        for(double glow:{0.,16.}) {
+            if(glow>0 && !canGlow(kind)) continue;
+            auto free=LightingDocument::effectDefaults(kind); free.center={600,380}; free.extent={260,200}; free.rotation=30; free.particleGlow=glow;
+            auto limited=free; limited.clipToFrame=true;
+            const double seconds=kind==EffectKind::Lightning ? .1 : 2.6;
+            const auto plain=renderEffect(free,seconds),cut=renderEffect(limited,seconds);
+            // The frame crosses the right and bottom canvas edges: its wrapped copies count as inside, as for gradients.
+            QPainterPath frame; for(int y=-1;y<=1;++y) for(int x=-1;x<=1;++x) {
+                QTransform t; t.translate(600+x*640,380+y*400); t.rotate(30); t.scale(260,200); frame.addPolygon(t.map(QPolygonF(QRectF(-.5,-.5,1,1))));
+            }
+            int kept=0;
+            for(int y=0;y<400;++y) for(int x=0;x<640;++x) {
+                // Pixels within one pixel of the frame edge are left out: only clearly outside or inside ones are checked.
+                int inside=0; for(const QPointF step:{QPointF(0,0),QPointF(-1,0),QPointF(1,0),QPointF(0,-1),QPointF(0,1)}) inside+=frame.contains(QPointF(x+.5,y+.5)+step);
+                const auto after=cut.pixel(x,y);
+                if(inside==0) { if(qAlpha(after)!=0) QFAIL(qPrintable(QString("%1 glow %2: lit outside at %3,%4").arg(definition.id).arg(glow).arg(x).arg(y))); }
+                else if(inside==5) kept+=qAlpha(after)>0;
+            }
+            QVERIFY2(kept>0 || kind==EffectKind::Lightning,qPrintable(definition.id));
+            // Owner 2026-12-02: without the option the effect covers the canvas whatever its frame size; with it, the frame sets the size.
+            auto wider=free; wider.extent={90,300}; QCOMPARE(renderEffect(wider,seconds),plain);
+            auto canvasFrame=free; canvasFrame.extent=LightingDocument::canvasSize(); QCOMPARE(renderEffect(canvasFrame,seconds),plain);
+            auto widerLimited=limited; widerLimited.extent={90,300}; if(kind!=EffectKind::Lightning) QVERIFY2(renderEffect(widerLimited,seconds)!=cut,qPrintable(definition.id));
+            QCOMPARE(LightingDocument::effectDefaults(kind).extent,QSizeF(120,120)); // small frame: corners and rotation handle easy to grab
+            // LEDs read exactly what the picture shows.
+            const auto atlas=renderEffectPoints(limited,points,seconds);
+            for(int i=0;i+1<points.size();++i) QCOMPARE(reinterpret_cast<const QRgb*>(atlas.constScanLine(0))[i],reinterpret_cast<const QRgb*>(cut.constScanLine(points[i].y()))[points[i].x()]);
+        }
+    }
+    // The option sits directly under Blend mode, for particles and images too, and is hidden for shapes.
+    LightingWindow window(catalog(),[]{return QVector<ProfileCandidate>{};}); window.resize(1440,960); addEffect(window,EffectKind::Starfield); window.show(); QVERIFY(QTest::qWaitForWindowExposed(&window));
+    auto* clip=window.findChild<QCheckBox*>("clipToFrame"); auto* blend=window.findChild<QComboBox*>("layerBlendMode");
+    QVERIFY(clip->isVisible()); QVERIFY(clip->mapTo(&window,QPoint()).y()>blend->mapTo(&window,QPoint()).y());
+    QVERIFY(clip->mapTo(&window,QPoint()).y()-blend->mapTo(&window,QPoint()).y()<2*blend->height()+20);
+    QVERIFY(clip->toolTip().contains("this source"));
+    clip->setChecked(true); QVERIFY(window.document().state().layers[0].clipToFrame);
+    addEffect(window,EffectKind::Circle); QVERIFY(!clip->isVisible());
+    addEffect(window,EffectKind::Plasma); QVERIFY(clip->isVisible()); QVERIFY(!clip->isChecked()); QVERIFY(clip->isEnabled());
+    // Image: the row stays (the card does not move), checked and greyed out.
+    const int plasmaRowY=clip->mapTo(&window,QPoint()).y()-blend->mapTo(&window,QPoint()).y();
+    addEffect(window,EffectKind::Image); QVERIFY(clip->isVisible()); QVERIFY(clip->isChecked()); QVERIFY(!clip->isEnabled());
+    QCOMPARE(clip->mapTo(&window,QPoint()).y()-blend->mapTo(&window,QPoint()).y(),plasmaRowY);
+    QVERIFY(!window.document().state().layers.last().clipToFrame);
+    addEffect(window,EffectKind::Plasma); QVERIFY(clip->isEnabled()); QVERIFY(!clip->isChecked());
+    window.document().history()->setClean();
+}
+
+void EditorTest::particlesCoverTheCanvas()
+{
+    // Owner 2026-12-02: without the frame limit, particles cover the canvas; a turned frame left empty corners and Orbit
+    // was an ellipse. Lit pixels are collected over several moments, with glow 0 and with glow (the light pass).
+    const auto collect=[](EffectLayer layer,int moments) {
+        QImage lit(640,400,QImage::Format_Alpha8); lit.fill(0);
+        for(int m=0;m<moments;++m) { const auto image=renderEffect(layer,.37*m+.1);
+            for(int y=0;y<400;++y) for(int x=0;x<640;++x) if(qAlpha(image.pixel(x,y))>8) lit.scanLine(y)[x]=255; }
+        return lit;
+    };
+    // Fireflies drift around homes all over the canvas; the frame's rotation does not change them.
+    auto fireflies=LightingDocument::effectDefaults(EffectKind::Fireflies); fireflies.center={500,330}; auto turnedFireflies=fireflies; turnedFireflies.rotation=30;
+    for(double glow:{0.,16.}) { fireflies.particleGlow=turnedFireflies.particleGlow=glow; QCOMPARE(renderEffect(turnedFireflies,2.2),renderEffect(fireflies,2.2)); }
+    for(auto kind:{EffectKind::Rain}) for(double glow:{0.,16.}) {
+        auto layer=LightingDocument::effectDefaults(kind); layer.center={500,330}; layer.rotation=30; layer.particleGlow=glow;
+        const auto lit=collect(layer,glow>0 ? 6 : 12);
+        for(int by=0;by<400;by+=50) for(int bx=0;bx<640;bx+=64) { // every block of the canvas gets particles: no empty corner
+            bool any=false; for(int y=by;y<by+50 && !any;++y) for(int x=bx;x<bx+64;++x) if(lit.constScanLine(y)[x]) { any=true; break; }
+            QVERIFY2(any,qPrintable(QString("%1 glow %2: empty at %3,%4").arg(int(kind)).arg(glow).arg(bx).arg(by)));
+        }
+    }
+    // Rain falls along the turned frame: at 90 degrees a drop moves sideways, not down.
+    auto drop=LightingDocument::effectDefaults(EffectKind::Rain); drop.particleCount=1; drop.particleGlow=0; drop.rotation=90; drop.particleSize=4;
+    const auto centroid=[](const QImage& image) { double sx=0,sy=0,sum=0; for(int y=0;y<400;++y) for(int x=0;x<640;++x) { const double a=qAlpha(image.pixel(x,y)); sx+=a*x; sy+=a*y; sum+=a; } return QPointF(sx/sum,sy/sum); };
+    const auto before=centroid(renderEffect(drop,1)),after=centroid(renderEffect(drop,1.2));
+    QVERIFY2(std::abs(after.y()-before.y())<1 && std::abs(after.x()-before.x())>2,qPrintable(QString("%1,%2 -> %3,%4").arg(before.x()).arg(before.y()).arg(after.x()).arg(after.y())));
+    // Orbit is round: as wide as tall around its center (it was 288 x 180), and drawn once, without wrapped copies.
+    auto orbit=LightingDocument::effectDefaults(EffectKind::Orbit); orbit.center={320,200}; orbit.particleGlow=0; orbit.particleSize=2;
+    const auto ring=collect(orbit,12); double reach=0,wide=0;
+    for(int y=0;y<400;++y) for(int x=0;x<640;++x) if(ring.constScanLine(y)[x]) { const double dx=x+.5-320,dy=y+.5-200; reach=std::max(reach,std::hypot(dx,dy)); if(std::abs(dy)<40) wide=std::max(wide,std::abs(dx)); }
+    QVERIFY2(wide>300 && reach<.45*755+6,qPrintable(QString("wide %1 reach %2").arg(wide).arg(reach)));
+    // Spread Starfield shows far stars (variant C, owner 2026-12-02): a small (far, depth > .7) star has at least 39 %
+    // opacity; the frame-limited formula gives it at most 35 %.
+    auto star=LightingDocument::effectDefaults(EffectKind::Starfield); star.center={320,200}; star.particleGlow=0; star.particleCount=1; star.particleSize=20;
+    int far=0;
+    for(int frame=0;frame<300;++frame) {
+        const auto image=renderEffect(star,frame/30.0); int area=0,strongest=0;
+        for(int y=0;y<400;++y) for(int x=0;x<640;++x) { const int a=qAlpha(image.pixel(x,y)); area+=a>0; strongest=std::max(strongest,a); }
+        if(area==0 || area>=380) continue; ++far;
+        QVERIFY2(strongest>=100,qPrintable(QString("t %1: area %2, opacity %3").arg(frame/30.0).arg(area).arg(strongest)));
+    }
+    QVERIFY(far>=5);
+}
+
+void EditorTest::starfieldSpiral()
+{
+    // Owner 2026-12-02: with Spiral 90, a star that starts at 20 degrees leaves the side of its frame at 110 degrees.
+    // One star; its light centroid at the time it reaches the side (radius 120 of a 240 frame) is compared with Spiral 0.
+    auto star=LightingDocument::effectDefaults(EffectKind::Starfield); star.center={320,200}; star.extent={240,240}; star.clipToFrame=true; // the frame sets the size
+    star.particleCount=1; star.particleSize=2; star.particleGlow=0;
+    const auto centroid=[](const QImage& image) { double sx=0,sy=0,sum=0; for(int y=0;y<image.height();++y) for(int x=0;x<image.width();++x) { const double a=qAlpha(image.pixel(x,y)); sx+=a*(x+.5); sy+=a*(y+.5); sum+=a; } return sum>0 ? QPointF(sx/sum-320,sy/sum-200) : QPointF(); };
+    // The star is checked when it reaches the side (max(|x|,|y|) = 120), also when it flies towards a corner (CodeRabbit 2026-12-02).
+    int checked=0,diagonal=0;
+    for(double seed:{1.,2.,3.,4.,5.,6.,7.,8.}) for(double spiral:{90.,-45.}) {
+        auto plain=star; plain.particleSeed=seed; auto turned=plain; turned.particleSpiral=spiral;
+        for(int frame=0;frame<400;++frame) {
+            const double seconds=frame/30.0; const auto spun=centroid(renderEffect(turned,seconds));
+            if(std::abs(std::max(std::abs(spun.x()),std::abs(spun.y()))-120)>1.5) continue;
+            const auto straight=centroid(renderEffect(plain,seconds)); if(std::hypot(straight.x(),straight.y())<20) continue;
+            const double start=std::atan2(straight.y(),straight.x()),turn=std::remainder(std::atan2(spun.y(),spun.x())-start,6.283185307179586)*57.29577951308232;
+            QVERIFY2(std::abs(turn-spiral)<4,qPrintable(QString("seed %1 spiral %2 turned %3").arg(seed).arg(spiral).arg(turn))); ++checked;
+            const double fromAxis=std::abs(std::remainder(std::atan2(spun.y(),spun.x()),1.5707963267948966))*57.29577951308232; diagonal+=fromAxis>25;
+        }
+    }
+    QVERIFY(checked>=8); QVERIFY2(diagonal>=2,qPrintable(QString("%1 exits near a corner").arg(diagonal)));
+    // Owner video 2026-12-02: a turned frame cut big hard stars into wedges. Without the cut a star keeps its area.
+    auto big=LightingDocument::effectDefaults(EffectKind::Starfield); big.center={320,200}; big.extent={120,120};
+    big.particleCount=1; big.particleSize=13; big.particleGlow=0;
+    // Unlimited stars cover the canvas (owner 2026-12-02) and may leave it: only moments with the star fully on the canvas count.
+    const auto area=[](const QImage& image) { int n=0; for(int y=0;y<image.height();++y) for(int x=0;x<image.width();++x) { const bool lit=qAlpha(image.pixel(x,y))>0;
+        if(lit && (x==0 || y==0 || x==image.width()-1 || y==image.height()-1)) return -1; n+=lit; } return n; };
+    auto turnedFrame=big; turnedFrame.rotation=30; int compared=0;
+    for(int frame=0;frame<300;frame+=3) {
+        const int plain=area(renderEffect(big,frame/30.0)),turned=area(renderEffect(turnedFrame,frame/30.0));
+        if(plain<0 || turned<0) continue; ++compared;
+        QVERIFY2(std::abs(plain-turned)<=std::max(12,plain/20),qPrintable(QString("t %1: %2 vs %3 pixels").arg(frame/30.0).arg(plain).arg(turned)));
+    }
+    QVERIFY2(compared>=30,qPrintable(QString::number(compared)));
+    // Project file 28 keeps the value; 27 must reject it.
+    QTemporaryDir dir; const auto path=dir.filePath("spiral.json");
+    LightingDocument document(catalog()); document.addLayer(EffectKind::Starfield); document.edit("spiral",[](auto& s){s.layers[0].particleSpiral=-120;}); document.save(path);
+    QFile file(path); QVERIFY(file.open(QIODevice::ReadOnly)); auto json=QJsonDocument::fromJson(file.readAll()).object(); file.close();
+    QCOMPARE(json.value("schemaVersion").toInt(),28);
+    LightingDocument loaded(catalog()); loaded.load(path); QCOMPARE(loaded.state().layers[0].particleSpiral,-120.0); QCOMPARE(loaded.render(2),document.render(2));
+    json["schemaVersion"]=27; QVERIFY(file.open(QIODevice::WriteOnly)); file.write(QJsonDocument(json).toJson()); file.close();
+    LightingDocument older(catalog()); older.load(path); QCOMPARE(older.state().layers[0].particleSpiral,0.0); // 27 does not know it
+    auto invalid=big; invalid.particleSpiral=361; QVERIFY_EXCEPTION_THROWN(validateEffect(invalid),std::invalid_argument);
+    LightingWindow window(catalog(),[]{return QVector<ProfileCandidate>{};}); window.resize(1440,960); addEffect(window,EffectKind::Starfield); window.show(); QVERIFY(QTest::qWaitForWindowExposed(&window));
+    auto* spiral=window.findChild<QDoubleSpinBox*>("particleSpiral"); QVERIFY(spiral->isVisible()); QCOMPARE(spiral->value(),0.0);
+    spiral->setValue(90); QCOMPARE(window.document().state().layers[0].particleSpiral,90.0);
+    addEffect(window,EffectKind::Rain); QVERIFY(!spiral->isVisible());
+    window.document().history()->setClean();
+}
+
+void EditorTest::bentStripsStayStrips()
+{
+    // Owner report 2026-12-01: another shape for a strip showed an SVG drawing. The NV5 strip (PSU shrouds) became the
+    // generic symbol; a part of the Strips category became one strip stretched over the whole area in Layout and Devices.
+    const auto parts=shippedCatalog();
+    for(const auto* id:{"phanteks.nv5mk2.internal-strip","generic.strip.8"}) for(const auto shape:{DraftShape::LShape,DraftShape::UShape,DraftShape::Ring,DraftShape::Frame,DraftShape::Matrix}) {
+        const auto part=withReshaped(ComponentDraft::fromDefinition(parts.value(id)),shape).toDefinitionUnchecked(); QVERIFY(part.positions.size()>=8);
+        const auto name=QString("%1 %2").arg(id).arg(int(shape)); const auto body=hardwareBodyBounds(part);
+        QVERIFY2(hardwareArtworkCategory(part)=="Strips",qPrintable(name)); QVERIFY2(!hardwareHousingFixed(part),qPrintable(name));
+        QVERIFY2(hardwarePreviewPhoto(part).isNull(),qPrintable(name)); // the photo is a straight strip
+        for(int surface=0;surface<3;++surface) { // Component Editor, Layout, Devices and Attach dialog
+            const double scale=360/std::max(body.width(),body.height());
+            QImage image(480,480,QImage::Format_ARGB32_Premultiplied); image.fill(Qt::transparent);
+            { QPainter p(&image); p.translate(240,240); p.scale(scale,scale); p.translate(-body.center());
+              if(surface==0) drawHardwareEditorArtwork(p,part); else if(surface==1) drawHardwareLayoutArtwork(p,part); else drawHardwareComponentArtwork(p,part); }
+            if(shape==DraftShape::LShape) QVERIFY(image.save(artifactDirectory()+QString("/bent-strip-%1-%2.png").arg(id).arg(surface)));
+            const auto alpha=[&](QPointF point) { point=QPointF(240,240)+(point-body.center())*scale; return qAlpha(image.pixel(point.toPoint())); };
+            for(const auto& led:part.positions) QVERIFY2(alpha(led)>0,qPrintable(name));
+            if(shape!=DraftShape::Matrix) QVERIFY2(alpha(shape==DraftShape::LShape ? (body.topRight()+body.center())/2 : body.center())==0,qPrintable(name+" surface "+QString::number(surface))); // empty inside
+        }
+    }
+    // A fan stays a fan whatever its LEDs' arrangement; a part of the category Other is only a strip while it is straight.
+    auto fan=withReshaped(ComponentDraft::fromDefinition(parts.value("generic.fan.12")),DraftShape::LShape); fan.category="Fans";
+    QCOMPARE(hardwareArtworkCategory(fan.toDefinitionUnchecked()),QString("Fans"));
+    fan.category="Other"; QCOMPARE(hardwareArtworkCategory(fan.toDefinitionUnchecked()),QString("Other"));
+}
+
 void EditorTest::componentEditorCleanup()
 {
     // Plan 2026-11-27 Task 9 (owner review): no coordinates in LED tooltips, no preview transport in the
@@ -2312,7 +2763,7 @@ void EditorTest::componentEditorCleanup()
     QTRY_VERIFY(!play->isVisible());
     QVERIFY(window.findChild<QToolButton*>("alignSelection")->isEnabled());
     page->findChild<QPushButton*>("componentNew")->click();
-    page->findChild<QPushButton*>("componentShapeFan")->click();
+    page->findChild<QPushButton*>("componentShapeRing")->click();
     auto* editorCanvas=page->findChild<ComponentCanvas*>(); editorCanvas->selectRows({0,1,2});
     const auto before=page->draft().positions;
     const int undo=page->undoStack()->count();
@@ -2381,7 +2832,7 @@ void EditorTest::libraryReviewFixes()
     QSettings().remove("components/userFolder");
     const auto cleanup=qScopeGuard([]{QSettings().remove("components/userFolder");});
     LightingWindow window(catalog(),[]{return QVector<ProfileCandidate>{};},nullptr,{},false,temporary.filePath("Unplugged"));
-    QTRY_VERIFY(window.statusBar()->currentMessage().contains("Edit > Settings"));
+    QTRY_VERIFY(window.statusBar()->currentMessage().contains("File > Settings"));
     // I2: a migration that fails keeps the setting empty, so the next start tries again.
     LightingWindow fresh(catalog(),[]{return QVector<ProfileCandidate>{};},nullptr,{},false,QString());
     const auto broken=temporary.filePath("broken-legacy.json"); { QFile file(broken); QVERIFY(file.open(QIODevice::WriteOnly)); file.write("{nope"); }
@@ -2450,7 +2901,7 @@ void EditorTest::undoKeepsIdAndShapeCountFollows()
     ComponentEditorPage page(document,catalog()); page.openLibrary();
     auto* message=page.findChild<QLabel*>("componentMessage");
     page.findChild<QPushButton*>("componentNew")->click();
-    page.findChild<QPushButton*>("componentShapeFan")->click();
+    page.findChild<QPushButton*>("componentShapeRing")->click();
     auto* name=page.findChild<QLineEdit*>("componentName"); name->setText("Renamed"); emit name->editingFinished();
     page.findChild<QPushButton*>("componentSave")->click();
     const auto saved=document.customComponents(); QCOMPARE(saved.size(),1);
@@ -2790,7 +3241,7 @@ void EditorTest::toolIconsAreVector()
     const QStringList names{"add","add-effect","brush","crop","delete","duplicate","ellipse","eraser","eye","eye-off","fill","fit",
         "fullscreen","gradient","grid","help","layer-back","layer-front","layers","line","mirror-h","mirror-v","move","open","pan",
         "particles","path","pencil","pipette","preview-play","preview-stop","rectangle","redo","rotate","save","save-as","search",
-        "select","shape-fan","shape-lshape","shape-matrix","shape-ring","shape-strip","shape-ushape","shapes","sources","undo","wire",
+        "select","shape-frame","shape-lshape","shape-matrix","shape-ring","shape-strip","shape-ushape","shapes","sources","undo","wire",
         "zoom-in","zoom-out"};
     studioToolIcon("add"); // registers the icon resources of the static editor library
     for (const auto& name : names) QVERIFY2(QFile::exists(":/icons/" + (name == "mirror-v" ? QString("mirror-h") : name) + ".svg"), qPrintable(name));
@@ -3663,7 +4114,7 @@ void EditorTest::componentEditor()
     ComponentEditorPage page(document,document.installedCatalog());
     page.resize(1500,860); page.openLibrary("custom.fan"); page.show(); QVERIFY(QTest::qWaitForWindowExposed(&page));
     page.findChild<QSpinBox*>("componentShapeCount")->setValue(12);
-    page.findChild<QPushButton*>("componentShapeFan")->click();
+    page.findChild<QPushButton*>("componentShapeRing")->click();
     QCOMPARE(page.draft().positions.size(),12);
     QVERIFY(page.grab().save(artifactDirectory()+"/component-editor.png"));
     page.findChild<QToolButton*>("componentToolWire")->click();
@@ -4400,6 +4851,63 @@ void EditorTest::hotplugRescansHardware()
 }
 
 // Owner decision 2026-11-30: the same device at another USB port keeps its setup when the match is unambiguous.
+void EditorTest::devicesPreviewNeedsNoCanvas()
+{
+    // Measured 2026-11-30: the editor computed the whole canvas 60 times a second on Devices, where only LED colors show.
+    LightingWindow window(catalog(),[]{return QVector<ProfileCandidate>{};},nullptr,{channelProfile()});
+    window.show(); QVERIFY(QTest::qWaitForWindowExposed(&window)); window.findChild<QPushButton*>("playPreview")->setChecked(false);
+    window.document().addLayer(EffectKind::Pinwheel); const auto part=window.document().addComponent("test.strip");
+    ChannelAssignment a;a.profileId="test.device";a.endpoint="test";a.channelId="Direct";a.software=true;a.placements={part};window.document().assignChannel(a);
+    window.findChild<QAction*>("splitHardwarePreview")->setChecked(false);
+    auto* time=window.findChild<QDoubleSpinBox*>("previewTime");
+    window.setPreviewFrameNeeded(false); // the service owns output, nobody reads the frame
+    window.findChild<QAction*>("workspaceHardware")->trigger(); QCoreApplication::processEvents();
+    window.findChild<LightingCanvas*>("layoutCanvas")->select(part); time->setValue(3); const auto key=window.previewFrame().cacheKey();
+    time->setValue(4); QCOMPARE(window.previewFrame().cacheKey(),key); // not rendered again
+    QVERIFY(!window.findChild<QLabel*>("deviceComponentPreview")->pixmap().isNull());
+    // Visible canvases and a reader of the frame get a current one.
+    window.findChild<QAction*>("workspaceLayout")->trigger(); QCoreApplication::processEvents();
+    QCOMPARE(window.previewFrame(),window.document().render(4));
+    window.findChild<QAction*>("workspaceHardware")->trigger(); QCoreApplication::processEvents(); window.setPreviewFrameNeeded(true); time->setValue(5);
+    QCOMPARE(window.previewFrame(),window.document().render(5));
+    window.document().history()->setClean();
+}
+void EditorTest::previewRunsAtThirtyFrames()
+{
+    // R60 rendered up to 60 frames a second on several threads, 229-247 % of a core; LEDs get at most 30.
+#ifdef Q_OS_WIN
+    // Windows 11 gives a process without a visible window only its 15.6 ms timer tick, so the 16 ms timer of a drag ran at 36
+    // frames. Offscreen there is no visible window: opt out (PROCESS_POWER_THROTTLING_IGNORE_TIMER_RESOLUTION off).
+    using SetInformation=int(__stdcall*)(void*,int,void*,unsigned long);
+    quint32 throttling[3]{1,4,0}; // version, control mask, state mask
+    if(const auto set=reinterpret_cast<SetInformation>(QLibrary::resolve("kernel32","SetProcessInformation")))
+        set(reinterpret_cast<void*>(qintptr(-1)),4,throttling,sizeof(throttling)); // this process, ProcessPowerThrottling
+#endif
+    LightingWindow window(catalog(),[]{return QVector<ProfileCandidate>{};},nullptr,{channelProfile()});
+    window.show(); QVERIFY(QTest::qWaitForWindowExposed(&window)); window.document().addLayer(EffectKind::Circle);
+    window.findChild<QAction*>("workspaceEffects")->trigger(); auto* play=window.findChild<QPushButton*>("playPreview"); play->setChecked(false);
+    int frames=0; connect(&window,&LightingWindow::previewFrameChanged,&window,[&]{++frames;});
+    // An earlier test may have pressed without releasing; Qt keeps that button state for the whole process.
+    QTest::mouseRelease(&window,Qt::LeftButton); QCOMPARE(QGuiApplication::mouseButtons(),Qt::MouseButtons(Qt::NoButton));
+    const auto measure=[&]{ frames=0; QElapsedTimer timer; timer.start(); QTest::qWait(2000); return frames*1000.0/timer.elapsed(); };
+    play->setChecked(true); const double idle=measure(); QVERIFY2(idle>20 && idle<32,qPrintable(QString::number(idle)));
+    // While something is dragged the preview follows the hand.
+    auto* canvas=window.findChild<LightingCanvas*>("effectsCanvas"); const auto at=canvas->rect().center();
+    QTest::mousePress(canvas,Qt::LeftButton,Qt::NoModifier,at); const double drag=measure(); QTest::mouseRelease(canvas,Qt::LeftButton,Qt::NoModifier,at);
+    QVERIFY2(drag>idle+8,qPrintable(QString("%1 vs %2").arg(drag).arg(idle)));
+    const double after=measure(); QVERIFY2(after<32,qPrintable(QString::number(after)));
+    play->setChecked(false); window.document().history()->setClean();
+}
+void EditorTest::threadedRasterIsIdentical()
+{
+    // Rows are computed on several threads; the single-point path runs on one and must see the same pixels.
+    QVector<QPoint> all; for(int y=0;y<400;++y) all.append({(y*37)%640,y});
+    for(const auto kind:{EffectKind::Pinwheel,EffectKind::Plasma,EffectKind::Voronoi,EffectKind::Fireplace}) {
+        auto l=layer(Qt::cyan); l.effect=kind; l.center={320,200}; l.extent={640,400}; l.gradientColors={Qt::red,Qt::green,Qt::blue};
+        for(int repeat=0;repeat<3;++repeat) { const auto raster=renderEffect(l,1.5+repeat),points=renderEffectPoints(l,all,1.5+repeat);
+            for(int i=0;i<all.size();++i) QCOMPARE(points.pixel(i,0),raster.pixel(all[i])); }
+    }
+}
 void EditorTest::cornerCursorOnWideParts()
 {
     // Owner report 2026-11-30: corners of a wide part showed a horizontal arrow, taken from the line to its centre.
@@ -4583,6 +5091,62 @@ void EditorTest::disconnectedDevicesHidden()
     // The project keeps both devices whatever the canvas shows.
     QCOMPARE(window.document().state().placements.size(),2);
     QSettings().remove("editor/disconnectedDevices");window.document().history()->setClean();
+}
+
+// Untested profiles (owner decision 2026-12-03): detected only after opt-in with a confirmed warning, or when the
+// project already uses the device; the dialog warns only about newly enabled ones.
+void EditorTest::untestedHardwareNeedsOptIn()
+{
+    QSettings().remove(untestedHardwareSetting);
+    const auto cleanup=qScopeGuard([]{QSettings().remove(untestedHardwareSetting);});
+    auto profile=channelProfile();profile.untested=true;profile.name="MSI TEST BOARD";
+    // An I/O shield is attached automatically on tested boards; on an untested one it must wait for the user.
+    ChannelProfile shield;shield.id="IOShield";shield.maxLeds=6;shield.direct=true;shield.address={{"componentId","test.strip"}};
+    profile.channels.append(shield);
+    {
+        auto control=profile;control.untested=false;
+        LightingWindow window(catalog(),[control] {
+            ProfileCandidate candidate;candidate.profileId=control.id;candidate.device.path="fake://board";return QVector<ProfileCandidate>{candidate};
+        },nullptr,{control});
+        window.show();QVERIFY(QTest::qWaitForWindowExposed(&window));
+        window.findChild<QPushButton*>("refreshHeaders")->click();QCOMPARE(window.document().state().assignments.size(),1);
+        window.document().history()->setClean();
+    }
+    auto tested=channelProfile();tested.id="tested.board";tested.name="MSI TESTED BOARD";
+    QVERIFY(DeviceProfile::fromJson([] { auto json=QJsonDocument::fromJson(R"({"schemaVersion":1,"id":"a","driverId":"d","name":"n","untested":true,
+        "match":{"vendorId":1,"productId":2},"channels":[{"id":"c","maxLeds":1,"direct":true,"nativeModes":[],"address":{}}]})").object(); return json; }()).untested);
+    QCOMPARE(profileManufacturer(profile),QString("MSI"));QCOMPARE(profileModel(profile),QString("TEST BOARD"));
+    QCOMPARE(profileCategory(profile),QString("Controllers"));
+    LightingWindow window(catalog(),[profile] {
+        ProfileCandidate candidate;candidate.profileId=profile.id;candidate.device.path="fake://board";return QVector<ProfileCandidate>{candidate};
+    },nullptr,{profile,tested});
+    window.show();QVERIFY(QTest::qWaitForWindowExposed(&window));
+    auto* refresh=window.findChild<QPushButton*>("refreshHeaders");
+    refresh->click();QVERIFY(window.discoveredHardware().isEmpty());
+    // The dialog lists only the untested profile; declining the warning stores nothing.
+    UntestedHardwareDialog dialog(window.document().profiles(),{});
+    auto* list=dialog.findChild<QListWidget*>("untestedProfiles");
+    QListWidgetItem* row=nullptr;for(int i=0;i<list->count();++i) if(list->item(i)->data(Qt::UserRole).toString()==profile.id) row=list->item(i);
+    QVERIFY(row);for(int i=0;i<list->count();++i) QVERIFY(list->item(i)->data(Qt::UserRole).toString()!=tested.id);
+    row->setCheckState(Qt::Checked);
+    QStringList asked;dialog.confirm=[&asked](const QStringList& names) { asked=names; return false; };
+    dialog.accept();QCOMPARE(dialog.result(),int(QDialog::Rejected));QCOMPARE(asked,QStringList{"MSI TEST BOARD"});
+    dialog.confirm=[](const QStringList&) { return true; };
+    dialog.accept();QCOMPARE(dialog.result(),int(QDialog::Accepted));QCOMPARE(dialog.enabled(),QSet<QString>{profile.id});
+    // Already enabled: no second warning.
+    UntestedHardwareDialog again(window.document().profiles(),{profile.id});bool warned=false;
+    again.confirm=[&warned](const QStringList&) { warned=true; return false; };
+    again.accept();QVERIFY(!warned);QCOMPARE(again.result(),int(QDialog::Accepted));
+    QSettings().setValue(untestedHardwareSetting,QStringList{profile.id});
+    refresh->click();QCOMPARE(window.discoveredHardware().size(),1);QVERIFY(window.document().state().assignments.isEmpty());
+    // Turned off again, but the project uses the board: it stays detected.
+    window.document().edit("Attach",[&](LightingState& state) {
+        ChannelAssignment assignment;assignment.endpoint="fake://board";assignment.profileId=profile.id;assignment.channelId="Direct";
+        assignment.software=false;assignment.native.id="steady";state.assignments={assignment};
+    });
+    QSettings().remove(untestedHardwareSetting);
+    refresh->click();QCOMPARE(window.discoveredHardware().size(),1);
+    window.document().history()->setClean();
 }
 
 void EditorTest::panelsSurviveMinimizeAndClose()
@@ -4834,7 +5398,7 @@ void EditorTest::effectPersistenceAndLegacy()
     for (const auto& definition : effectDefinitions()) if(definition.kind!=EffectKind::Paint && definition.kind!=EffectKind::Rectangle && definition.kind!=EffectKind::Chase && !isPattern(definition.kind)) document.addLayer(definition.kind);
     document.edit("Set gradient colors", [](LightingState& state) {
         state.layers[1].color = Qt::red; state.layers[1].secondaryColor = Qt::blue;
-        for (auto& layer : state.layers) if (isParticle(layer.effect)) layer.visible = false;
+        for (auto& layer : state.layers) if (isParticle(layer.effect)) { layer.visible = false; layer.particleGlow = 0; } // glow needs schema 27
         state.layers[1].rotation = 35; state.layers[1].center = {200, 100};
     });
     document.save(path);
@@ -4952,9 +5516,11 @@ void EditorTest::imageImportAndCrop()
     LightingDocument document(catalog());
     const auto id = document.importImage(source);
     QCOMPARE(document.state().layers[0].id, id);
+    QCOMPARE(document.state().layers[0].extent, QSizeF(640, 320)); // the image's 2:1, fitted into 640x400 (owner 2026-12-03)
     QCOMPARE(document.render().pixelColor(320, 10).alpha(), 0);
     QCOMPARE(document.render().pixelColor(320, 200).alpha(), 128);
-    document.edit("Crop", [](auto& state) { state.layers[0].imageFill = true; });
+    // Fill matters once the frame no longer has the image's ratio (a free Shift resize).
+    document.edit("Crop", [](auto& state) { state.layers[0].extent = LightingDocument::canvasSize(); state.layers[0].imageFill = true; });
     QCOMPARE(document.render().pixelColor(320, 10).alpha(), 128);
     document.save(project);
     QVERIFY(QFile::remove(source));
@@ -4978,6 +5544,12 @@ void EditorTest::imageImportAndCrop()
     gifFile.write(QByteArray::fromBase64("R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==")); gifFile.close();
     document.importImage(gif);
     QCOMPARE(document.state().layers.last().image.size(), QSize(1,1));
+    QCOMPARE(document.state().layers.last().extent, QSizeF(400,400));
+    QImage portrait(100, 150, QImage::Format_RGB32); portrait.fill(Qt::white); QVERIFY(portrait.save(source));
+    document.importImage(source); QCOMPARE(document.state().layers.last().extent, QSizeF(400*100/150.0,400));
+    QImage line(4096, 1, QImage::Format_RGB32); line.fill(Qt::white); QVERIFY(line.save(source));
+    document.importImage(source); QCOMPARE(document.state().layers.last().extent, QSizeF(640,1)); // never below 1
+    document.render(); // the clamped frame stays renderable
     QFile broken(project); QVERIFY(broken.open(QIODevice::ReadOnly));
     auto root = QJsonDocument::fromJson(broken.readAll()).object(); broken.close();
     auto layers = root.value("layers").toArray(); auto entry = layers[0].toObject();
@@ -7391,6 +7963,11 @@ void EditorTest::menusFollowWorkspace()
     for(const auto& name:canvasEdits)QVERIFY2(!window.findChild<QAction*>(name)->isEnabled(),qPrintable(name));
     // Devices has no canvas: canvas-only menus stay in place but are disabled, so the menu bar is the
     // same in every area (workspace brief 2026-11-26; replaces hiding them, owner review 2026-11-18).
+    // Settings is the last File entry; the performance readout moves no other badge (owner review 2026-12-01, R62).
+    QCOMPARE(window.menuBar()->actions().first()->menu()->actions().last()->objectName(),QString("programSettings"));
+    {auto* badge=window.findChild<QLabel*>("previewPlaybackStatus");auto* readout=window.findChild<QLabel*>("previewPerformance");const int x=badge->x();
+     static_cast<PerformanceReadout*>(readout)->setRunning(true);QTRY_VERIFY(readout->isVisible() && readout->geometry().right()<badge->x());QCOMPARE(badge->x(),x);
+     static_cast<PerformanceReadout*>(readout)->setRunning(false);}
     auto* toolsMenu=window.findChild<QMenu*>("drawingToolsMenu");
     QVERIFY(toolsMenu->menuAction()->isVisible());QVERIFY(!toolsMenu->menuAction()->isEnabled());
     auto* previewMenu=window.findChild<QMenu*>("previewMenu");
@@ -8148,7 +8725,7 @@ void EditorTest::matrixRowsAndColumns()
     page.resize(1450,900); QCoreApplication::processEvents();
     QVERIFY(page.grab().save(artifactDirectory()+"/r54-matrix-sliders.png"));
     // Detection on saved parts: every shape is found again, moved LEDs have none.
-    for(const auto shape:{DraftShape::Matrix,DraftShape::Strip,DraftShape::Ring,DraftShape::Fan,DraftShape::LShape,DraftShape::UShape})
+    for(const auto shape:{DraftShape::Matrix,DraftShape::Strip,DraftShape::Ring,DraftShape::Frame,DraftShape::LShape,DraftShape::UShape})
         QVERIFY(detectedShape(withShape(empty,shape,24,5))==shape);
     auto moved=withShape(empty,DraftShape::Matrix,24,5); moved.positions[3].ry()+=.5;
     QVERIFY(!detectedShape(moved));

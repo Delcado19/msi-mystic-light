@@ -22,7 +22,7 @@ struct ComponentDraft {
     bool operator==(const ComponentDraft& other) const;
 };
 
-enum class DraftShape { Matrix, Strip, Ring, Fan, LShape, UShape };
+enum class DraftShape { Matrix, Strip, Ring, Frame, LShape, UShape };
 // One LED tile of a strip in component units (owner idea 2026-11-27: a strip is a connector plus one fixed
 // square tile per LED). 0.4 units is about 18 mm next to a 120 mm fan (2.6 units), a 60 LEDs/m strip.
 constexpr double kStripTile = 0.4;
@@ -31,7 +31,7 @@ constexpr double kStripTile = 0.4;
 std::optional<QPointF> stripNextPosition(const ComponentDraft& draft);
 enum class WiringPreset { RowsLeftToRight, RowsSerpentine, ColumnsTopToBottom, Clockwise };
 
-// Replaces every LED; addresses become 0..count-1. Fan and Strip also set the category. Matrix takes
+// Replaces every LED; addresses become 0..count-1. Strip also sets the category. Matrix takes
 // `columns` (0: a square, about sqrt(count)); rows follow, the last one may be shorter, wired zigzag
 // (owner request 2026-11-29: Strimers are several LED rows side by side).
 ComponentDraft withShape(ComponentDraft draft, DraftShape shape, int count, int columns = 0);
@@ -39,9 +39,9 @@ ComponentDraft withShape(ComponentDraft draft, DraftShape shape, int count, int 
 // order (ties by row), so the wire order follows the shape. Allowed for count-locked drafts: fixed
 // connectors may be rearranged but not resized (owner request 2026-11-26).
 ComponentDraft withReshaped(ComponentDraft draft, DraftShape shape, int columns = 0);
-// Whether the LEDs, in address order, already lie on `shape` (any size and place). Fan and Ring are the same points.
+// Whether the LEDs, in address order, already lie on `shape` (any size and place).
 bool hasShape(const ComponentDraft& draft, DraftShape shape);
-// The shape a part has, if any; one row counts as a strip, a circle as a fan only in the Fans category.
+// The shape a part has, if any; one row counts as a strip.
 std::optional<DraftShape> detectedShape(const ComponentDraft& draft);
 int matrixColumns(const ComponentDraft& draft); // LEDs in the first row, by address
 // Columns of the matrix closest to `rows`. Not every row count exists (120 LEDs never make 13 rows): the next lower

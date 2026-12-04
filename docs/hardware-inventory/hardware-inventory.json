@@ -21676,7 +21676,7 @@
       ],
       "priority": "P1",
       "reason": "Next motherboard HID protocol comparison",
-      "coverage": "lenovo.motherboard: native zones only, hardware unverified",
+      "coverage": "lenovo.motherboard: removed 2026-12-02 (native zones only, out of scope)",
       "sources": [
         "Controllers/LenovoMotherboardController/LenovoMotherboardController.cpp",
         "Controllers/LenovoMotherboardController/LenovoMotherboardController.h",
