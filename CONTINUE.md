@@ -4,6 +4,17 @@ Only current state and open points. Finished work lives in the git history (this
 on 2026-11-19; earlier entries are in `git log -p -- CONTINUE.md`). Read "Start here" first; the build
 sections below it are history.
 
+## State 2026-12-04 (supersedes branch and worktree notes below)
+
+- One branch: everything is on `master` (owner, 2026-12-04: no more feature branches). `feat/gpu-preview`, PR #10's
+  branch and the asus/inventory/gigabyte worktrees are merged and removed; the old V1 lines live on as tags
+  `archive/worktree-lighting-studio` and `archive/worktree-v1-skeleton`. CI on master green (run 47351668674).
+- Gigabyte Fusion2 (4 boards) merged behind the untested-hardware opt-in; 24/24 suites green; never on hardware.
+- Codex board analyses merged as unreviewed docs. Missing-hardware issue form added; USBPcap filter checked (plan §6).
+- Codex jobs: `build/session-tools/small` (run.sh <worktree|main> <job>, queue2.sh). Codex sandbox cannot clone over
+  HTTPS (schannel SEC_E_NO_CREDENTIALS): fetch sources first, then run the job offline.
+- Waiting for owner GO: ASUS read-only path (experiment, unpack 6.4 GB), PawnIO 2.0.1 -> 2.2.0 upgrade on a real system.
+
 ## Next session - state 2026-12-01 00:25
 
 1. Unpushed, push needs the owner's OK: `653fc81` (R61), `042a25d` and this commit. Pushed: `bd4936c` (R60). PR #10 title
