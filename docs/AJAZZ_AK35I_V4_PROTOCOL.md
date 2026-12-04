@@ -60,6 +60,11 @@ Wireless findings 2026-11-26 (owner present; raw captures stay local because the
   colour path exists in the wireless dispatcher; per-key real-time RGB is a USB-only feature of this
   firmware. Conclusion: the Lighting Studio canvas cannot be shown on this keyboard over 2.4 GHz or
   Bluetooth without flash wear; at most a coarse on/off bar grid through opcode 0b.
+  Source re-checked 2026-12-04: official download "AJAZZ_AK35I V4_ ... (988974).rar" (German package) ->
+  Inno installer (unpacked with innoextract 1.9, not run) -> `app/firmware/...HFD80CP100_AK35i BT-$_V1.09_20260112_0x3E67.exe`;
+  RCDATA 4000 = SN32F290 image, build time 2026/01/12 18:20, VID/PID resources 0C45/8009, SP 0x20003188, reset 0x144ED
+  (same vector table as the 26.11 analysis), SHA-256 afe96707...684f2d59. The general package (987274&...) ships only
+  GK8350/GK8360 images (other boards). Local copy for analysis only, never committed: build/ajazz-fw/.
 - 2.4 GHz dongle 0C45:FEFE rev 0138: vendor collections FF60:0061 (MI_03), FF59:0061 (MI_04), FFFF:0001.
   USBPcap capture of the vendor software: 32-byte interrupt OUT reports on EP 0x05 (FF60), each answered
   on EP 0x85; byte 31 = sum of bytes 0..30 mod 256 (165/165 packets). Commands seen:
