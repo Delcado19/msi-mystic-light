@@ -1,0 +1,73 @@
+name: Missing hardware
+description: Request support for a board that Lighting Studio does not support yet.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Support is not promised: the board needs live effects, and we build and test the driver ourselves.
+        If you do not know a value, write Unknown. Do not include serial numbers, user names, or paths in this report.
+  - type: input
+    id: board
+    attributes:
+      label: Board maker and model
+    validations:
+      required: true
+  - type: input
+    id: bios
+    attributes:
+      label: BIOS version
+    validations:
+      required: false
+  - type: input
+    id: device
+    attributes:
+      label: Device VID:PID and name
+    validations:
+      required: true
+  - type: input
+    id: vendor-app
+    attributes:
+      label: Vendor app and version used
+    validations:
+      required: false
+  - type: dropdown
+    id: requested-colour
+    attributes:
+      label: Did every light turn the requested colour?
+      options:
+        - "yes"
+        - "partly"
+        - "no"
+        - "not tried"
+    validations:
+      required: false
+  - type: dropdown
+    id: live-effects
+    attributes:
+      label: Live effects seen in the vendor app
+      description: For example, music or screen sync.
+      options:
+        - "yes"
+        - "no"
+        - "unknown"
+    validations:
+      required: false
+  - type: markdown
+    attributes:
+      value: |
+        Attach the report ZIP that Lighting Studio saved to this issue. Its contents were shown to you before saving.
+        Lighting Studio uploads nothing itself.
+  - type: input
+    id: documentation
+    attributes:
+      label: Documentation link
+      description: Optional link to a manual or product page.
+    validations:
+      required: false
+  - type: textarea
+    id: details
+    attributes:
+      label: Additional details
+    validations:
+      required: false

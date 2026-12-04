@@ -168,7 +168,11 @@ warning and consent.
 ## 6. Privacy and safety
 
 - Capture filtered to the selected device; the warning "don't type while recording" stays visible on recording
-  pages. (Verify that USBPcapCMD's device filter isolates one device.)
+  pages. USBPcapCMD's device filter (source 1.5.4.0, checked 2026-12-04) isolates by USB address per root hub, in
+  the kernel (`USBPcapDriver/USBPcapURB.c:428`): a keyboard with its own address is not captured. Limits: invalid or
+  not-yet-assigned addresses pass the filter (`USBPcapHelperFunctions.c:998`), and a re-plugged device that reuses
+  the selected address is captured. Command: `USBPcapCMD.exe -d <root hub> --devices <address> -o <file>`; never
+  `-A`, `--capture-from-new-devices` (off by default, `cmd.c:1406`) or `--devices 0`.
 - No writes, no replay, no loading of vendor DLLs that mix reads and writes, no vendor-software installs.
 - The report shows every file before saving; nothing is uploaded by Lighting Studio.
 
@@ -184,6 +188,5 @@ warning and consent.
     the repo until clarified);
   - input of ASRock's model hash and the bytes after the family id in Gigabyte's LED id;
   - our installer upgrading a PawnIO 2.0.1 that Polychrome installed: untested;
-  - USBPcapCMD device filter: verify;
   - GitHub issue template content.
 - Skipped on purpose: importing an existing capture file, building a driver locally, any automatic upload.
