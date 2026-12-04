@@ -1,5 +1,7 @@
 # ASUS Aura USB motherboards
 
+> Status: written by Codex (2026-12-01), merged 2026-12-04 without maintainer review. Verify every claim against its source before building on it.
+
 ## Analysis status and correction of the aborted record
 
 Analysis continued on 2026-12-01. This is source analysis only. ASUS support is

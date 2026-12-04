@@ -1,5 +1,7 @@
 # Other motherboard vendors and controller families
 
+> Status: written by Codex (2026-12-01), merged 2026-12-04 without maintainer review. Verify every claim against its source before building on it.
+
 Snapshot: 2026-12-01. Analysis only; no hardware access, builds, tests, network or source/profile changes. OpenRGB revision `c1274327` (2026-11-28) is owner-supplied provenance; no Git command is run in that source tree. SignalRGB 2.5.86 plugins are read-only, facts-only evidence, never executed or copied. Existing implementation status: **implemented, not hardware-tested**.
 
 ## Interpretation and safety contract

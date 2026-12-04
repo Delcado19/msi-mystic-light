@@ -1,5 +1,7 @@
 # Motherboard source model register
 
+> Status: written by Codex (2026-12-01), merged 2026-12-04 without maintainer review. Verify every claim against its source before building on it.
+
 Companion to [OTHER_BOARD_VENDORS.md](OTHER_BOARD_VENDORS.md). Analysis only. Existing implementation status: **implemented, not hardware-tested**.
 
 This is a lossless transcription of the identity, topology and provenance columns of the pre-existing 1064-row source inventory, grouped by family. It preserves exact source strings; it does not promote display names, marketing labels, substrings or firmware product names to SMBIOS identities. Blank source references mean **other: none** for that row; missing manufacturer remains **Unknown**. Paired rows preserve each source's evidence and disagreements. No profile is authorized by a row. The protocol analysis and conservative omissions in the companion document take precedence over older readiness annotations in the CSV.
