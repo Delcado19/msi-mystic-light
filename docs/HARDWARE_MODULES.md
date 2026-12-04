@@ -13,6 +13,9 @@ mode; unqualified on real hardware, see
 docs/OPENRGB_HARDWARE_PORT_PLAN.md; its profile lives in
 `modules/asrock-polychrome/` and is not shipped, see below). No device is
 opened at startup.
+The shipped `gigabyte.fusion2-usb` module (`gigabyte_fusion2_module.dll`) is
+built, not hardware-tested, behind the untested-hardware opt-in.
+See docs/GIGABYTE_FUSION2_USB.md for provenance and qualification limits.
 
 Scope rule (owner decision 2026-12-02): only devices that can play Lighting
 Studio effects live are supported. A device that only offers a fixed set of

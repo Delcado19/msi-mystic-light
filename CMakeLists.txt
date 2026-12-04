@@ -68,6 +68,14 @@ set_target_properties(hp_omen_module PROPERTIES
     LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/$<CONFIG>/modules"
     RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/$<CONFIG>/modules")
 
+add_library(gigabyte_fusion2_module MODULE modules/gigabyte-fusion2/GigabyteFusion2Module.cpp
+    src/protocol/GigabyteFusion2Protocol.cpp)
+target_include_directories(gigabyte_fusion2_module PRIVATE src)
+target_link_libraries(gigabyte_fusion2_module PRIVATE Qt6::Core)
+set_target_properties(gigabyte_fusion2_module PROPERTIES
+    LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/$<CONFIG>/modules"
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/$<CONFIG>/modules")
+
 add_library(lighting_backends src/backends/AuxiliaryHardware.cpp src/backends/PawnIoRam.cpp)
 target_include_directories(lighting_backends PUBLIC src)
 target_link_libraries(lighting_backends PUBLIC lighting_modules Qt6::Core)
@@ -142,12 +150,12 @@ if(WIN32)
         COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_RUNTIME_DLLS:lighting_service_host> $<TARGET_FILE_DIR:lighting_service_host>
         COMMAND_EXPAND_LISTS)
 endif()
-add_dependencies(lighting_service_host msi_gen1_module peripherals_module auxiliary_module asrock_polychrome_module hp_omen_module)
+add_dependencies(lighting_service_host msi_gen1_module peripherals_module auxiliary_module asrock_polychrome_module hp_omen_module gigabyte_fusion2_module)
 
 add_executable(msi_mystic_light src/main.cpp src/service/ServicePanel.cpp)
 set_target_properties(msi_mystic_light PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/$<CONFIG>")
 target_link_libraries(msi_mystic_light PRIVATE Qt6::Widgets lighting_modules msi_hid lighting_startup lighting_editor lighting_output_ui lighting_service)
-add_dependencies(msi_mystic_light msi_gen1_module peripherals_module auxiliary_module asrock_polychrome_module hp_omen_module)
+add_dependencies(msi_mystic_light msi_gen1_module peripherals_module auxiliary_module asrock_polychrome_module hp_omen_module gigabyte_fusion2_module)
 if(WIN32)
     target_sources(msi_mystic_light PRIVATE src/app.rc)
     # The resource scanner tracks #include only, not ICON files: rebuild app.rc when the icon changes.

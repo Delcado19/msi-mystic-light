@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 1,
+  "id": "gigabyte.x570-gaming-x",
+  "driverId": "gigabyte.fusion2-usb",
+  "name": "X570 GAMING X (hardware unverified)",
+  "untested": true,
+  "match": {
+    "vendorId": 1165,
+    "productId": 33431,
+    "usagePage": 65417,
+    "usage": 204,
+    "boardManufacturer": "Gigabyte Technology Co., Ltd.",
+    "boardModel": "X570 GAMING X"
+  },
+  "channels": [
+    {
+      "id": "Header1",
+      "kind": "argb-5v",
+      "maxLeds": 120,
+      "direct": true,
+      "nativeModes": [],
+      "address": {
+        "zone": 5,
+        "command": 88
+      }
+    },
+    {
+      "id": "Header2",
+      "kind": "argb-5v",
+      "maxLeds": 120,
+      "direct": true,
+      "nativeModes": [],
+      "address": {
+        "zone": 6,
+        "command": 89
+      }
+    }
+  ]
+}
