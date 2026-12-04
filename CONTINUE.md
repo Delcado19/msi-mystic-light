@@ -206,7 +206,9 @@ D. Analysis assistant ("board not detected", stages 0-3), planning only, nothing
    report desowin/usbpcap#146 (Windows 11 25H2, unconfirmed). Intel boards would need PawnIO `SmbusI801.bin`, Radeon
    GPU RGB goes through AMD ADL I2C (OpenRGB `i2c_smbus_amdadl`), not PawnIO `RadeonSMU` (power/clock mailbox, never
    use). OpenRGB's ASRock/EVGA/Gigabyte SMBus detectors probe with `write_quick` - a trial write, not allowed here.
-   Open research: how OpenRGB evaluates user captures; which vendor SDKs are public (information only, never driven).
+   Research done 2026-12-03 (OpenRGB captures, vendor SDKs, MSI/Gigabyte/ASUS/ASRock packages unpacked, nothing
+   executed). Plan with the owner's decisions (report not driver, basic-function instructions, no writes or replay,
+   read-only SDK calls allowed, zone test only by a finished driver after consent): `docs/ANALYSIS_ASSISTANT_PLAN.md`.
 B. A separate compatibility list (new doc, e.g. `docs/COMPATIBILITY.md`): manufacturer, board model, driver status
    (e.g. hardware-confirmed / built, not hardware-tested / hidden). Generate it from the profiles rather than by
    hand, so it cannot drift (to decide with the owner).

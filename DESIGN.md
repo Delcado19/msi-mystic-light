@@ -147,7 +147,7 @@ Translucent layers used directly in the stylesheet: inspector/navigator surfaces
 
 ### Named Rules
 **The One Ice Rule.** Ice Cyan is the only accent. It marks state (selected, focused, active, checked), never decoration. Documented exceptions: destructive buttons, the status dots and the preview play/stop icons.
-**The Light Belongs to the Hardware Rule.** Saturated colour in the window comes from the canvas and the user's effects; the chrome adds none of its own.
+**The Light Belongs to the Hardware Rule.** Saturated colour in the window comes from the canvas and the user's effects; the chrome adds none of its own. Documented exception (owner, 2026-12-04): the colour swatch on the recording pages of the missing-hardware assistant shows the requested colour as content; every control around it keeps this scheme.
 
 ## Typography
 
