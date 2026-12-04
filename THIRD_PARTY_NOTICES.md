@@ -87,3 +87,10 @@ modules/hp-omen/HpOmenModule.cpp adapts OpenRGB HPOmen30LController and
 RGBController_HPOmen30L, revision aac7e5511439e020ddae88e78bd400c71b8d4a9c,
 under GPL-2.0-or-later. The adapted module retains that SPDX license.
 See docs/HP_OMEN_MIGRATION.md for provenance, behavior and qualification limits.
+
+## Gigabyte Fusion2 USB module
+
+modules/gigabyte-fusion2 and src/protocol/GigabyteFusion2Protocol.* adapt
+OpenRGB GigabyteRGBFusion2USBController, revision c1274327, by jackun and megadjc,
+under GPL-2.0-or-later. The adapted module and protocol retain that SPDX license.
+See docs/GIGABYTE_FUSION2_USB.md for provenance, behavior and qualification limits.

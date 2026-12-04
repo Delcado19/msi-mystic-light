@@ -3,6 +3,7 @@
   "id": "gigabyte.x570-gaming-x",
   "driverId": "gigabyte.fusion2-usb",
   "name": "X570 GAMING X (hardware unverified)",
+  "untested": true,
   "match": {
     "vendorId": 1165,
     "productId": 33431,
