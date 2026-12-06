@@ -218,9 +218,11 @@ primary while no controller is found). Tests `missingDeviceAssistantReadsOnly` (
 (hid_backend). Not seen by the owner; not run against the owner's real devices.
 
 - Reads only: `main.cpp` supplies the Windows board/BIOS registry values and the HID enumeration; the dialog holds no
-  `IHidDevice`. The report descriptor is read for the chosen device only (hidapi rebuilds it from Windows data).
+  `IHidDevice`. The report descriptor is read for the chosen device only. PROVEN from the hidapi 0.14.0 Windows source (hid.c):
+  `hid_get_report_descriptor` calls only `HidD_GetPreparsedData` and sends no report. INFERRED: the rebuild helper
+  (`hidapi_descriptor_reconstruct.c`, not read) does no device I/O.
 - Classification uses the editor's own rule (`LightingWindow::profileDetectable`): already supported, untested
-  profile (button to Untested hardware), Settings opt-in (AJAZZ AK35I V4; button to Settings), Windows Dynamic
+  profile (button to Untested hardware), Settings opt-in (AJAZZ AK35I V4; button to Settings, the text says a restart is needed), Windows Dynamic
   Lighting (usage page 0x59), unknown.
 - Report: one JSON file through a save dialog, shown in Details first; the user can untick items. It holds no device
   path, serial number, user or computer name.

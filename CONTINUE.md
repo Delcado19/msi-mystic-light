@@ -19,7 +19,9 @@ sections below it are history.
 - 2026-12-06: static ASUS HAL analysis done (Ghidra only, nothing executed): its controller search writes to SMBus,
   so the assistant never uses `ASUSAuraMBHal.Hal` (`docs/ANALYSIS_ASSISTANT_PLAN.md` section 2). Owner GO for
   analysis-assistant stage 0 (reads only, no tools): built locally (Devices > "Missing a device?", tests
-  `missingDeviceAssistantReadsOnly`, `reportDescriptor`; 24/24 CTest), in no ZIP, not seen by the owner. PawnIO
+  `missingDeviceAssistantReadsOnly`, `reportDescriptor`; 24/24 CTest), delivered as
+  `Downloads\LightingStudio-local-r75.zip` (GS-06-R75, also holds the AJAZZ fix 8d988a4), not seen by the owner,
+  not run on real devices. PawnIO
   2.0.1 -> 2.2.0 upgrade stays marked untested (owner).
 
 ## Next session - state 2026-12-01 00:25

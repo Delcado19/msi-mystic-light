@@ -85,7 +85,7 @@ QString assistantFindingText(const AssistantClassification& classification, bool
             "You can turn it on in Untested hardware.").arg(classification.profileName);
     case AssistantFinding::SettingOptIn:
         return QString("There is a profile for this (%1). It shares its USB identity with other devices, so it is turned on "
-            "only in Settings.").arg(classification.profileName);
+            "only in Settings. After turning it on, restart Lighting Studio.").arg(classification.profileName);
     case AssistantFinding::DynamicLighting:
         return "This device supports Windows Dynamic Lighting. That standard can be supported without a recording. "
             "Save the report and send it to us.";

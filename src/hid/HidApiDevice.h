@@ -26,8 +26,9 @@ public:
     // Nonzero IDs limit the USB string reads to that product; 0, 0 reads the strings of every HID device.
     static std::vector<HidDescriptor> enumerate(std::uint16_t vendorId = 0, std::uint16_t productId = 0);
     // Missing-hardware assistant only, for the one device the user picked: opens the path, reads the report
-    // descriptor and closes it again. No report is sent; on Windows hidapi rebuilds the descriptor from the
-    // parsed data Windows already holds, so it causes no USB traffic. Empty when it cannot be read.
+    // descriptor and closes it again. No report is sent: the linked hidapi 0.14.0 Windows backend only calls
+    // HidD_GetPreparsedData and rebuilds the descriptor from it (hid.c read 2026-12-06; that the rebuild helper
+    // does no device I/O is inferred, hidapi_descriptor_reconstruct.c not read). Empty when it cannot be read.
     static std::vector<std::uint8_t> reportDescriptor(const std::string& path);
     // Use the exact enumerated path after interface/profile selection.
     bool openPath(const std::string& path);
