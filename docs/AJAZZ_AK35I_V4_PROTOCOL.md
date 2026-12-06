@@ -411,7 +411,10 @@ counts 50 of them, decomp L418-L476) and at 0 clears the live flag. Other clears
 Timing: SysTick vector 0x7f75 calls 0xbd6 every tick (OBSERVED). Reload 23999 at 48 MHz gives 0.5 ms; clock
 registers are set in FUN_000145fa (PLLCTRL 0x8002, CLKCFG 4), but their MHz value needs the SN32F29x manual
 (not available). 48 MHz is INFERRED because only it makes the 2000-call timeout (4000 ticks) last the observed
-~2 s. Then: state-3 hang ends after ~2 s, and the keys fall back to the own scheme ~5 s (10,000 ticks) after
+~2 s. Sonix product guide 2025 (owner-supplied PDF, 37 pages read; a catalogue, no register descriptions) lists
+SN32F297/298/299 as 256 KB flash, 32 KB RAM, system clock 32 kHz-48 MHz, internal 12 MHz RC + PLL; the Keil
+device page for SN32F298F says Cortex-M0, 48 MHz. Without the PLL (12 MHz) the hang would last ~8 s, so the
+PLL at the 48 MHz maximum is the only reading that fits; the PLLCTRL 0x8002 formula is still unread. Then: state-3 hang ends after ~2 s, and the keys fall back to the own scheme ~5 s (10,000 ticks) after
 the last accepted `04 20`.
 INFERRED cause of the owner's dropout (R55, 2026-11-30): the service streams every 33 ms even for a still
 picture (ServiceRuntime::tick), so the countdown only expires when output stops for ~5 s. That happens when the
