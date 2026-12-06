@@ -5140,6 +5140,24 @@ void EditorTest::untestedHardwareNeedsOptIn()
     again.accept();QVERIFY(!warned);QCOMPARE(again.result(),int(QDialog::Accepted));
     QSettings().setValue(untestedHardwareSetting,QStringList{profile.id});
     refresh->click();QCOMPARE(window.discoveredHardware().size(),1);QVERIFY(window.document().state().assignments.isEmpty());
+    {
+        // An untested standalone device has no parts to attach: after the opt-in it is placed like a tested one.
+        DeviceProfile device;device.id="untested.device";device.name="Test monitor";device.driverId="lighting.auxiliary";device.untested=true;
+        ChannelProfile light;light.id="Light";light.maxLeds=6;light.direct=true;light.address={{"componentId","test.strip"}};
+        device.channels={light};
+        LightingWindow standalone(catalog(),[] {
+            ProfileCandidate candidate;candidate.profileId="untested.device";candidate.device.path="fake://monitor";return QVector<ProfileCandidate>{candidate};
+        },nullptr,{device});
+        standalone.show();QVERIFY(QTest::qWaitForWindowExposed(&standalone));
+        auto* rescan=standalone.findChild<QPushButton*>("refreshHeaders");
+        QSettings().setValue(untestedHardwareSetting,QStringList{profile.id});
+        rescan->click();QVERIFY(standalone.document().state().assignments.isEmpty());
+        QSettings().setValue(untestedHardwareSetting,QStringList{profile.id,device.id});
+        rescan->click();QCOMPARE(standalone.discoveredHardware().size(),1);
+        QVERIFY2(standalone.document().state().assignments.size()==1,qPrintable(standalone.statusBar()->currentMessage()));
+        QSettings().setValue(untestedHardwareSetting,QStringList{profile.id});
+        standalone.document().history()->setClean();
+    }
     // Turned off again, but the project uses the board: it stays detected.
     window.document().edit("Attach",[&](LightingState& state) {
         ChannelAssignment assignment;assignment.endpoint="fake://board";assignment.profileId=profile.id;assignment.channelId="Direct";

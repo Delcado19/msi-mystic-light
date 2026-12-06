@@ -84,7 +84,7 @@
 
 namespace {
 // R3: shared LED outputs and Header settings redesign. R4: aligned rows, Space panning, layers-only drawing options, logo right, auto-fit follows edits. R5: saved layouts no longer move the logo left; undistorted effect area covering all housings; numbered keys. R6: menu cleanup, one unit per wheel notch, trimmed larger logo. R7: audit fixes (PawnIO path, HID padding, Apex 3, service idle, resume reconnect, installer). R9: identify flash, shared-aware LED counts, LED column and component ranges. R10: service survives hung device opens, conflict dialog checks every discovered device. R11: UAC stop per process, outputs reinitialized after a conflict stop. R12: CodeRabbit review fixes (probe-gated opening, physical device match, installer results). R13: exited family members count as stopped. R14: scan deadline, stale writer filter. R15: 12 s scan deadline, stale scan results rejected. R16: gray stops take a hue, live drag output, menus only where they act, sorted effect library. R17: edits stream during a drag without a rescan, Tools hidden in Devices, effect categories as submenus. R18: canvas drags stream live, menus show only what acts in the current view. R19: no 5 s rescan while all outputs run, output stalls logged. R20: presence check off the output thread (150 ms LED freeze each second). R21: uninstaller backs up user files, never kills the editor. R22: tray icon and name, Layout menu without Add components. R23: product name Lighting Studio for settings and session data. R24: CodeRabbit fixes for PR #3, picker keeps the color on an outside click, Return applies.
-constexpr auto studioBuildId="GS-06-R77";
+constexpr auto studioBuildId="GS-06-R78";
 void setEffectControlRange(QDoubleSpinBox* field,double minimum,double maximum,double current)
 {
     // Keep legacy values visible without rewriting projects; sliders use only the practical range.
@@ -2113,8 +2113,10 @@ void LightingWindow::scanHeaders()
                 bool configured=false;
                 for(const auto& assignment:document_.state().assignments) if(assignment.endpoint==candidate.device.path && assignment.channelId==channel.id) configured=true;
                 const auto componentId=channel.address.value("componentId").toString();
-                // Never for an untested board: enabling it must not send anything until the user attaches parts.
-                if(configured || profile.untested || (!dedicated && channel.id!="IOShield")) continue;
+                // Never for an untested board: enabling it must not send anything until the user attaches parts. An untested
+                // standalone device (mouse, monitor) has no parts to attach, so after the opt-in it appears like a tested
+                // one (owner 2026-12-06, AOC AGON3: its built-in component could not be placed at all).
+                if(configured || (profile.untested && !dedicated) || (!dedicated && channel.id!="IOShield")) continue;
                 if(!document_.catalog().contains(componentId) && document_.installedCatalog().contains(componentId))
                     document_.defineComponent(document_.installedCatalog()[componentId]);
                 if(!document_.catalog().contains(componentId)) continue;
