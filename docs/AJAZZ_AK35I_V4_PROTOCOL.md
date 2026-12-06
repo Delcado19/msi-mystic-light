@@ -379,22 +379,25 @@ INFERRED dropout mechanism (matches the hardware symptom "status 00 or FF for up
    48 MHz core (core clock NOT verified) one call per 1 ms gives 2 s, the observed length.
 3. A chunk SET that arrives after the header ACK but before phase 2 ran (state still 0) is parsed as a command:
    FF, and that frame is lost (one frame, no hang).
-Host-side remedy candidates (no firmware change, not yet built or tested): never start a new transaction while
-the previous SET still reads 00 (wait for 01/FF with a bounded timeout instead); on FF answer to `04 20`, send
-`04 02` + GET once to close a hanging state 3; leave a few ms between the header ACK and the first chunk.
+Host-side remedy built 2026-12-06 (owner GO; not yet tested on the keyboard): a SET whose answer still reads 00
+after 4 reads is remembered; the next frame only re-reads that answer and sends nothing while it stays 00. A late
+01 for `04 20` continues with the data chunks, a late 01 for `04 02` or `04 18` lets the next frame start, FF
+starts a fresh frame (`modules/peripherals/PeripheralModule.cpp`, test `unansweredCommandIsNeverOverwritten`).
+Not built: sending `04 02` on an FF header answer to close a hanging state 3, and a pause between header ACK and
+first chunk.
 Checked: `04 02` in state 0 is harmless (0x4430 returns 0 for 02 with no side effect -> status FF, no flash
 call). Note 0x4430 erases flash in phase 1 for 11, 13, 17, 23 and 27 (0x138e4) - never send those.
 Overlap with the music path: 0x6a54 is gated on 0x200000bb = RGBTX+3 (the live flag set by `04 20`) and on
 0x200000e8 == 2, and it writes the same output buffers as the USB live path. 0x200000e8 is the debounced
-position of a three-way hardware switch read from GPIO (0/1/2, code at decomp L2690-L2820); which position is
-wired/2.4 GHz/BT is NOT established. If wired use can have 0x200000e8 == 2, the music redraw would overwrite
+position of a three-way hardware switch read from GPIO (0/1/2, code at decomp L2690-L2820). The owner reads the
+switch from behind as BT, USB, RF (2026-12-06); which value is which position is NOT established. If wired use can have 0x200000e8 == 2, the music redraw would overwrite
 live colours every third tick - a candidate for the "own scheme" dropout, unproven.
 SysTick vector = 0x7f75; the chain to the 0x48ec caller (0x662 / 0xbd6) is not traced yet.
 Still unknown: the role of 0x20000155, of +9 (0x200000c1), and why the owner saw the keyboard's own scheme
 (the stuck state alone keeps the last frame).
 
 ### Next (needs a session, not started)
-1. Owner decision on the host-side remedies above; build behind a test with a fake transport, then hardware test.
+1. Owner hardware test of the re-read remedy (wired): do the ~2 s FF phases and the own-scheme dropouts still occur?
 2. Analyse `decomp_devicedriver.c`: which 2.4 GHz/BT commands the vendor app actually sends (ground truth).
 3. Still blocked: BLE input path, exact timeout in seconds (core clock), ASUS HAL (encrypted package, see below).
 Never flash, never send trial commands to the keyboard.

@@ -59,13 +59,27 @@ public:
             const auto chunks=BuildAjazzDirectChunks(rgb);
             const auto busy=[this] { if(++busyFrames_<=maxBusyFrames) return true;
                 throw std::runtime_error("Keyboard stayed busy for 150 frames; "+ackDetail_); };
+            // Firmware V1.09 keeps SET and GET in one buffer and leaves its completion state only on 04 02
+            // (static teardown 2026-12-06, docs/AJAZZ_AK35I_V4_PROTOCOL.md "RGBTX state machine resolved").
+            // A new SET while the last one still reads 00 can overwrite an unhandled 04 02 and hang the
+            // keyboard on FF until its ~2 s timeout, so the next frame first re-reads that answer.
+            std::uint8_t resumed=0;
+            if(unanswered_) {
+                const auto opcode=unanswered_;
+                const auto ack=ajazzRead(opcode);
+                if(ack==Ack::Failed) throw std::runtime_error(ackDetail_);
+                if(unanswered_) return busy(); // still 00: send nothing
+                if(ack==Ack::Ok) resumed=opcode; // FF: the keyboard dropped it, start a fresh frame
+            }
+            if(resumed==0x18) initialized_=true;
             if(!initialized_) {
                 const auto start=ajazzCommand(0x18);
                 if(start==Ack::Failed) throw std::runtime_error(ackDetail_);
                 if(start==Ack::Busy) return busy();
                 initialized_=true;
             }
-            auto ack=ajazzCommand(0x20,8);
+            // A late 01 for 04 20 means the keyboard now waits for the data chunks of a frame.
+            auto ack=resumed==0x20 ? Ack::Ok : ajazzCommand(0x20,8);
             if(ack==Ack::Ok) {
                 for(const auto& chunk:chunks) if(!feature(chunk)) throw std::runtime_error("Keyboard color data was not sent");
                 ack=ajazzCommand(0x02);
@@ -95,6 +109,12 @@ private:
     Ack ajazzCommand(std::uint8_t opcode,std::uint8_t arg8=0) {
         const auto name=QString("Keyboard command 04 %1").arg(opcode,2,16,QChar('0'));
         if(!feature(BuildAjazzCommand(opcode,arg8))) { ackDetail_=(name+" was not sent").toStdString(); return Ack::Failed; }
+        return ajazzRead(opcode);
+    }
+    // Reads the answer to the last SET; a 00 that does not clear leaves unanswered_ set (see pushColors).
+    Ack ajazzRead(std::uint8_t opcode) {
+        const auto name=QString("Keyboard command 04 %1").arg(opcode,2,16,QChar('0'));
+        unanswered_=0;
         for(int read=0;read<4;++read) {
             AjazzReport reply{};
             const auto length=transport_.getFeatureReport(reply.data(),reply.size());
@@ -106,10 +126,12 @@ private:
             if(reply[4]==0xFF) return Ack::Busy;
             std::this_thread::sleep_for(std::chrono::milliseconds(2));
         }
+        unanswered_=opcode;
         return Ack::Busy;
     }
     static constexpr int maxBusyFrames=150; // about 5 s at 30 fps; busy phases seen on hardware lasted ~2 s
     IHidDevice& transport_; ChannelProfile channel_; bool initialized_=false; int busyFrames_=0;
+    std::uint8_t unanswered_=0; // opcode whose SET still read 00 (not yet handled by the keyboard); 0 = none
     std::chrono::steady_clock::time_point brightnessSent_;
     std::string ackDetail_;
     decltype(BuildBasiliskColorsReport({})) basiliskSent_{};

@@ -151,6 +151,41 @@ private slots:
             QCOMPARE(ok,frameIndex<=150); QCOMPARE(reason.contains("busy"),frameIndex>150);
         }
     }
+    void unansweredCommandIsNeverOverwritten() {
+        // Firmware teardown 2026-12-06: a new SET over an unhandled 04 02 hangs the keyboard on FF for ~2 s.
+        ModuleRegistry modules; QString error; QVERIFY2(modules.load(PERIPHERAL_MODULE_PATH,&error),qPrintable(error));
+        const auto proof=ajazzProof(); const auto frame=ajazzTransaction("direct-frame");
+        const auto start=ajazzNative(ajazzTransaction("global-blue-brightness2"),"get",0);
+        for(const int ack:{0,1}) QVERIFY2(ajazzNative(frame,"get",ack).size()==AJAZZ_V4_REPORT,qPrintable(QString("direct-frame, get %1").arg(ack)));
+        auto pendingHeader=ajazzNative(frame,"get",0); pendingHeader[4]=0x00;
+        auto pendingEnd=ajazzNative(frame,"get",1); pendingEnd[4]=0x00;
+        const std::vector<std::uint8_t> get{'G'};
+        FakeHidDevice device; QVERIFY(device.open(0,0));
+        auto driver=modules.create(proof.identity,proof.profile,device,&error); QVERIFY(driver);
+        const auto colors=proof.initial.channels[0].colors;
+        // 04 20 reads 00 four times: frame skipped.
+        device.featureReportQueue={start,pendingHeader,pendingHeader,pendingHeader,pendingHeader};
+        QVERIFY(driver->driver().pushColors("AjazzAk35iV4",colors));
+        QCOMPARE(device.operations.size(),std::size_t(7)); // START, G, 04 20, 4 x G
+        // Still 00 on the next frame: only reads, no SET.
+        device.operations.clear(); device.featureReportQueue={pendingHeader,pendingHeader,pendingHeader,pendingHeader};
+        QVERIFY(driver->driver().pushColors("AjazzAk35iV4",colors));
+        QCOMPARE(device.operations,(std::vector<std::vector<std::uint8_t>>(4,get)));
+        // The late 01 arms the frame: data chunks and 04 02 follow without a second header.
+        device.operations.clear(); device.featureReportQueue={ajazzNative(frame,"get",0),ajazzNative(frame,"get",1)};
+        QVERIFY(driver->driver().pushColors("AjazzAk35iV4",colors));
+        QCOMPARE(device.operations.size(),std::size_t(11)); // G, 8 data, 04 02, G
+        QCOMPARE(device.operations[1],tagged('S',ajazzNative(frame,"set",1)));
+        QCOMPARE(device.operations[9],tagged('S',ajazzNative(frame,"set",9)));
+        // 04 02 reads 00: the next frame waits for its 01 before sending a new header.
+        device.operations.clear(); device.featureReportQueue={ajazzNative(frame,"get",0),pendingEnd,pendingEnd,pendingEnd,pendingEnd};
+        QVERIFY(driver->driver().pushColors("AjazzAk35iV4",colors));
+        device.operations.clear(); device.featureReportQueue={ajazzNative(frame,"get",1),ajazzNative(frame,"get",0),ajazzNative(frame,"get",1)};
+        QVERIFY(driver->driver().pushColors("AjazzAk35iV4",colors));
+        QCOMPARE(device.operations.size(),std::size_t(13)); // G (late 01), 04 20, G, 8 data, 04 02, G
+        QCOMPARE(device.operations[0],get); QCOMPARE(device.operations[1],tagged('S',ajazzNative(frame,"set",0)));
+        QVERIFY(!driver->driver().framePending());
+    }
     void busyKeyboardKeepsLastFrame() {
         // CodeRabbit PR #10: a busy answer dropped the frame; with the preview stopped no newer one followed.
         ModuleRegistry modules; QString error; QVERIFY2(modules.load(PERIPHERAL_MODULE_PATH,&error),qPrintable(error));

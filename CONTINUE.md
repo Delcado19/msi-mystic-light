@@ -13,6 +13,9 @@ sections below it are history.
 - Codex board analyses merged as unreviewed docs. Missing-hardware issue form added; USBPcap filter checked (plan §6).
 - Codex jobs: `build/session-tools/small` (run.sh <worktree|main> <job>, queue2.sh). Codex sandbox cannot clone over
   HTTPS (schannel SEC_E_NO_CREDENTIALS): fetch sources first, then run the job offline.
+- 2026-12-06: AK35I V4 firmware teardown finished (static): opcode 0b is RAM-only but has no free colours; the ~2 s
+  FF phases are explained by a SET overwriting an unhandled 04 02. Driver now re-reads a 00 answer instead of
+  sending a new SET (test `unansweredCommandIsNeverOverwritten`); waiting for the owner's wired hardware test.
 - Waiting for owner GO: ASUS read-only path (experiment, unpack 6.4 GB), PawnIO 2.0.1 -> 2.2.0 upgrade on a real system.
 
 ## Next session - state 2026-12-01 00:25
