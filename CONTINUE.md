@@ -16,9 +16,11 @@ sections below it are history.
 - 2026-12-06: AK35I V4 firmware teardown finished (static): opcode 0b is RAM-only but has no free colours; the ~2 s
   FF phases are explained by a SET overwriting an unhandled 04 02. Driver now re-reads a 00 answer instead of
   sending a new SET (test `unansweredCommandIsNeverOverwritten`); waiting for the owner's wired hardware test.
-- Owner 2026-12-06: GO for the static ASUS HAL analysis (Ghidra only, nothing executed; package still unpacked in an
-  old session scratchpad) and for building analysis-assistant stage 0 (reads only, no tools). PawnIO 2.0.1 -> 2.2.0
-  upgrade stays marked untested, no downgrade test.
+- 2026-12-06: static ASUS HAL analysis done (Ghidra only, nothing executed): its controller search writes to SMBus,
+  so the assistant never uses `ASUSAuraMBHal.Hal` (`docs/ANALYSIS_ASSISTANT_PLAN.md` section 2). Owner GO for
+  analysis-assistant stage 0 (reads only, no tools): built locally (Devices > "Missing a device?", tests
+  `missingDeviceAssistantReadsOnly`, `reportDescriptor`; 24/24 CTest), in no ZIP, not seen by the owner. PawnIO
+  2.0.1 -> 2.2.0 upgrade stays marked untested (owner).
 
 ## Next session - state 2026-12-01 00:25
 

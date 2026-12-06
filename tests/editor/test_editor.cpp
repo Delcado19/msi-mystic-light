@@ -368,6 +368,7 @@ private slots:
     void panelsSurviveMinimizeAndClose();
     void disconnectedDevicesHidden();
     void untestedHardwareNeedsOptIn();
+    void missingDeviceAssistantReadsOnly();
     void portChangeKeepsSetup();
     void cornerCursorOnWideParts();
     void devicesPreviewNeedsNoCanvas();
@@ -5147,6 +5148,74 @@ void EditorTest::untestedHardwareNeedsOptIn()
     QSettings().remove(untestedHardwareSetting);
     refresh->click();QCOMPARE(window.discoveredHardware().size(),1);
     window.document().history()->setClean();
+}
+
+void EditorTest::missingDeviceAssistantReadsOnly()
+{
+    // Stage 0 of docs/ANALYSIS_ASSISTANT_PLAN.md: classification, descriptors only for the chosen device, report
+    // without paths and without the items the user removed.
+    const auto vendorDefined=[](quint16 vid,quint16 pid,int page,const QString& name) {
+        SurveyInterface item; item.vendorId=vid; item.productId=pid; item.usagePage=page; item.usage=1; item.interfaceNumber=0;
+        item.product=name; item.path="fake://secret/"+name; return item;
+    };
+    HardwareSurvey survey; survey.boardManufacturer="Micro-Star International Co., Ltd."; survey.boardModel="MAG TEST (MS-0000)";
+    survey.interfaces={vendorDefined(1,2,0xFF00,"Untested ctl"),vendorDefined(0x1234,0x5678,0x59,"Lamp strip"),
+        vendorDefined(0x0C45,0x8009,0xFF13,"Opt-in keyboard"),vendorDefined(0x3333,0x4444,0xFF00,"Unknown ctl"),
+        vendorDefined(0x5555,0x6666,1,"Plain mouse")};
+    const auto devices=lightingCandidates(survey);
+    QCOMPARE(devices.size(),4); // the plain mouse (usage page 1 only) is no lighting candidate
+    const auto byName=[&](const QString& name) { return &*std::find_if(devices.cbegin(),devices.cend(),[&](const SurveyDevice& d){return d.name==name;}); };
+    auto untested=channelProfile(); untested.id="untested.ctl"; untested.name="Untested ctl profile"; untested.untested=true;
+    untested.match=QJsonObject{{"vendorId",1},{"productId",2}};
+    auto optIn=channelProfile(); optIn.id="optin"; optIn.name="Opt-in profile"; optIn.match=QJsonObject{{"vendorId",0x0C45},{"productId",0x8009}};
+    auto board=channelProfile(); board.id="board"; board.name="Board profile"; board.untested=true;
+    board.match=QJsonObject{{"vendorId",9},{"productId",9},{"boardModel","mag test (ms-0000)"}};
+    const auto hidden=[](const DeviceProfile&) { return false; };
+    QCOMPARE(classifyMissingDevice(byName("Untested ctl"),survey,{untested},hidden,{}).finding,AssistantFinding::Untested);
+    QCOMPARE(classifyMissingDevice(byName("Untested ctl"),survey,{untested},[](const DeviceProfile&){return true;},{}).finding,AssistantFinding::Supported);
+    QCOMPARE(classifyMissingDevice(byName("Opt-in keyboard"),survey,{untested},hidden,{optIn}).finding,AssistantFinding::SettingOptIn);
+    QCOMPARE(classifyMissingDevice(byName("Lamp strip"),survey,{untested},hidden,{optIn}).finding,AssistantFinding::DynamicLighting);
+    QCOMPARE(classifyMissingDevice(byName("Unknown ctl"),survey,{untested},hidden,{optIn}).finding,AssistantFinding::Unknown);
+    QCOMPARE(classifyMissingDevice(nullptr,survey,{untested},hidden,{}).finding,AssistantFinding::Unknown);
+    QCOMPARE(classifyMissingDevice(nullptr,survey,{untested,board},hidden,{}).finding,AssistantFinding::Untested);
+
+    QStringList read;
+    MissingDeviceAssistant assistant(survey,{untested},hidden,{optIn});
+    assistant.readDescriptor=[&read](const QString& path) { read.append(path); return QByteArray::fromHex("0600ff0901"); };
+    bool openedUntested=false; assistant.openUntestedHardware=[&] { openedUntested=true; };
+    auto* next=assistant.findChild<QPushButton*>("assistantNext"); auto* list=assistant.findChild<QListWidget*>("assistantDevices");
+    next->click(); QVERIFY(!next->isEnabled()); // nothing chosen yet
+    QVERIFY(read.isEmpty());
+    const auto selectRow=[&](const QString& prefix) { for(int i=0;i<list->count();++i) if(list->item(i)->text().startsWith(prefix)) list->setCurrentRow(i); };
+    selectRow("Unknown ctl"); next->click();
+    QCOMPARE(read,QStringList{"fake://secret/Unknown ctl"}); // only the chosen device
+    QVERIFY(!assistant.findChild<QPushButton*>("assistantShortcut")->isVisible());
+    auto* items=assistant.findChild<QListWidget*>("assistantReportItems");
+    for(int i=0;i<items->count();++i) if(items->item(i)->data(Qt::UserRole)=="lightingCandidates") items->item(i)->setCheckState(Qt::Unchecked);
+    QTemporaryDir dir; const auto file=dir.filePath("report.json");
+    QString suggested; assistant.chooseReportFile=[&](const QString& name) { suggested=name; return file; };
+    next->click(); QCOMPARE(assistant.result(),int(QDialog::Accepted)); QVERIFY(suggested.endsWith(".json"));
+    QFile saved(file); QVERIFY(saved.open(QIODevice::ReadOnly)); const auto bytes=saved.readAll();
+    const auto json=QJsonDocument::fromJson(bytes).object();
+    QVERIFY(!json.contains("lightingCandidates")); QVERIFY(json.contains("board"));
+    QCOMPARE(json.value("device").toObject().value("vendorId").toString(),QString("0x3333"));
+    QCOMPARE(json.value("device").toObject().value("interfaces").toArray().at(0).toObject().value("reportDescriptor").toString(),QString("06 00 ff 09 01"));
+    QVERIFY(!bytes.contains("fake://")); // no device path (it carries instance IDs)
+
+    MissingDeviceAssistant shortcut(survey,{untested},hidden,{});
+    shortcut.openUntestedHardware=[&] { openedUntested=true; };
+    auto* list2=shortcut.findChild<QListWidget*>("assistantDevices");
+    shortcut.findChild<QPushButton*>("assistantNext")->click();
+    for(int i=0;i<list2->count();++i) if(list2->item(i)->text().startsWith("Untested ctl")) list2->setCurrentRow(i);
+    shortcut.findChild<QPushButton*>("assistantNext")->click();
+    shortcut.show(); auto* jump=shortcut.findChild<QPushButton*>("assistantShortcut"); QVERIFY(jump->isVisible());
+    jump->click(); QVERIFY(openedUntested); QCOMPARE(shortcut.result(),int(QDialog::Accepted));
+
+    // Devices: the entry point is the primary action while no controller is found.
+    LightingWindow window(catalog(),[] { return QVector<ProfileCandidate>{}; },nullptr,{});
+    window.show(); QVERIFY(QTest::qWaitForWindowExposed(&window));
+    window.findChild<QPushButton*>("refreshHeaders")->click();
+    QVERIFY(window.findChild<QPushButton*>("missingDevice")->property("primary").toBool());
 }
 
 void EditorTest::panelsSurviveMinimizeAndClose()

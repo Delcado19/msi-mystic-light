@@ -825,6 +825,12 @@ LightingWindow::LightingWindow(ComponentCatalog catalog,
     addHardware->setText("Attach component…"); // plan 2026-11-27 Task 2: the dialog attaches, it does not create
     refreshHardware->setToolTip("Refresh connected hardware and verify supported RAM identity through PawnIO. Discovery does not change colors; configured canvas output resumes automatically.");
     hardwareControls->insertLayout(3,hardwareActions);
+    // Missing-hardware assistant, stage 0 (docs/ANALYSIS_ASSISTANT_PLAN.md): one entry point below the device
+    // actions; it becomes the primary action while no controller is found (refresh()).
+    auto* missingDevice=button(hardwareControls,"Missing a device?",[this] { openMissingDeviceAssistant(); });
+    missingDevice->setObjectName("missingDevice");
+    missingDevice->setToolTip("Check what Windows knows about hardware Lighting Studio does not show, and save a report for us. Sends nothing to your hardware.");
+    hardwareControls->removeWidget(missingDevice); hardwareControls->insertWidget(4,missingDevice,0,Qt::AlignLeft);
     scan_=std::move(scan);
     rescan_=new QTimer(this); rescan_->setSingleShot(true); rescan_->setInterval(1500);
     connect(rescan_,&QTimer::timeout,this,&LightingWindow::scanHeaders);
@@ -2042,22 +2048,38 @@ void LightingWindow::hardwareChanged()
     if(scanned_) rescan_->start();
 }
 
+bool LightingWindow::profileDetectable(const DeviceProfile& profile) const
+{
+    // Untested profiles count only when enabled in File > Untested hardware, or when the project already uses
+    // that device: hiding it would break the saved setup, and the service drives it anyway (owner 2026-12-03).
+    if(!profile.untested || QSettings().value(untestedHardwareSetting).toStringList().contains(profile.id)) return true;
+    return std::any_of(document_.state().assignments.cbegin(),document_.state().assignments.cend(),[&](const ChannelAssignment& a) {
+        // By profile, not path: the move handling in scanHeaders must still see a board found at another port.
+        return a.profileId==profile.id && !a.endpoint.startsWith("offline:");
+    });
+}
+
 QVector<ProfileCandidate> LightingWindow::detectable(QVector<ProfileCandidate> candidates) const
 {
     // The service also reports devices of experimental profiles this editor has not opted into.
-    // Untested profiles count only when enabled in File > Untested hardware, or when the project already uses
-    // that device: hiding it would break the saved setup, and the service drives it anyway (owner 2026-12-03).
-    const auto enabledUntested=QSettings().value(untestedHardwareSetting).toStringList();
-    candidates.removeIf([this,&enabledUntested](const ProfileCandidate& candidate) {
+    candidates.removeIf([this](const ProfileCandidate& candidate) {
         const auto profile=std::find_if(document_.profiles().cbegin(),document_.profiles().cend(),[&](const DeviceProfile& p){return p.id==candidate.profileId;});
-        if(profile==document_.profiles().cend()) return true;
-        if(!profile->untested || enabledUntested.contains(profile->id)) return false;
-        return std::none_of(document_.state().assignments.cbegin(),document_.state().assignments.cend(),[&](const ChannelAssignment& a) {
-            // By profile, not path: the move handling in scanHeaders must still see a board found at another port.
-            return a.profileId==candidate.profileId && !a.endpoint.startsWith("offline:");
-        });
+        return profile==document_.profiles().cend() || !profileDetectable(*profile);
     });
     return candidates;
+}
+
+void LightingWindow::openMissingDeviceAssistant()
+{
+    if(!hardwareSurvey) { statusBar()->showMessage("The hardware check is not available in this build.",6000); return; }
+    HardwareSurvey survey;
+    try { survey=hardwareSurvey(); }
+    catch(const std::exception& error) { statusBar()->showMessage(QString("Windows did not list the devices: %1").arg(QString::fromUtf8(error.what())),8000); return; }
+    MissingDeviceAssistant assistant(survey,document_.profiles(),[this](const DeviceProfile& profile) { return profileDetectable(profile); },optInProfiles,this);
+    assistant.readDescriptor=readReportDescriptor;
+    assistant.openUntestedHardware=[this] { if(auto* action=findChild<QAction*>("untestedHardware")) action->trigger(); };
+    assistant.openSettings=[this] { if(auto* action=findChild<QAction*>("programSettings")) action->trigger(); };
+    assistant.exec();
 }
 
 void LightingWindow::scanHeaders()
@@ -2502,6 +2524,9 @@ void LightingWindow::refresh()
     layoutCanvas_->setDisconnectedPlacements(disconnected,dim);effectsCanvas_->setDisconnectedPlacements(disconnected,dim);
     const bool needsController=discovered_.isEmpty() && offlineProfile_.isEmpty() && document_.state().assignments.isEmpty();
     findChild<QLabel*>("hardwareEmptyState")->setVisible(needsController);
+    if(auto* missing=findChild<QPushButton*>("missingDevice");missing && missing->property("primary").toBool()!=needsController) {
+        missing->setProperty("primary",needsController); missing->style()->unpolish(missing); missing->style()->polish(missing);
+    }
     findChild<QComboBox*>("offlineController")->setVisible(discovered_.isEmpty());
     hardwarePreview_->setVisible(!document_.state().placements.isEmpty()); // Give the space back to authoring when there is no hardware to preview.
     findChild<QWidget*>("hardwarePreviewPanel")->setVisible(!document_.state().placements.isEmpty() && findChild<QAction*>("splitHardwarePreview") && findChild<QAction*>("splitHardwarePreview")->isChecked());

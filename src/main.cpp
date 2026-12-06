@@ -206,6 +206,30 @@ int main(int argc, char** argv)
         candidates+=scanAuxiliaryHardware(availableProfiles,true); return candidates;
     }, nullptr, availableProfiles,!serviceInstalled,componentFolder);
     window.setLegacyComponentLibrary(legacyLibrary);
+    // Missing-hardware assistant: enumeration only, in this process also beside the installed service (listing
+    // HID devices opens none of them). The descriptor reader runs only for the device the user picks.
+    window.hardwareSurvey=[] {
+        HardwareSurvey survey;
+        const auto board=readBoardIdentity(); survey.boardManufacturer=board.manufacturer; survey.boardModel=board.model;
+#ifdef Q_OS_WIN
+        const QSettings bios("HKEY_LOCAL_MACHINE\\HARDWARE\\DESCRIPTION\\System\\BIOS",QSettings::NativeFormat);
+        survey.biosVendor=bios.value("BIOSVendor").toString().trimmed(); survey.biosVersion=bios.value("BIOSVersion").toString().trimmed();
+#endif
+        for(const auto& d:HidApiDevice::enumerate()) survey.interfaces.append({d.vendorId,d.productId,d.usagePage,d.usage,d.interfaceNumber,
+            QString::fromStdWString(d.manufacturer),QString::fromStdWString(d.product),QString::fromUtf8(d.path.c_str())});
+        return survey;
+    };
+    window.readReportDescriptor=[](const QString& path) {
+        const auto data=HidApiDevice::reportDescriptor(path.toStdString());
+        return QByteArray(reinterpret_cast<const char*>(data.data()),qsizetype(data.size()));
+    };
+    if(!experimental) {
+        const auto all=deviceProfileFiles(profiles.absolutePath(),true), normal=deviceProfileFiles(profiles.absolutePath(),false);
+        for(const auto& file:all) if(!normal.contains(file)) {
+            try { window.optInProfiles.append(DeviceProfile::load(file.absoluteFilePath())); }
+            catch(const std::exception& error) { qWarning().noquote()<<file.fileName()<<error.what(); }
+        }
+    }
 #ifdef Q_OS_WIN
     static DeviceChangeFilter deviceChanges([&window]{window.hardwareChanged();});
     app.installNativeEventFilter(&deviceChanges);

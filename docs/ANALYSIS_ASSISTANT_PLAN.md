@@ -1,7 +1,8 @@
 # Missing-hardware assistant: plan
 
-Status: planning only, nothing built (2026-12-03). Shaped with the Impeccable `shape` playbook from the view of a
-beginner and a power user. Owner decisions are dated; everything else is a proposal.
+Status: stage 0 "Check" built 2026-12-06 (owner GO), stages 1-3 not built; see "Build status" at the end. Shaped
+with the Impeccable `shape` playbook from the view of a beginner and a power user. Owner decisions are dated;
+everything else is a proposal.
 
 ## Owner decisions (2026-12-03)
 
@@ -75,7 +76,9 @@ ASUS HAL, static analysis 2026-12-06 (AacMBSetup 1.6.1.9 from Armoury Crate: WiX
   (`FindControllerAddress` -> `GetMasterControllerAddress`) at a fixed list of two addresses. Its register "read"
   (`Ec3572` vtable slot 1, FUN_140027520) is an SMBus **write word** (command 0, data `reg | 0x8000`) followed by a
   read byte from command 0x81; on AMD the write goes through SB SMBus port I/O at 0xB20 (`gs::AmdSbSmbus` slot 3,
-  host control 0x0C = word data). So enumeration sends write transactions to fixed addresses - a trial write.
+  host control 0x0C = word data). PROVEN: the controller search sends write transactions to fixed addresses - a
+  trial write. INFERRED, caller not traced (FUN_140035be0 is only reached through a pointer): that `Enumerate` or
+  the COM object setup runs this search.
 - `GetManualLedCount` (ADDR_STRIP_Aura50) takes `Global\asusaurausb` and calls into the USB controller object;
   it is a hardware access, not a cached value. Not proven read-only.
 - Decision consequence: the assistant does not create or query `ASUSAuraMBHal.Hal`. ASUS boards use the
@@ -207,3 +210,20 @@ warning and consent.
     marked untested; no driver downgrade on a real system to test it (the owner's PC already runs 2.2.0);
   - GitHub issue template content.
 - Skipped on purpose: importing an existing capture file, building a driver locally, any automatic upload.
+
+## 8. Build status
+
+Stage 0 "Check", built 2026-12-06 (`src/editor/MissingDeviceAssistant.{h,cpp}`, entry: Devices > "Missing a device?",
+primary while no controller is found). Tests `missingDeviceAssistantReadsOnly` (editor) and `reportDescriptor`
+(hid_backend). Not seen by the owner; not run against the owner's real devices.
+
+- Reads only: `main.cpp` supplies the Windows board/BIOS registry values and the HID enumeration; the dialog holds no
+  `IHidDevice`. The report descriptor is read for the chosen device only (hidapi rebuilds it from Windows data).
+- Classification uses the editor's own rule (`LightingWindow::profileDetectable`): already supported, untested
+  profile (button to Untested hardware), Settings opt-in (AJAZZ AK35I V4; button to Settings), Windows Dynamic
+  Lighting (usage page 0x59), unknown.
+- Report: one JSON file through a save dialog, shown in Details first; the user can untick items. It holds no device
+  path, serial number, user or computer name.
+- Deviations from the plan, on purpose for this stage: no ZIP (one file until captures exist), no prefilled GitHub
+  issue, no OpenRGB VID/PID labels (license check first), no "built-in effects only" shortcut (no data source in the
+  repository yet). The stage rail shows Tools and Recording as "coming later".

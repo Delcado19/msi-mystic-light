@@ -727,6 +727,19 @@ the service gets the definitions with the project (playback definitions).
   it to the component folder and attaches it; **Open in editor…** opens the Component Editor with a
   banner, where **Save & attach** saves it and brings the dialog back with the new component selected.
 
+## Missing a device?
+
+**Devices > Missing a device?** (the primary action while no controller is found) opens a three-step
+assistant: intro, pick the missing hardware (`My motherboard lighting` or a USB device with a vendor-defined
+or Dynamic Lighting collection, names from Windows), result. The result says whether a profile already
+supports it, is untested (button to Untested hardware), needs the Settings opt-in (button to Settings),
+uses Windows Dynamic Lighting, or is unknown. **Save report…** writes one JSON file; Details shows it first
+and each item can be unticked. It contains no device path, serial number, user or computer name.
+
+The assistant sends nothing to hardware: it gets the Windows board/BIOS values and the HID list from
+`main.cpp`, and reads the report descriptor only of the device the user picked. Plan and later stages:
+`docs/ANALYSIS_ASSISTANT_PLAN.md`.
+
 ## Untested hardware
 
 A device profile with `"untested": true` was never checked on real hardware (75 MSI boards; the owner's

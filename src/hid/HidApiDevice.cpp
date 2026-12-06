@@ -64,6 +64,18 @@ std::vector<HidDescriptor> HidApiDevice::enumerate(std::uint16_t vendorId, std::
     return result;
 }
 
+std::vector<std::uint8_t> HidApiDevice::reportDescriptor(const std::string& path)
+{
+    if (!initializeHid() || path.empty() || path.find('\0') != std::string::npos) return {};
+    std::unique_ptr<hid_device, decltype(&hid_close)> handle(hid_open_path(path.c_str()), hid_close);
+    if (!handle) return {};
+    std::vector<std::uint8_t> descriptor(HID_API_MAX_REPORT_DESCRIPTOR_SIZE);
+    const int length = hid_get_report_descriptor(handle.get(), descriptor.data(), descriptor.size());
+    if (length <= 0) return {};
+    descriptor.resize(static_cast<std::size_t>(length));
+    return descriptor;
+}
+
 bool HidApiDevice::openPath(const std::string& path)
 {
     close();

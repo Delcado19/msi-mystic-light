@@ -3,6 +3,7 @@ class QTimer;
 
 #include "LightingCanvas.h"
 #include "discovery/HardwareDiscovery.h"
+#include "MissingDeviceAssistant.h"
 #include <QMainWindow>
 #include <QUndoGroup>
 #include <QElapsedTimer>
@@ -74,6 +75,14 @@ public:
     // Dialog hooks; tests replace them to answer without modal dialogs.
     std::function<QString(const QString& suggested)> chooseComponentFolder;
     std::function<bool(const QString& text)> confirmMoveComponents;
+    // Missing-hardware assistant (Devices > Missing a device?). main.cpp supplies what Windows reports and a
+    // descriptor reader; the editor itself never opens HID devices. optInProfiles: profiles that load only after
+    // a Settings opt-in (AJAZZ AK35I V4), so the assistant can point there instead of saying "unknown".
+    std::function<HardwareSurvey()> hardwareSurvey;
+    std::function<QByteArray(const QString& path)> readReportDescriptor;
+    QVector<DeviceProfile> optInProfiles;
+    // Whether Devices shows a device of this profile: untested ones only after opt-in or project use.
+    bool profileDetectable(const DeviceProfile& profile) const;
 signals:
     void previewFrameChanged(const QImage& frame);
     void identifyRequested(const QUuid& placement); // ServicePanel forwards it to the installed service.
@@ -92,6 +101,7 @@ private:
     void scanHeaders();
     // Scan results the editor may show: drops untested devices the user has not enabled (owner 2026-12-03).
     QVector<ProfileCandidate> detectable(QVector<ProfileCandidate> candidates) const;
+    void openMissingDeviceAssistant();
     void refreshHeader();
     QString offlineProfile_;
     void addHeaderComponents(const QString& preselect = {});

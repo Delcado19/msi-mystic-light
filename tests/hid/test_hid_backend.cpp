@@ -15,7 +15,7 @@ int initCalls = 0, exitCalls = 0, openCalls = 0, closeCalls = 0, sendCalls = 0, 
 bool openSucceeds = true;
 int sendResult = -2;
 int getFeatureResult = -2, readResult = -2;
-std::vector<unsigned char> featureReportToReturn, inputReportToReturn;
+std::vector<unsigned char> featureReportToReturn, inputReportToReturn, descriptorToReturn;
 unsigned short lastVendor = 0, lastProduct = 0;
 std::vector<unsigned char> lastReport;
 std::string lastPath;
@@ -67,6 +67,12 @@ int HID_API_CALL hid_get_feature_report(hid_device*, unsigned char* data, size_t
     std::copy_n(featureReportToReturn.begin(), copyLength, data);
     return getFeatureResult == -2 ? static_cast<int>(copyLength) : getFeatureResult;
 }
+int HID_API_CALL hid_get_report_descriptor(hid_device*, unsigned char* data, size_t length)
+{
+    const auto copyLength = std::min(length, descriptorToReturn.size());
+    std::copy_n(descriptorToReturn.begin(), copyLength, data);
+    return descriptorToReturn.empty() ? -1 : static_cast<int>(copyLength);
+}
 int HID_API_CALL hid_read_timeout(hid_device*, unsigned char* data, size_t length, int)
 {
     ++readCalls;
@@ -90,6 +96,7 @@ private slots:
         getFeatureResult = readResult = -2;
         featureReportToReturn.clear();
         inputReportToReturn.clear();
+        descriptorToReturn.clear();
         lastReport.clear();
         lastPath.clear();
         enumCalls = freeCalls = 0;
@@ -292,6 +299,22 @@ private slots:
         openSucceeds = false;
         QVERIFY(!device.openPath("missing"));
         QVERIFY(!device.isOpen());
+    }
+
+    void reportDescriptor()
+    {
+        // Missing-hardware assistant: opens the exact path, reads, closes; never writes a report.
+        descriptorToReturn = {0x06, 0x00, 0xff, 0x09, 0x01};
+        QCOMPARE(HidApiDevice::reportDescriptor("endpoint-c"), descriptorToReturn);
+        QCOMPARE(lastPath, std::string("endpoint-c"));
+        QCOMPARE(openCalls, 1); QCOMPARE(closeCalls, 1); QCOMPARE(sendCalls, 0);
+        descriptorToReturn.clear();
+        QVERIFY(HidApiDevice::reportDescriptor("endpoint-c").empty());
+        QCOMPARE(closeCalls, 2);
+        openSucceeds = false;
+        QVERIFY(HidApiDevice::reportDescriptor("missing").empty());
+        QVERIFY(HidApiDevice::reportDescriptor("").empty());
+        QCOMPARE(openCalls, 3);
     }
 
     void initializationFailure()
