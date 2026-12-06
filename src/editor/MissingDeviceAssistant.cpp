@@ -20,7 +20,13 @@
 namespace {
 constexpr int lampArrayUsagePage=0x59;
 QString hex4(quint16 value) { return QString("%1").arg(value,4,16,QChar('0')).toUpper(); }
-bool lightingCollection(const SurveyInterface& item) { return item.usagePage>=0xFF00 || item.usagePage==lampArrayUsagePage; }
+// Windows writes placeholders such as "(Standardsystemgeräte)" or "(Standard system devices)" when the device
+// names no manufacturer; they are always in parentheses, in every language (owner report 2026-12-06).
+QString manufacturerName(const QString& text)
+{
+    const auto trimmed=text.trimmed();
+    return trimmed.startsWith('(') && trimmed.endsWith(')') ? QString() : trimmed;
+}
 DeviceIdentity identity(const SurveyInterface& item, const HardwareSurvey& survey)
 {
     DeviceIdentity result; result.path=item.path; result.vendorId=item.vendorId; result.productId=item.productId;
@@ -41,7 +47,7 @@ bool boardProfile(const DeviceProfile& profile, const HardwareSurvey& survey)
 enum Page { Intro, Pick, Result };
 }
 
-QVector<SurveyDevice> lightingCandidates(const HardwareSurvey& survey)
+QVector<SurveyDevice> surveyDevices(const HardwareSurvey& survey)
 {
     QVector<SurveyDevice> result;
     for(const auto& item:survey.interfaces) {
@@ -49,9 +55,8 @@ QVector<SurveyDevice> lightingCandidates(const HardwareSurvey& survey)
         if(device==result.end()) { result.append({item.vendorId,item.productId,{},{}}); device=result.end()-1; }
         device->interfaces.append(item);
         if(device->name.isEmpty() && !item.product.trimmed().isEmpty())
-            device->name=(item.manufacturer.trimmed().isEmpty() ? QString() : item.manufacturer.trimmed()+" ")+item.product.trimmed();
+            device->name=(manufacturerName(item.manufacturer).isEmpty() ? QString() : manufacturerName(item.manufacturer)+" ")+item.product.trimmed();
     }
-    result.removeIf([](const SurveyDevice& d) { return std::none_of(d.interfaces.cbegin(),d.interfaces.cend(),lightingCollection); });
     for(auto& device:result) if(device.name.isEmpty()) device.name="Unnamed USB device";
     std::stable_sort(result.begin(),result.end(),[](const SurveyDevice& a,const SurveyDevice& b) { return a.name.compare(b.name,Qt::CaseInsensitive)<0; });
     return result;
@@ -105,10 +110,11 @@ QJsonObject assistantReport(const HardwareSurvey& survey, const SurveyDevice* de
         {"biosVendor",survey.biosVendor},{"biosVersion",survey.biosVersion}};
     if(device) {
         QJsonArray interfaces;
-        for(const auto& item:device->interfaces) {
+        for(int i=0;i<device->interfaces.size();++i) {
+            const auto& item=device->interfaces[i];
             QJsonObject entry{{"interface",item.interfaceNumber},{"usagePage","0x"+hex4(quint16(item.usagePage))},
                 {"usage","0x"+hex4(quint16(item.usage))},{"product",item.product}};
-            if(descriptors.contains(item.interfaceNumber)) entry["reportDescriptor"]=QString::fromLatin1(descriptors.value(item.interfaceNumber).toHex(' '));
+            if(descriptors.contains(i)) entry["reportDescriptor"]=QString::fromLatin1(descriptors.value(i).toHex(' '));
             interfaces.append(entry);
         }
         report["device"]=QJsonObject{{"vendorId","0x"+hex4(device->vendorId)},{"productId","0x"+hex4(device->productId)},
@@ -116,8 +122,8 @@ QJsonObject assistantReport(const HardwareSurvey& survey, const SurveyDevice* de
     } else report["device"]="My motherboard lighting";
     report["finding"]=assistantFindingText(classification,!device);
     QJsonArray others;
-    for(const auto& candidate:lightingCandidates(survey)) others.append(QString("%1:%2 %3").arg(hex4(candidate.vendorId),hex4(candidate.productId),candidate.name));
-    report["lightingCandidates"]=others;
+    for(const auto& other:surveyDevices(survey)) others.append(QString("%1:%2 %3").arg(hex4(other.vendorId),hex4(other.productId),other.name));
+    report["otherDevices"]=others;
     return report;
 }
 
@@ -126,7 +132,7 @@ MissingDeviceAssistant::MissingDeviceAssistant(HardwareSurvey survey, QVector<De
     : QDialog(parent), survey_(std::move(survey)), loaded_(std::move(loaded)), optIn_(std::move(optIn)), detectable_(std::move(detectable))
 {
     setObjectName("missingDeviceAssistant"); setWindowTitle("Missing a device?"); resize(820,600);
-    candidates_=lightingCandidates(survey_);
+    candidates_=surveyDevices(survey_);
     auto* root=new QVBoxLayout(this); root->setContentsMargins(20,20,20,20); root->setSpacing(12);
     auto* body=new QHBoxLayout; body->setSpacing(20); root->addLayout(body,1);
     // Stage rail from the approved plan; the later stages are named but honestly marked as not built yet.
@@ -151,7 +157,7 @@ MissingDeviceAssistant::MissingDeviceAssistant(HardwareSurvey survey, QVector<De
 
     auto* pick=new QWidget; auto* pickLayout=new QVBoxLayout(pick); pickLayout->setContentsMargins(0,0,0,0);
     auto* pickTitle=new QLabel("Which hardware is missing?"); pickTitle->setProperty("heading",true); pickLayout->addWidget(pickTitle);
-    auto* pickText=new QLabel("Names come from Windows. Only devices that can carry lighting data are listed.");
+    auto* pickText=new QLabel("All USB input devices Windows reports, with the names it reports. Windows does not tell which of them have lighting.");
     pickText->setWordWrap(true); pickLayout->addWidget(pickText);
     devices_=new QListWidget; devices_->setObjectName("assistantDevices"); pickLayout->addWidget(devices_,1);
     auto* board=new QListWidgetItem("My motherboard lighting"+(survey_.boardModel.isEmpty() ? QString() : "  ·  "+survey_.boardManufacturer+" "+survey_.boardModel),devices_);
@@ -211,8 +217,9 @@ void MissingDeviceAssistant::evaluate()
     classification_=classifyMissingDevice(device,survey_,loaded_,detectable_,optIn_);
     QMap<int,QByteArray> descriptors;
     // Read only now, for the chosen device: opening other devices is not needed for the report.
-    if(device && readDescriptor) for(const auto& item:device->interfaces)
-        if(lightingCollection(item)) { const auto data=readDescriptor(item.path); if(!data.isEmpty()) descriptors.insert(item.interfaceNumber,data); }
+    // Every collection: lighting can sit on a standard one (Razer Basilisk V3: consumer page 0x0C, owner 2026-12-06).
+    if(device && readDescriptor) for(int i=0;i<device->interfaces.size();++i)
+        if(const auto data=readDescriptor(device->interfaces[i].path);!data.isEmpty()) descriptors.insert(i,data);
     full_=assistantReport(survey_,device,classification_,descriptors);
     finding_->setText(assistantFindingText(classification_,!device));
     const bool shortcut=classification_.finding==AssistantFinding::Untested || classification_.finding==AssistantFinding::SettingOptIn;
@@ -220,7 +227,7 @@ void MissingDeviceAssistant::evaluate()
     shortcut_->setText(classification_.finding==AssistantFinding::Untested ? "Open Untested hardware…" : "Open Settings…");
     const QSignalBlocker block(items_); items_->clear();
     const QMap<QString,QString> captions{{"board","Motherboard and BIOS version"},{"device","Chosen device and its USB data"},
-        {"finding","What the assistant found"},{"lightingCandidates","Other devices that can carry lighting data (names and IDs)"}};
+        {"finding","What the assistant found"},{"otherDevices","All other USB input devices (names and IDs)"}};
     for(auto caption=captions.cbegin();caption!=captions.cend();++caption) {
         auto* item=new QListWidgetItem(caption.value(),items_); item->setData(Qt::UserRole,caption.key());
         item->setFlags(Qt::ItemIsEnabled|Qt::ItemIsUserCheckable); item->setCheckState(Qt::Checked);

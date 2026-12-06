@@ -5162,8 +5162,11 @@ void EditorTest::missingDeviceAssistantReadsOnly()
     survey.interfaces={vendorDefined(1,2,0xFF00,"Untested ctl"),vendorDefined(0x1234,0x5678,0x59,"Lamp strip"),
         vendorDefined(0x0C45,0x8009,0xFF13,"Opt-in keyboard"),vendorDefined(0x3333,0x4444,0xFF00,"Unknown ctl"),
         vendorDefined(0x5555,0x6666,1,"Plain mouse")};
-    const auto devices=lightingCandidates(survey);
-    QCOMPARE(devices.size(),4); // the plain mouse (usage page 1 only) is no lighting candidate
+    survey.interfaces[4].manufacturer="(Standardsystemgeräte)"; survey.interfaces[3].manufacturer="ACME";
+    const auto devices=surveyDevices(survey);
+    QCOMPARE(devices.size(),5); // no usage-page filter: the Razer Basilisk V3 lights over page 0x0C
+    QVERIFY(std::any_of(devices.cbegin(),devices.cend(),[](const SurveyDevice& d){return d.name=="Plain mouse";})); // placeholder dropped
+    QVERIFY(std::any_of(devices.cbegin(),devices.cend(),[](const SurveyDevice& d){return d.name=="ACME Unknown ctl";}));
     const auto byName=[&](const QString& name) { return &*std::find_if(devices.cbegin(),devices.cend(),[&](const SurveyDevice& d){return d.name==name;}); };
     auto untested=channelProfile(); untested.id="untested.ctl"; untested.name="Untested ctl profile"; untested.untested=true;
     untested.match=QJsonObject{{"vendorId",1},{"productId",2}};
@@ -5175,7 +5178,7 @@ void EditorTest::missingDeviceAssistantReadsOnly()
     QCOMPARE(classifyMissingDevice(byName("Untested ctl"),survey,{untested},[](const DeviceProfile&){return true;},{}).finding,AssistantFinding::Supported);
     QCOMPARE(classifyMissingDevice(byName("Opt-in keyboard"),survey,{untested},hidden,{optIn}).finding,AssistantFinding::SettingOptIn);
     QCOMPARE(classifyMissingDevice(byName("Lamp strip"),survey,{untested},hidden,{optIn}).finding,AssistantFinding::DynamicLighting);
-    QCOMPARE(classifyMissingDevice(byName("Unknown ctl"),survey,{untested},hidden,{optIn}).finding,AssistantFinding::Unknown);
+    QCOMPARE(classifyMissingDevice(byName("ACME Unknown ctl"),survey,{untested},hidden,{optIn}).finding,AssistantFinding::Unknown);
     QCOMPARE(classifyMissingDevice(nullptr,survey,{untested},hidden,{}).finding,AssistantFinding::Unknown);
     QCOMPARE(classifyMissingDevice(nullptr,survey,{untested,board},hidden,{}).finding,AssistantFinding::Untested);
 
@@ -5187,17 +5190,17 @@ void EditorTest::missingDeviceAssistantReadsOnly()
     next->click(); QVERIFY(!next->isEnabled()); // nothing chosen yet
     QVERIFY(read.isEmpty());
     const auto selectRow=[&](const QString& prefix) { for(int i=0;i<list->count();++i) if(list->item(i)->text().startsWith(prefix)) list->setCurrentRow(i); };
-    selectRow("Unknown ctl"); next->click();
+    selectRow("ACME Unknown ctl"); next->click();
     QCOMPARE(read,QStringList{"fake://secret/Unknown ctl"}); // only the chosen device
     QVERIFY(!assistant.findChild<QPushButton*>("assistantShortcut")->isVisible());
     auto* items=assistant.findChild<QListWidget*>("assistantReportItems");
-    for(int i=0;i<items->count();++i) if(items->item(i)->data(Qt::UserRole)=="lightingCandidates") items->item(i)->setCheckState(Qt::Unchecked);
+    for(int i=0;i<items->count();++i) if(items->item(i)->data(Qt::UserRole)=="otherDevices") items->item(i)->setCheckState(Qt::Unchecked);
     QTemporaryDir dir; const auto file=dir.filePath("report.json");
     QString suggested; assistant.chooseReportFile=[&](const QString& name) { suggested=name; return file; };
     next->click(); QCOMPARE(assistant.result(),int(QDialog::Accepted)); QVERIFY(suggested.endsWith(".json"));
     QFile saved(file); QVERIFY(saved.open(QIODevice::ReadOnly)); const auto bytes=saved.readAll();
     const auto json=QJsonDocument::fromJson(bytes).object();
-    QVERIFY(!json.contains("lightingCandidates")); QVERIFY(json.contains("board"));
+    QVERIFY(!json.contains("otherDevices")); QVERIFY(json.contains("board"));
     QCOMPARE(json.value("device").toObject().value("vendorId").toString(),QString("0x3333"));
     QCOMPARE(json.value("device").toObject().value("interfaces").toArray().at(0).toObject().value("reportDescriptor").toString(),QString("06 00 ff 09 01"));
     QVERIFY(!bytes.contains("fake://")); // no device path (it carries instance IDs)

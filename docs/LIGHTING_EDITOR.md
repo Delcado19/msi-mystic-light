@@ -730,8 +730,9 @@ the service gets the definitions with the project (playback definitions).
 ## Missing a device?
 
 **Devices > Missing a device?** (the primary action while no controller is found) opens a three-step
-assistant: intro, pick the missing hardware (`My motherboard lighting` or a USB device with a vendor-defined
-or Dynamic Lighting collection, names from Windows), result. The result says whether a profile already
+assistant: intro, pick the missing hardware (`My motherboard lighting` or any USB input device Windows lists,
+names from Windows without placeholders such as "(Standard system devices)"; no usage-page filter, because the
+Razer Basilisk V3 lights over the standard consumer page), result. The result says whether a profile already
 supports it, is untested (button to Untested hardware), needs the Settings opt-in (button to Settings),
 uses Windows Dynamic Lighting, or is unknown. **Save report…** writes one JSON file; Details shows it first
 and each item can be unticked. It contains no device path, serial number, user or computer name.

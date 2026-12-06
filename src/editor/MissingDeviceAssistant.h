@@ -23,14 +23,14 @@ struct HardwareSurvey {
     QString boardManufacturer, boardModel, biosVendor, biosVersion;
     QVector<SurveyInterface> interfaces;
 };
-// One row per USB device (vendor and product ID) with a vendor-defined (0xFF00 and up) or a
-// Windows Dynamic Lighting (LampArray, usage page 0x59) collection.
+// One row per USB device (vendor and product ID), every HID device Windows lists. No usage-page filter: lighting
+// can sit on a standard collection (Razer Basilisk V3 on consumer page 0x0C was missing, owner report 2026-12-06).
 struct SurveyDevice {
     quint16 vendorId = 0, productId = 0;
     QString name;
     QVector<SurveyInterface> interfaces;
 };
-QVector<SurveyDevice> lightingCandidates(const HardwareSurvey& survey);
+QVector<SurveyDevice> surveyDevices(const HardwareSurvey& survey);
 
 enum class AssistantFinding { Supported, Untested, SettingOptIn, DynamicLighting, Unknown };
 struct AssistantClassification {
@@ -44,7 +44,7 @@ AssistantClassification classifyMissingDevice(const SurveyDevice* device, const 
     const QVector<DeviceProfile>& optIn);
 QString assistantFindingText(const AssistantClassification& classification, bool board);
 // The report holds no device path, serial number, user or computer name. descriptors maps an interface
-// number to the report descriptor the user's chosen device returned.
+// index in device->interfaces (one per HID collection) to the report descriptor it returned.
 QJsonObject assistantReport(const HardwareSurvey& survey, const SurveyDevice* device,
     const AssistantClassification& classification, const QMap<int, QByteArray>& descriptors);
 

@@ -20,7 +20,8 @@ sections below it are history.
   so the assistant never uses `ASUSAuraMBHal.Hal` (`docs/ANALYSIS_ASSISTANT_PLAN.md` section 2). Owner GO for
   analysis-assistant stage 0 (reads only, no tools): built locally (Devices > "Missing a device?", tests
   `missingDeviceAssistantReadsOnly`, `reportDescriptor`; 24/24 CTest), delivered as
-  `Downloads\LightingStudio-local-r75.zip` (GS-06-R75, also holds the AJAZZ fix 8d988a4), not seen by the owner,
+  `Downloads\LightingStudio-local-r75.zip` (GS-06-R75, also holds the AJAZZ fix 8d988a4); owner screenshot showed the usage-page filter
+  hid the Razer Basilisk V3 -> R76 `Downloads\LightingStudio-local-r76.zip` lists every USB HID device,
   not run on real devices. PawnIO
   2.0.1 -> 2.2.0 upgrade stays marked untested (owner).
 

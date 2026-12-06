@@ -226,6 +226,9 @@ primary while no controller is found). Tests `missingDeviceAssistantReadsOnly` (
   Lighting (usage page 0x59), unknown.
 - Report: one JSON file through a save dialog, shown in Details first; the user can untick items. It holds no device
   path, serial number, user or computer name.
+- R76 (owner report 2026-12-06): the pick list shows every USB HID device; the first filter (vendor pages
+  0xFF00+ and 0x59) hid the owner's Razer Basilisk V3, which OpenRGB drives over consumer page 0x0C. Windows
+  placeholders in parentheses are dropped from names. Descriptors are read for every collection of the chosen device.
 - Deviations from the plan, on purpose for this stage: no ZIP (one file until captures exist), no prefilled GitHub
   issue, no OpenRGB VID/PID labels (license check first), no "built-in effects only" shortcut (no data source in the
   repository yet). The stage rail shows Tools and Recording as "coming later".
