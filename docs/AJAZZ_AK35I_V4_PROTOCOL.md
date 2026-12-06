@@ -390,11 +390,32 @@ call). Note 0x4430 erases flash in phase 1 for 11, 13, 17, 23 and 27 (0x138e4) -
 Overlap with the music path: 0x6a54 is gated on 0x200000bb = RGBTX+3 (the live flag set by `04 20`) and on
 0x200000e8 == 2, and it writes the same output buffers as the USB live path. 0x200000e8 is the debounced
 position of a three-way hardware switch read from GPIO (0/1/2, code at decomp L2690-L2820). The owner reads the
-switch from behind as BT, USB, RF (2026-12-06); which value is which position is NOT established. If wired use can have 0x200000e8 == 2, the music redraw would overwrite
-live colours every third tick - a candidate for the "own scheme" dropout, unproven.
-SysTick vector = 0x7f75; the chain to the 0x48ec caller (0x662 / 0xbd6) is not traced yet.
-Still unknown: the role of 0x20000155, of +9 (0x200000c1), and why the owner saw the keyboard's own scheme
-(the stuck state alone keeps the last frame).
+switch from behind as BT, USB, RF (2026-12-06). INFERRED mapping 0 = USB (middle position, neither pin active),
+1 = BT, 2 = RF: the music opcode `0b` arrives from the 2.4 GHz dongle and its redraw needs value 2, and values 1
+and 2 select codes 0x31 / 0x30 while 0 selects 0x11 (FUN_00005102 / 000050f4 / 000050e6). So the music redraw
+does not run in wired use and is not the wired dropout cause.
+
+### Dropout to the keyboard's own scheme resolved 2026-12-06 (static)
+OBSERVED: the built-in effect renderer FUN_0000b12a writes the same output buffers (0x20001878 / 0x2000199e /
+0x20001ac4) only while the live flag 0x200000bb (RGBTX+3) is 0. The flag is set by phase 2 of `04 20` (or by
+radio `0b`). A countdown at 0x200000bd (RGBTX+5) is set to 50 by phase 1 of every accepted `04 20` (0x4430;
+30 by radio `0b`); it drops by one every 200 SysTick ticks (0xbd6 raises a flag every 4 ticks, FUN_00000662
+counts 50 of them, decomp L418-L476) and at 0 clears the live flag. Other clears: config reload FUN_0000b076
+(boot, L4009, L9592 after an idle counter) and the factory reset FUN_0000dec8 (which also sets mode 0x1D).
+Timing: SysTick vector 0x7f75 calls 0xbd6 every tick (OBSERVED). Reload 23999 at 48 MHz gives 0.5 ms; clock
+registers are set in FUN_000145fa (PLLCTRL 0x8002, CLKCFG 4), but their MHz value needs the SN32F29x manual
+(not available). 48 MHz is INFERRED because only it makes the 2000-call timeout (4000 ticks) last the observed
+~2 s. Then: state-3 hang ends after ~2 s, and the keys fall back to the own scheme ~5 s (10,000 ticks) after
+the last accepted `04 20`.
+INFERRED cause of the owner's dropout (R55, 2026-11-30): the service streams every 33 ms even for a still
+picture (ServiceRuntime::tick), so the countdown only expires when output stops for ~5 s. That happens when the
+driver faults (e.g. 150 busy frames) and the service waits its 5 s retry: the log showed Not responding at
+15:41:49 and Running at 15:41:54. Repeated state-3 hangs (each ~2 s, re-triggered by the overwrite now fixed)
+can add up to 150 busy frames.
+`0x20000155` = byte 1 of the settings struct at 0x20000154 = the current lighting mode (0 = LED off; 0x1D set
+by the factory reset FUN_0000dec8). In mode 0 or 0x1D a `04 20` gets 01 but is never armed (no live colours).
+`+9` (0x200000c1) is cleared by the timeout, by `04 F0` (0x4430) and in state 3 when +7 is 0 (+7 = 1 only after
+the persistent-table write 0x4120). A writer of a non-zero value was not found; it does not touch the live flag.
 
 ### Next (needs a session, not started)
 1. Owner hardware test of the re-read remedy (wired): do the ~2 s FF phases and the own-scheme dropouts still occur?
