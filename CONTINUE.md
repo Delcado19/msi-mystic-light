@@ -16,7 +16,9 @@ sections below it are history.
 - 2026-12-06: AK35I V4 firmware teardown finished (static): opcode 0b is RAM-only but has no free colours; the ~2 s
   FF phases are explained by a SET overwriting an unhandled 04 02. Driver now re-reads a 00 answer instead of
   sending a new SET (test `unansweredCommandIsNeverOverwritten`); waiting for the owner's wired hardware test.
-- Waiting for owner GO: ASUS read-only path (experiment, unpack 6.4 GB), PawnIO 2.0.1 -> 2.2.0 upgrade on a real system.
+- Owner 2026-12-06: GO for the static ASUS HAL analysis (Ghidra only, nothing executed; package still unpacked in an
+  old session scratchpad) and for building analysis-assistant stage 0 (reads only, no tools). PawnIO 2.0.1 -> 2.2.0
+  upgrade stays marked untested, no downgrade test.
 
 ## Next session - state 2026-12-01 00:25
 

@@ -60,10 +60,26 @@ Per-vendor extra sources found in the vendor packages (2026-12-03, packages unpa
 |---|---|---|
 | MSI | SDK `MLAPI_GetDeviceInfo`, `GetLedInfo`, `GetLedName`: LED counts, zone names | documented; needs the MSI app installed |
 | Gigabyte | `rgbcfg.xml` in the Control Center folder: 221 boards by LED id, 304 layouts, 1558 zones with names and positions | file read only. Do **not** load `monocled.dll`: it also exports `dllexp_SaveToBios`, `dllexp_MCU_Rw`. License of the files not found. |
-| ASUS | MB HAL COM server `ASUSAuraMBHal.Hal` with `Enumerate`, `GetManualLedCount`; zone names in the binary ("Back IO", "PCH LOGO", "ARGB HEADER") | board table looks encrypted (inferred). The HAL installs `AsIO3.sys` with port and MSR writes. Only query an already running service, and only after proving the call reads. Not proven yet. |
+| ASUS | MB HAL COM server `ASUSAuraMBHal.Hal` with `Enumerate`, `GetManualLedCount`; zone names in the binary ("Back IO", "PCH LOGO", "ARGB HEADER") | **Not usable (static analysis 2026-12-06, see below).** The HAL installs `AsIO3.sys` with port and MSR writes. |
 | ASRock | `Model.xml` per board in the Polychrome folder: channel names ("RGB LED Header", "Chipset Heatsink", "Addressable", "I/O Armor"), keyed by a hash of unknown input | file read only. Polychrome **flashes controller firmware** (`WriteFW.bat`: `AsrISP /AUTO /FORCE`); it also ships PawnIO 2.0.1. |
 | Razer | Chroma/Wyvrn SDKs give category grids only | no use for boards |
 | Others (Biostar, NZXT, EVGA, ...) | not researched | vendor-neutral path only |
+
+ASUS HAL, static analysis 2026-12-06 (AacMBSetup 1.6.1.9 from Armoury Crate: WiX bundle -> `AacSetup.msi` ->
+`Aac3572MbHal_x64.exe` + `Aac3572MbHal.tlb`; Ghidra 12.1.3 headless, nothing executed or called):
+
+- Type library interfaces: `IAsusAacLedDeviceHal::Enumerate`, `IAacLedDevice::GetCapability/SetEffect/Synchronize`,
+  `IAacMotherboard` effect/speed/direction getters and setters, `IAacLedDeviceVariedLedCount::Get/SetManualLedCount`,
+  `Get/SetBiosOnOff`, `IAacLedDeviceReset::Reset`.
+- Device creation (`MyAacLedDeviceHal::CreateLedDevice`, FUN_140035be0) searches the SMBus controller
+  (`FindControllerAddress` -> `GetMasterControllerAddress`) at a fixed list of two addresses. Its register "read"
+  (`Ec3572` vtable slot 1, FUN_140027520) is an SMBus **write word** (command 0, data `reg | 0x8000`) followed by a
+  read byte from command 0x81; on AMD the write goes through SB SMBus port I/O at 0xB20 (`gs::AmdSbSmbus` slot 3,
+  host control 0x0C = word data). So enumeration sends write transactions to fixed addresses - a trial write.
+- `GetManualLedCount` (ADDR_STRIP_Aura50) takes `Global\asusaurausb` and calls into the USB controller object;
+  it is a hardware access, not a cached value. Not proven read-only.
+- Decision consequence: the assistant does not create or query `ASUSAuraMBHal.Hal`. ASUS boards use the
+  vendor-neutral path (SMBIOS, USB descriptors, capture of the Aura USB controller).
 
 What a capture can and cannot prove:
 
@@ -183,10 +199,11 @@ warning and consent.
   `assets/hardware/photos/` for the picture choice.
 - Low system load: capture runs only while the assistant is open.
 - Open:
-  - which ASUS COM call is provably read-only (none proven);
+  - ASUS COM calls: closed 2026-12-06, none is usable (enumeration writes to SMBus; see section 2);
   - license of Gigabyte `rgbcfg.xml` and ASRock `Model.xml` (read from the user's install only; never copy into
     the repo until clarified);
   - input of ASRock's model hash and the bytes after the family id in Gigabyte's LED id;
-  - our installer upgrading a PawnIO 2.0.1 that Polychrome installed: untested;
+  - our installer upgrading a PawnIO 2.0.1 that Polychrome installed: untested. Owner decision 2026-12-06: stays
+    marked untested; no driver downgrade on a real system to test it (the owner's PC already runs 2.2.0);
   - GitHub issue template content.
 - Skipped on purpose: importing an existing capture file, building a driver locally, any automatic upload.
