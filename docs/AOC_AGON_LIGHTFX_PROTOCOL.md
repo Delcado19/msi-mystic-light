@@ -75,3 +75,15 @@ Model name: 1 length byte at 0xE9F0, the ASCII name from 0xE9F1. Firmware versio
   running on the owner's PC on 2026-12-06. Lighting Studio does the same, so only one of them can drive the light.
 - R77 deviations from G-Menu, to be answered by the owner's first test: software mode is entered once on open,
   not before every frame; no `Ec_Init`; no separate 0xE9E7 tick (the frame carries the tick); 10 frames/s.
+
+## USB capture 2026-12-06 (owner, USBPcap on all root hubs, G-Menu running)
+
+Owner actions in G-Menu: static red, green, blue, then demo mode, then breathing in orange. Monitor on hub 3,
+address 5. PROVEN from the capture: the only traffic to the monitor were control transfers on endpoint 0; no HID
+or bulk data. Seven times (19.4 s to 66.4 s) G-Menu sent exactly the *leave software mode* sequence (0xE021 <- 0,
+0xE031 <- 0, 0xE02F <- 1, 0xE03F <- 1, 0x0023 <- 4, about 110 ms apart), once a 2-byte tick to 0xE9E7, and never a
+frame to 0xE9E0. So for these actions the colour does **not** travel over USB.
+
+INFERRED: G-Menu hands the light to the monitor's own controller and sets colour and effect over the display
+cable (DDC/CI); `Zeasn.Monitor.Lib.dll` names "LightFX" and "ResetToLightFX". The R77 path (software mode plus
+0xE9E0 frames) was not seen in use and stays unverified.
