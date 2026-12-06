@@ -62,7 +62,10 @@ Model name: 1 length byte at 0xE9F0, the ASCII name from 0xE9F1. Firmware versio
 
 ## What this means for Lighting Studio (INFERRED)
 
-- One colour for the whole rear light: no per-LED data was found in any Type1 path.
+- The rear light has several individually coloured LEDs: the owner's video of G-Menu's demo mode (2026-12-06,
+  9 frames) shows a moving multi-colour gradient along the frame. That gradient is INFERRED to run in the monitor's
+  firmware (G-Menu's built-in effects such as gradient shift). The software path found here carries one colour for
+  the whole frame; no per-LED data was found in any Type1 path that was read, so R77 colours all LEDs alike.
 - Live output would mean repeating the 10-byte frame (mode 0, colour from the canvas). The achievable rate is
   unknown: G-Menu sleeps 100 ms per write and re-enters software mode before every frame.
 - Open before any send: whether `Ec_Init` changes the controller. For some chip families it runs "EcLoadTrimData",
