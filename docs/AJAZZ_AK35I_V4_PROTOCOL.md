@@ -393,6 +393,11 @@ it disables interrupts and jumps to the ROM bootloader (0x1FFF0301; ISP identity
 send it. Our reports cannot form it: commands start with 04, data chunks with an LED ID <= 0x7B. The tool's
 "sonix" reboot word 5AA555AA does not occur in V1.09. The tool also lists SN32F29X as 256 KB in 256 pages, which
 matches the 1 KiB page erases seen above; it has no clock information.
+Third-party hardware confirmation (github.com/Weeabo-Inc/sonix-rs, MIT, README/PROTOCOL/vendor.rs/isp.rs read,
+no code taken): on an AULA S98Pro (SN32F290, 0C45:800A, FF13 command interface) exactly this word, sent as a
+feature report, made the keyboard stop typing and answer as bootloader; `07 AA 55 00` brought it back. The same
+project saw every unknown payload echoed with payload byte 3 set to FF, and occasionally 00 when the read beat
+the firmware - the shared SET/GET buffer and the 00 = "not handled yet" state described above.
 Overlap with the music path: 0x6a54 is gated on 0x200000bb = RGBTX+3 (the live flag set by `04 20`) and on
 0x200000e8 == 2, and it writes the same output buffers as the USB live path. 0x200000e8 is the debounced
 position of a three-way hardware switch read from GPIO (0/1/2, code at decomp L2690-L2820). The owner reads the
