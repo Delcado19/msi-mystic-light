@@ -87,3 +87,18 @@ frame to 0xE9E0. So for these actions the colour does **not** travel over USB.
 INFERRED: G-Menu hands the light to the monitor's own controller and sets colour and effect over the display
 cable (DDC/CI); `Zeasn.Monitor.Lib.dll` names "LightFX" and "ResetToLightFX". The R77 path (software mode plus
 0xE9E0 frames) was not seen in use and stays unverified.
+
+## Display-cable path (static, 2026-12-06)
+
+Sources read: G-Menu front end (`resources\app.asar`, extracted locally to `build/research/gmenu-asar/`) and the
+decompiled `Zeasn.Equipment.Base.Lib` (`AOCOper`: GetLightFX, SetLEDColor, SetLightFX, SetLEDIntensity,
+SetLightFXMode, SetSetPattern) and `Zeasn.Equipment.Entity.Lib` (`LightFXInfo` and its enums). Not resolved: the
+encrypted attribute names in `LightFXInfo`, i.e. the DDC/CI VCP codes behind them.
+
+- PROVEN: G-Menu's model list marks AG276QZD2 `SupUsbDDC:false`, so its monitor settings go over the display cable.
+- PROVEN: the whole host interface for the rear light is: an effect from a firmware list (`LightFXMode_*`, e.g.
+  Static, Gradient Shift, Breathing, Rainbow, Wave, Flashing, Demo, Audio, CS), a pattern (red, green, blue, rainbow
+  or user defined), the user-defined colours as one foreground and one background RGB, an LED intensity
+  (off/low/medium/strong) and a light-FX level (off/low/medium/strong). There is no per-LED colour anywhere.
+- INFERRED: the multi-colour gradients (demo video) are computed by the monitor's firmware; a host can choose the
+  effect and at most two colours, not individual LEDs. Live per-LED output is not offered by G-Menu on either path.
