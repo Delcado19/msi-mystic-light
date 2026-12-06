@@ -55,8 +55,9 @@ Wireless findings 2026-11-26 (owner present; raw captures stay local because the
   opcodes 02, 03, 05 (mode/colour), 07, 09, 0b (music), 0c (clock, key byte 0x5a), 0d, 0f, 10, 12, 14,
   1f, 20 (battery), 7f and 0x80-0x8f (TFT image data to external SPI flash at 0x6f0000). Opcode 14 (per-key
   table) erases the internal flash page on every 1 KiB boundary and writes the table to flash: streaming
-  it would wear the flash. Opcode 0b (music) sets a 22 x 6 cell grid live without flash writes (whether cells are freely addressable or column levels is not established), but only
-  on/off per cell with a firmware colour scheme selected by one byte (no RGB). No other live per-key
+  it would wear the flash. Opcode 0b (music) sets a 22 x 6 cell grid live without flash writes as 22 column
+  heights (bars filled from the bottom, not free cells), coloured by two firmware schemes selected by one byte
+  each (no RGB; resolved 2026-12-06, see "Music renderer resolved" below). No other live per-key
   colour path exists in the wireless dispatcher; per-key real-time RGB is a USB-only feature of this
   firmware. Conclusion: the Lighting Studio canvas cannot be shown on this keyboard over 2.4 GHz or
   Bluetooth without flash wear; at most a coarse on/off bar grid through opcode 0b.
@@ -316,8 +317,9 @@ not yet proven. All artifacts are local-only under `build/` (git-ignored), not c
   (`modules/peripherals/PeripheralModule.cpp:69`); a positive header ACK does not prove the colour stream was armed.
 - Flash-safe wireless candidate (w1): radio music opcode `0b` (2.4 GHz, frame header 0x81, byte-sum check) writes
   only RAM in its dispatcher (verified: no flash call in C:L7140-L7166) — 22 independent column heights 0..6, two
-  region colour selectors `c[3]`/`c[4]`, supersedable RAM timeout (30 ticks), no flash save at expiry. Full zero-write
-  proof blocked by the unrecovered colour renderer at 0x68a8. No BLE vendor-command input path was found (only 2.4 GHz).
+  region colour selectors `c[3]`/`c[4]`, supersedable RAM timeout (30 ticks), no flash save at expiry. The renderer
+  at 0x68a8 was resolved 2026-12-06 (section below): RAM only, but no free colours. No BLE vendor-command input path
+  was found (only 2.4 GHz).
 - DO-NOT-USE per frame (immediate flash writes or resets): opcodes 03,05,07,09,0d,10,12,14 (flash), and
   0f,1f,7f,80-8f,ab,ff (reset / SPI upload / unknown). Per-key `14` writes flash on every frame — not usable for live RGB.
 
@@ -327,11 +329,32 @@ and self-verified (28/28 valid, all targets even in-window Thumb, none at empty 
   count = byte[site+4]; offset table at site+5; target = ((site+5) + offset*2) & ~1.
 Resolved case counts incl. the two that matter: music renderer `0x68c6` (FUN_000068a8) = 12 schemes (targets
 0x68d8..0x6a16); RGBTX state dispatch `0x48ac` (FUN_000048a4) = 7 states (0x48ba..0x48e6). Script to feed these back
-into Ghidra for a clean re-decompile: `build/research/ghidra-scripts/SwitchFix.java` (written, NOT yet run).
+into Ghidra for a clean re-decompile: `build/research/ghidra-scripts/SwitchFix.java` (run 2026-12-06 read-only,
+18 functions, `switchfix_v109.c`; the decompiler still gives up at 0x68c6, "Too many branches", so the renderer
+was read from the listing instead: `ListRange.java` -> `build/research/ak35i-ghidra/list_68a8.txt`).
+
+### Music renderer resolved 2026-12-06 (static, from the Thumb listing 0x68a8..0x6c1e)
+Correction: the table holds 13 entries (count byte 12 = clamp, selectors >= 12 use entry 12), not 12 schemes.
+`FUN_000068a8(sel, x, y, dim)`: LED index = ROM byte[0x1514e + x*8 + (5-y)] (132 cells -> 107 distinct indices,
+max 124); it writes one byte into each of three 126-byte RAM planes at 0x200021e9 / +0x7e / +0xfc. Plane order
+R/G/B is INFERRED (scheme 1 then reads as the usual red/yellow/green level meter). Schemes (sel -> colour):
+0 black; 1 by row: red / yellow / green; 2 and 3 fixed per-row colour sequences (red, yellow, green, cyan, blue,
+magenta in two orders); 4 copies a RAM colour buffer (0x20001ed1, 0x20001f4f) owned by a firmware effect; 5 one
+colour from ROM table 0x15461 indexed by three running counters at 0x200001b0 (cycling hue); 6 white; 7 red;
+8 orange (ff,80,00); 9 yellow; 10 blue; 11 green; >= 12 writes nothing. If `dim` is set every channel is
+scaled by byte 0x20001557 (= `c[5]`) / 100 through the runtime divide at 0x1464c (shift-subtract udiv pattern).
+Caller 0x6be6: for each of 22 columns x 6 rows, row < height -> scheme `c[3]`, undimmed; otherwise scheme `c[4]`
+dimmed by `c[5]` percent (correction: the w1 note had the dim flag on the bar region). The periodic redraw
+0x6a54 (listing through 0x6c90, `list_6c40.txt`) runs every third tick only while byte 0x200000e8 == 2 and
+0x200000bb != 0; it also writes only RAM and ends by copying the three planes into 16-bit output buffers at
+0x20001878 / 0x2000199e / 0x20001ac4 (every store target is 0x2000xxxx; ROM is only read).
+Verdict: the whole `0b` path writes RAM only (no flash call, no store outside RAM). Not tested on hardware. It
+cannot show free per-key colours: per frame it gives 22 bar heights in one of 12 fixed schemes plus a dimmed
+background scheme. The Lighting Studio canvas cannot be mirrored over 2.4 GHz with this firmware; at best a
+two-colour bar graph (e.g. a coarse level or progress display).
 
 ### Next (needs a session, not started)
-1. Run `SwitchFix.java` -> clean decompile of the 28 switches; then read the 12 music schemes (0x68d8..) and the
-   7-state RGBTX machine (0x48ba..) for flash writes and real colour capability -> prove or reject the `0b` path.
+1. Read the 7-state RGBTX machine (0x48ba..) for the USB dropout cause.
 2. Analyse `decomp_devicedriver.c`: which 2.4 GHz/BT commands the vendor app actually sends (ground truth).
 3. Still blocked: BLE input path, exact timeout in seconds (core clock), ASUS HAL (encrypted package, see below).
 Never flash, never send trial commands to the keyboard.
