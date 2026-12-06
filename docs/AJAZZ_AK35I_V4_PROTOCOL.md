@@ -312,7 +312,8 @@ not yet proven. All artifacts are local-only under `build/` (git-ignored), not c
 - Dropout mechanism (f1/f2): RGB transaction state lives in struct RGBTX at RAM 0x200000b8. `FUN_00001be8` only
   accepts colour data when state==2 and the active byte !=0. A 2000-count timeout in `FUN_000048ec` resets exactly
   that state; a separate countdown clears the RGB enable. SysTick reload = 23999 (`0x00007F64`); core clock in Hz
-  unknown, so the timeout in seconds is Unknown. Root cause of the dropout: still Unknown.
+  unknown, so the timeout in seconds is Unknown. Root cause of the dropout: INFERRED 2026-12-06, see
+  "RGBTX state machine resolved" below.
 - Our driver sends the 8 colour chunks without checking the firmware accepted the 04 20 header
   (`modules/peripherals/PeripheralModule.cpp:69`); a positive header ACK does not prove the colour stream was armed.
 - Flash-safe wireless candidate (w1): radio music opcode `0b` (2.4 GHz, frame header 0x81, byte-sum check) writes
@@ -353,8 +354,39 @@ cannot show free per-key colours: per frame it gives 22 bar heights in one of 12
 background scheme. The Lighting Studio canvas cannot be mirrored over 2.4 GHz with this firmware; at best a
 two-colour bar graph (e.g. a coarse level or progress display).
 
+### RGBTX state machine resolved 2026-12-06 (static; listings `list_48a4.txt`, `list_40ac.txt`)
+OBSERVED: struct RGBTX at 0x200000b8: +1 state, +3 live flag, +6 flags, +0xc chunk count, +0xe timeout counter.
+Event byte 0x2000003c: bit0 = a SET report arrived (set by the USB path 0x1be8), bit1 = a GET was served (0x1efc).
+Both directions use ONE 64-byte buffer (0x200012f0+0x14): a GET returns that buffer, byte 3 = status.
+Main loop 0x48a4 dispatches on +1 (table count 7): 0 -> 0x4590 command; 1 -> 0x4358 per-key table read (F5);
+2 -> 0x41c8 (with +3 == 0: persistent table write, erases/writes flash; with +3 != 0, live: nothing);
+3 -> 0x40c2 completion; 4 -> 0x40ac; 5 -> 0x4026 (TFT/SPI data); 6 -> 0x3ed0 (clock 'Z'); >= 7 nothing.
+- 0x4590, phase 1 (bit0): byte0 must be 04 and the opcode accepted by 0x4430, then status 01 and +6 |= 0x11,
+  otherwise status FF and +6 = 0. Phase 2 runs only on a later main-loop pass after bit1 (host read the ACK) with
+  +6 bit 0x10: for `04 20` it sets state 2, +0xc = count, +3 = 1, unless byte 0x20000155 is 00 or 1D (then the
+  frame is silently not armed although the header got 01).
+- In state 2 with +3 != 0 the USB path itself applies each SET as 16 [LED,R,G,B] records into the output
+  buffers 0x20001878 / 0x2000199e / 0x20001ac4, with no content check; at count 0 it sets state 3.
+- 0x40c2 (state 3): a SET of `04 02` gets status 01, checksum in bytes 4..7 and +6 bit 0x10; ANY other SET gets
+  status FF and leaves the state at 3. State 3 ends only when bit1 and +6 bit 0x10 are both seen.
+- 0x48ec timeout: +0xe counts every call (every second scheduler pass); above 2000 it clears the buffer, the
+  event byte, the state and +9. Nothing in state 2 (live) or state 3 resets +0xe; 0x4590 and 0x41c8 do.
+INFERRED dropout mechanism (matches the hardware symptom "status 00 or FF for up to ~2 s, then recovers"):
+1. Status 00 = the GET came before the main loop handled the SET (the buffer still holds the host's zero byte).
+   Our driver re-reads 4 x 2 ms, then calls the frame busy and starts the next one with `04 20`.
+2. If that `04 20` overwrites a `04 02` the main loop has not handled yet, state 3 never sees `04 02`: every
+   following SET gets FF, and only the 2000-count timeout returns to state 0. With SysTick reload 23999 and a
+   48 MHz core (core clock NOT verified) one call per 1 ms gives 2 s, the observed length.
+3. A chunk SET that arrives after the header ACK but before phase 2 ran (state still 0) is parsed as a command:
+   FF, and that frame is lost (one frame, no hang).
+Host-side remedy candidates (no firmware change, not yet built or tested): never start a new transaction while
+the previous SET still reads 00 (wait for 01/FF with a bounded timeout instead); on FF answer to `04 20`, send
+`04 02` + GET once to close a hanging state 3; leave a few ms between the header ACK and the first chunk.
+Still unknown: the role of 0x20000155, of +9 (0x200000c1), and why the owner saw the keyboard's own scheme
+(the stuck state alone keeps the last frame).
+
 ### Next (needs a session, not started)
-1. Read the 7-state RGBTX machine (0x48ba..) for the USB dropout cause.
+1. Owner decision on the host-side remedies above; build behind a test with a fake transport, then hardware test.
 2. Analyse `decomp_devicedriver.c`: which 2.4 GHz/BT commands the vendor app actually sends (ground truth).
 3. Still blocked: BLE input path, exact timeout in seconds (core clock), ASUS HAL (encrypted package, see below).
 Never flash, never send trial commands to the keyboard.
