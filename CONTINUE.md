@@ -27,6 +27,10 @@ sections below it are history.
   one colour, 10-byte frame to register 0xE9E0 (`docs/AOC_AGON_LIGHTFX_PROTOCOL.md`). R77 adds an untested WinUSB
   driver (`Downloads\LightingStudio-local-r77.zip`); the first send happens only when the owner enables it in Untested
   hardware with G-Menu closed. Not run on the monitor. Decompiles are local only in `build/research/gmenu-ene/`.
+  Owner USB capture: G-Menu sends only "leave software mode", colour goes over DDC/CI (`SupUsbDDC:false`); the DDC
+  interface is firmware effects + two colours, no per-LED control (doc section "Display-cable path"). R78
+  (`Downloads\LightingStudio-local-r78.zip`): untested standalone devices are placed after the opt-in (R77 could not
+  place the AGON at all). Waiting for the owner's R78 test. OpenRGB #5046 (AG276QZD) has no solution either.
 - PawnIO 2.0.1 -> 2.2.0 upgrade stays marked untested (owner).
 
 ## Next session - state 2026-12-01 00:25
