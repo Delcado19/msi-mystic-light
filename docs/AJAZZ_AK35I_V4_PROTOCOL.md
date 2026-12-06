@@ -346,8 +346,8 @@ colour from ROM table 0x15461 indexed by three running counters at 0x200001b0 (c
 scaled by byte 0x20001557 (= `c[5]`) / 100 through the runtime divide at 0x1464c (shift-subtract udiv pattern).
 Caller 0x6be6: for each of 22 columns x 6 rows, row < height -> scheme `c[3]`, undimmed; otherwise scheme `c[4]`
 dimmed by `c[5]` percent (correction: the w1 note had the dim flag on the bar region). The periodic redraw
-0x6a54 (listing through 0x6c90, `list_6c40.txt`) runs every third tick only while byte 0x200000e8 == 2 and
-0x200000bb != 0; it also writes only RAM and ends by copying the three planes into 16-bit output buffers at
+0x6a54 (listing through 0x6c90, `list_6c40.txt`) runs every third tick only while byte 0x200000e8 == 2 (switch
+position) and 0x200000bb != 0 (RGBTX+3, the same live flag `04 20` sets; see RGBTX section); it also writes only RAM and ends by copying the three planes into 16-bit output buffers at
 0x20001878 / 0x2000199e / 0x20001ac4 (every store target is 0x2000xxxx; ROM is only read).
 Verdict: the whole `0b` path writes RAM only (no flash call, no store outside RAM). Not tested on hardware. It
 cannot show free per-key colours: per frame it gives 22 bar heights in one of 12 fixed schemes plus a dimmed
@@ -382,6 +382,14 @@ INFERRED dropout mechanism (matches the hardware symptom "status 00 or FF for up
 Host-side remedy candidates (no firmware change, not yet built or tested): never start a new transaction while
 the previous SET still reads 00 (wait for 01/FF with a bounded timeout instead); on FF answer to `04 20`, send
 `04 02` + GET once to close a hanging state 3; leave a few ms between the header ACK and the first chunk.
+Checked: `04 02` in state 0 is harmless (0x4430 returns 0 for 02 with no side effect -> status FF, no flash
+call). Note 0x4430 erases flash in phase 1 for 11, 13, 17, 23 and 27 (0x138e4) - never send those.
+Overlap with the music path: 0x6a54 is gated on 0x200000bb = RGBTX+3 (the live flag set by `04 20`) and on
+0x200000e8 == 2, and it writes the same output buffers as the USB live path. 0x200000e8 is the debounced
+position of a three-way hardware switch read from GPIO (0/1/2, code at decomp L2690-L2820); which position is
+wired/2.4 GHz/BT is NOT established. If wired use can have 0x200000e8 == 2, the music redraw would overwrite
+live colours every third tick - a candidate for the "own scheme" dropout, unproven.
+SysTick vector = 0x7f75; the chain to the 0x48ec caller (0x662 / 0xbd6) is not traced yet.
 Still unknown: the role of 0x20000155, of +9 (0x200000c1), and why the owner saw the keyboard's own scheme
 (the stuck state alone keeps the last frame).
 
