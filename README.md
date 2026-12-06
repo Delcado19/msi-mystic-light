@@ -54,8 +54,9 @@ is implemented and covered by software tests only.
 
 Profiles marked `"untested": true` were derived from other projects' data and never checked on
 real hardware. Lighting Studio does not detect such a device until you enable it in
-**File > Untested hardware...** and confirm a warning. Enabling it alone sends nothing; data is
-sent only once you attach parts to the device and output runs.
+**File > Untested hardware...** and confirm a warning. An untested board receives data only once
+you attach parts to it and output runs. An untested standalone device (mouse, keyboard, monitor) has
+no parts to attach: after the next hardware scan it is placed like a tested one and receives data.
 
 **Use untested profiles at your own risk.** Wrong data can disturb the lighting or, in the worst
 case, damage the lighting controller. The software is provided without warranty (see

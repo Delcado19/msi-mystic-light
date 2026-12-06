@@ -30,7 +30,8 @@ sections below it are history.
   Owner USB capture: G-Menu sends only "leave software mode", colour goes over DDC/CI (`SupUsbDDC:false`); the DDC
   interface is firmware effects + two colours, no per-LED control (doc section "Display-cable path"). R78
   (`Downloads\LightingStudio-local-r78.zip`): untested standalone devices are placed after the opt-in (R77 could not
-  place the AGON at all). Waiting for the owner's R78 test. OpenRGB #5046 (AG276QZD) has no solution either.
+  place the AGON at all). Waiting for the owner's R78 test. After R78, in no ZIP: the opt-in warning, README and
+  HARDWARE_MODULES say that untested standalone devices receive data once detected (boards still only after attaching). OpenRGB #5046 (AG276QZD) has no solution either.
 - PawnIO 2.0.1 -> 2.2.0 upgrade stays marked untested (owner).
 
 ## Next session - state 2026-12-01 00:25
@@ -243,12 +244,12 @@ B. A separate compatibility list (new doc, e.g. `docs/COMPATIBILITY.md`): manufa
    hand, so it cannot drift (to decide with the owner).
 
 Open, in the owner's priority order:
-000. CodeRabbit CLI 2026-12-03 over 6d2a9db..f1453db (3 findings): fixed, in no ZIP: spread Rain with a turned frame lost its
+000. CodeRabbit CLI 2026-12-03 over 6d2a9db..f1453db (3 findings): fixed, in R78: spread Rain with a turned frame lost its
    wrapped side copies (tile culling used the rotation the field does not have); a spread Firefly crossing an edge drew a
-   canvas-long glow streak (head and tail wrapped apart). Test `flowingParticlesWrapCleanly`, both parts red before.
+   canvas-long glow streak (head and tail wrapped apart). Test `flowingParticlesWrapCleanly`, both parts red before. In R78.
    Refuted: "upgrade leaves the Lenovo DLL and its service.json entry" - the installer deletes `modules` and rewrites
    `service.json` with the five modules. GPU picture tests ran on WARP only (GPU_TEST_HARDWARE not set).
-00. Owner report 2026-12-03, fixed locally, in no ZIP: with one output chosen in the preview scope, the other outputs'
+00. Owner report 2026-12-03, fixed, in R78 (not yet seen by the owner): with one output chosen in the preview scope, the other outputs'
    artwork dimmed but their LEDs kept a full white outline and a bright number. Now the outline fades to the artwork's
    .18 and dimmed LEDs show no number (also dimmed disconnected devices). Test `scopedPreviewDimsForeignLeds` (red
    before, green after), 23/23 CTest; not seen in the real window.
@@ -261,7 +262,7 @@ Open, in the owner's priority order:
    as fits into 640x400, centered; corner resize stays as it is (keeps the frame's ratio, Shift free, Alt from the
    center); "Fit whole image / Fill and crop" stays (matters only after a free Shift resize); saved projects keep their
    canvas-sized image frames unchanged (no schema change). Crop already shrinks the frame to the cut.
-   Built 2026-12-03, local, in no ZIP: `importImage` fits the frame to the image (each side at least 1); tests in
+   Built 2026-12-03, in R78 (not yet seen by the owner): `importImage` fits the frame to the image (each side at least 1); tests in
    `imageImportAndCrop` (landscape, portrait, 1x1, 4096x1), 23/23 CTest; not seen in the real window.
 1. CodeRabbit findings on PR #10: worked through 2026-11-30, see "After R53" for what is not fixed or deferred. Many
    threads were closed on 2026-11-30 (all 31). Not yet reviewed by CodeRabbit: the commits after 1d347cc

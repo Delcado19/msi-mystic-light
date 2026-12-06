@@ -90,8 +90,8 @@ UntestedHardwareDialog::UntestedHardwareDialog(const QVector<DeviceProfile>& pro
         QMessageBox box(QMessageBox::Warning,QString::fromUtf8("⚠️ WARNING"),
             "Enable hardware that was never tested?",QMessageBox::Yes|QMessageBox::No|QMessageBox::Cancel,this);
         box.setInformativeText("You are enabling:\n  "+names.join("\n  ")+"\n\n"
-            "These profiles were never checked on real hardware. Once you attach parts to such a device, Lighting Studio "
-            "sends it lighting data. Wrong data can disturb the lighting or damage the lighting controller.\n\n"
+            "These profiles were never checked on real hardware. A board receives lighting data once you attach parts "
+            "to it; a standalone device (mouse, keyboard, monitor) as soon as it is detected. Wrong data can disturb the lighting or damage the lighting controller.\n\n"
             "You use this at your own risk. The authors accept no liability for any damage.");
         box.setDefaultButton(QMessageBox::No); box.setEscapeButton(QMessageBox::Cancel);
         return box.exec()==QMessageBox::Yes;
