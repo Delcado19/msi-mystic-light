@@ -414,7 +414,13 @@ registers are set in FUN_000145fa (PLLCTRL 0x8002, CLKCFG 4), but their MHz valu
 ~2 s. Sonix product guide 2025 (owner-supplied PDF, 37 pages read; a catalogue, no register descriptions) lists
 SN32F297/298/299 as 256 KB flash, 32 KB RAM, system clock 32 kHz-48 MHz, internal 12 MHz RC + PLL; the Keil
 device page for SN32F298F says Cortex-M0, 48 MHz. Without the PLL (12 MHz) the hang would last ~8 s, so the
-PLL at the 48 MHz maximum is the only reading that fits; the PLLCTRL 0x8002 formula is still unread. Then: state-3 hang ends after ~2 s, and the keys fall back to the own scheme ~5 s (10,000 ticks) after
+PLL at the 48 MHz maximum is the only reading that fits.
+RESOLVED 2026-12-06 from the SN32F290 User Manual V1.8 (owner-supplied PDF; sections 2.2 SysTick and 3.2-3.3
+clock/SYS0 registers read): PLLCTRL 0x8002 = PLLEN, source IHRC 12 MHz, PSEL 0 (P = 2), MSEL 010 (M = 8) ->
+VCO 96 MHz, PLL out 48 MHz (the manual's recommended setting); CLKCFG 4 = PLL as system clock; AHBCP 0 = /1.
+FUN_00007f64 sets SYSTICK_CTRL 7 (core clock) and LOAD 0x5DBF = 23999 -> one tick = 24000 / 48 MHz = 0.5 ms.
+So, OBSERVED from the image plus the manual: state-3 hang timeout 4000 ticks = 2.0 s; live countdown
+50 x 200 ticks = 5.0 s (4.9-5.0 s depending on the phase of the 200-tick grid). Then: state-3 hang ends after ~2 s, and the keys fall back to the own scheme ~5 s (10,000 ticks) after
 the last accepted `04 20`.
 INFERRED cause of the owner's dropout (R55, 2026-11-30): the service streams every 33 ms even for a still
 picture (ServiceRuntime::tick), so the countdown only expires when output stops for ~5 s. That happens when the
