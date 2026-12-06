@@ -47,7 +47,7 @@ DeviceProfile DeviceProfile::fromJson(const QJsonObject& json)
     for (auto key = profile.match.begin(); key != profile.match.end(); ++key)
         if (!matchKeys.contains(key.key())) throw std::invalid_argument("Unknown match selector");
     const auto transport=profile.match.value("transport").toString("hid");
-    if(!QStringList{"hid","nvapi","pawnio"}.contains(transport)) throw std::invalid_argument("Unknown profile transport");
+    if(!QStringList{"hid","nvapi","pawnio","winusb"}.contains(transport)) throw std::invalid_argument("Unknown profile transport");
     integer(profile.match, "vendorId", 1, 65535);
     integer(profile.match, "productId", 1, 65535);
     if(transport!="hid") text(profile.match,"endpoint");

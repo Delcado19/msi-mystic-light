@@ -1,4 +1,5 @@
 #include "backends/AeroBackend.h"
+#include "backends/AgonLightFx.h"
 #include "backends/EneRamProtocol.h"
 #include "backends/PawnIoRam.h"
 #include "modules/ModuleRegistry.h"
@@ -159,9 +160,33 @@ private slots:
         QVERIFY(AeroBackend::validSignature({1,1,1,0})); QVERIFY(!AeroBackend::validSignature({0,1,1,0}));
 
     }
+    void agonLightFxProtocol() {
+        // docs/AOC_AGON_LIGHTFX_PROTOCOL.md: G-Menu's Type1 sequences, 100 ms after every register write.
+        QVector<QPair<quint32,QByteArray>> writes; QVector<int> sleeps; int failAt=-1;
+        AgonLightFx monitor([&](quint32 reg,const QByteArray& data){writes.append({reg,data});return writes.size()!=failAt;},[&](int ms){sleeps.append(ms);});
+        const auto bytes=[](std::initializer_list<int> values){QByteArray out;for(int v:values)out.append(char(v));return out;};
+        QVERIFY(monitor.enterSoftwareMode());
+        QCOMPARE(writes,(QVector<QPair<quint32,QByteArray>>{{0x0023,bytes({0})},{0xE021,bytes({0x10})},{0xE031,bytes({0x10})},{0xE02F,bytes({1})},{0xE03F,bytes({1})}}));
+        QCOMPARE(sleeps,QVector<int>(5,100));
+        writes.clear();QVERIFY(monitor.pushColor({0x11,0x22,0x33},0xBEEF));
+        QCOMPARE(writes,(QVector<QPair<quint32,QByteArray>>{{0xE9E0,bytes({0,0,3,3,0x11,0x22,0x33,0xEF,0xBE,0x8E})}}));
+        writes.clear();QVERIFY(monitor.leaveSoftwareMode());
+        QCOMPARE(writes,(QVector<QPair<quint32,QByteArray>>{{0xE021,bytes({0})},{0xE031,bytes({0})},{0xE02F,bytes({1})},{0xE03F,bytes({1})},{0x0023,bytes({4})}}));
+        writes.clear();failAt=2;QVERIFY(!monitor.enterSoftwareMode());QCOMPARE(writes.size(),2); // stops at the first failed write
+    }
+    void agonRunsAtTenFrames() {
+        ModuleRegistry modules;QString error;QVERIFY2(modules.load(AUX_MODULE_PATH,&error),qPrintable(error));
+        const auto profile=DeviceProfile::load(QString(PROFILE_DIR)+"/aoc-agon3-ag276qzd2.json");QVERIFY(profile.untested);
+        FakeHidDevice transport;QVERIFY(transport.open(1,1));
+        DeviceIdentity identity;identity.transport="winusb";identity.path=AgonLightFx::kEndpoint;identity.vendorId=0x05f6;identity.productId=0xac37;
+        auto driver=modules.create(identity,profile,transport,&error);QVERIFY2(driver,qPrintable(error));
+        QElapsedTimer timer;timer.start();quint8 value=0;
+        while(timer.elapsed()<1000){driver->driver().pushColors("AgonLightFx",{{++value,0,0}});std::this_thread::sleep_for(std::chrono::milliseconds(33));}
+        const auto sent=int(transport.sentReports.size());QVERIFY2(sent>=8 && sent<=12,qPrintable(QString::number(sent)));
+    }
     void moduleAndIdentity() {
         ModuleRegistry modules;QString error; QVERIFY2(modules.load(AUX_MODULE_PATH,&error),qPrintable(error));
-        for(const auto& name:QStringList{"gigabyte-aero-5080","xpg-ram-71","xpg-ram-73"}) {
+        for(const auto& name:QStringList{"gigabyte-aero-5080","xpg-ram-71","xpg-ram-73","aoc-agon3-ag276qzd2"}) {
             const auto profile=DeviceProfile::load(QString(PROFILE_DIR)+"/"+name+".json"); QVERIFY(modules.acceptsProfile(profile,&error));
             DeviceIdentity identity;identity.path=profile.match["endpoint"].toString();identity.transport=profile.match["transport"].toString();
             identity.vendorId=profile.match["vendorId"].toInt();identity.productId=profile.match["productId"].toInt();

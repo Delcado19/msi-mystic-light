@@ -5180,6 +5180,10 @@ void EditorTest::missingDeviceAssistantReadsOnly()
     QCOMPARE(classifyMissingDevice(byName("Lamp strip"),survey,{untested},hidden,{optIn}).finding,AssistantFinding::DynamicLighting);
     QCOMPARE(classifyMissingDevice(byName("ACME Unknown ctl"),survey,{untested},hidden,{optIn}).finding,AssistantFinding::Unknown);
     QCOMPARE(classifyMissingDevice(nullptr,survey,{untested},hidden,{}).finding,AssistantFinding::Unknown);
+    // A WinUSB profile matches the device Windows lists by its HID interface (AOC AGON, 2026-12-06).
+    auto winusb=channelProfile(); winusb.id="winusb"; winusb.untested=true;
+    winusb.match=QJsonObject{{"transport","winusb"},{"vendorId",0x3333},{"productId",0x4444}};
+    QCOMPARE(classifyMissingDevice(byName("ACME Unknown ctl"),survey,{winusb},hidden,{}).finding,AssistantFinding::Untested);
     QCOMPARE(classifyMissingDevice(nullptr,survey,{untested,board},hidden,{}).finding,AssistantFinding::Untested);
 
     QStringList read;

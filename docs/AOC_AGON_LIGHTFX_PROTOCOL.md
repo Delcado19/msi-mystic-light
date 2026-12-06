@@ -2,7 +2,8 @@
 
 Status: static analysis only (2026-12-06, owner GO). Nothing was sent to the monitor, G-Menu was not started and
 none of its DLLs was loaded. No vendor code is copied here; this describes the protocol in our own words.
-Lighting Studio does not support the monitor yet: it needs a WinUSB transport and an owner GO for the first send.
+Build R77 (2026-12-06) adds an untested driver (`src/backends/AgonLightFx.*`, profile `aoc-agon3-ag276qzd2`); it
+sends nothing until the owner enables the monitor in File > Untested hardware and assigns it. Never run on the monitor.
 
 Labels: **PROVEN** = read in the decompiled vendor code or in Windows; **INFERRED** = derived, not checked.
 
@@ -10,7 +11,7 @@ Labels: **PROVEN** = read in the decompiled vendor code or in Windows; **INFERRE
 
 - `C:\G-Menu` (owner's install): Electron front end, .NET back end in `resources\bin` (vendor "Zeasn").
 - `Zeasn.USB.ENE.Lib.dll` (.NET, obfuscated), decompiled with ilspycmd. Opaque predicates resolved from the
-  module constants (85 of 100 fields; the rest left as is). Read fully: `ENEWrapper`, `EcDEV`, `EcInitParam`,
+  module constants (85 of 100 automatically; the 3 left on the Type1 enter/leave path evaluated by hand). Read fully: `ENEWrapper`, `EcDEV`, `EcInitParam`,
   `ECBUS`, `light`, `TMain_ParameterSet`, `MNTLightEffect`, `AOCENE_05F6_Type`, `CUSBENE6K7750`, and in the
   light class: enter/leave software mode, the mode dispatcher, the three 10-byte frame builders, the two
   "Default"-only colour/effect writers, the tick writer, the write wrapper. Only summarised (assignments and
@@ -53,7 +54,8 @@ G-Menu's choice; whether the controller needs it is unknown.
    Mode 0 = full light (static), 1 = breathing, 11 = blink; the dispatcher always takes this path (its
    "software mode" check returns a constant true).
 3. **Tick** (G-Menu timer): 2 bytes GetTickCount low 16 bits to register 0xE9E7.
-4. **Leave software mode**: 0x0023 <- 0x04, then 0xE021 <- 0x00, 0xE031 <- 0x00, 0xE02F <- 0x01, 0xE03F <- 0x01.
+4. **Leave software mode**: 0xE021 <- 0x00, 0xE031 <- 0x00, 0xE02F <- 0x01, 0xE03F <- 0x01, then 0x0023 <- 0x04
+   (order corrected 2026-12-06 after resolving the remaining opaque predicates).
 
 Model name: 1 length byte at 0xE9F0, the ASCII name from 0xE9F1. Firmware version: 5 bytes from 0xB500, version
 = byte 4. (Type_7736 uses 0x2000_07F0/0x2000_07F1 and 0x2000_0700 instead.)
@@ -66,5 +68,7 @@ Model name: 1 length byte at 0xE9F0, the ASCII name from 0xE9F1. Firmware versio
 - Open before any send: whether `Ec_Init` changes the controller. For some chip families it runs "EcLoadTrimData",
   which writes; which branch the monitor's chip takes was not traced. Our own driver would skip `Ec_Init` and send
   only the app-level writes above; whether the monitor accepts that is unknown until tested.
-- Needed: a WinUSB transport (Lighting Studio is HID-only), a device profile, and an owner GO for the first
-  hardware send (the first test writes to the monitor).
+- G-Menu opens the interface exclusively (CreateFile share mode 0) and keeps it open while it runs; it was
+  running on the owner's PC on 2026-12-06. Lighting Studio does the same, so only one of them can drive the light.
+- R77 deviations from G-Menu, to be answered by the owner's first test: software mode is entered once on open,
+  not before every frame; no `Ec_Init`; no separate 0xE9E7 tick (the frame carries the tick); 10 frames/s.

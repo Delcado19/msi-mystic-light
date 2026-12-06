@@ -343,6 +343,17 @@ reporting Running after write acknowledgements alone. RAM identity and first-fra
 RGB bytes are logged per address. Matching readback proves register contents, not
 physical light output; later frames keep the normal write-only path.
 
+### AOC AGON3 monitor rear light (WinUSB, untested)
+
+Transport `winusb`, endpoint `winusb://05f6:ac37`: the ENE "Light FX" controller on interface MI_00 of the AOC
+AGON3 AG276QZD2 (protocol from a static G-Menu analysis, `AOC_AGON_LIGHTFX_PROTOCOL.md`, 2026-12-06). The
+profile is `untested`, so the editor detects it only after File > Untested hardware. Discovery lists Windows'
+device interfaces for the monitor's interface GUID and opens nothing; exactly one monitor is required. Opening
+takes the interface exclusively like G-Menu (it fails while G-Menu runs), enters software mode (five register
+writes, 100 ms apart), then sends one colour as a 10-byte frame to register 0xE9E0 at most 10 times a second.
+Closing the endpoint leaves software mode, which hands the light back to the monitor. Not done, unlike G-Menu:
+EneEc's `Ec_Init` (chip trim load) and re-entering software mode before every frame.
+
 ## Integrated component assignment contract
 
 A channel address with a nonempty componentId identifies its built-in component.

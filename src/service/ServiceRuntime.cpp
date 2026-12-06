@@ -102,7 +102,8 @@ int ServiceRuntime::retryDelay(int attempt) {
     constexpr int delays[]{1000,5000,15000,60000,300000};return delays[std::clamp(attempt,0,4)];
 }
 bool ServiceRuntime::missing(const QString& endpoint) const {
-    // RAM and GPU (pawnio://, nvapi://) never raise plug-in events, so they are always retried instead.
+    // RAM and GPU (pawnio://, nvapi://) never raise plug-in events, so they are always retried instead; so is the AGON
+    // monitor (winusb://), whose HID list entry is a different interface.
     return endpoint.startsWith("offline:") || (hid_ && !endpoint.contains("://") && !hid_->contains(endpoint.toLower()));
 }
 void ServiceRuntime::poll() {

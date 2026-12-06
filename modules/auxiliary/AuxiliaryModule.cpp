@@ -14,8 +14,10 @@ public:
         // Each RAM frame busy-waits about 10 ms in the kernel for the slow SMBus, so RAM runs at 15 frames per second (owner
         // decision 2026-11-30). The skipped frame stays with the session (framePending), so the last one always arrives.
         // Due times add up, because the host only calls every 33 ms plus the write.
-        if(channel.startsWith("XpgRam")) {
-            constexpr auto period=std::chrono::microseconds(1000000/15);
+        // AOC AGON Light FX: at most 10 frames per second, G-Menu's own pace (it waits 100 ms after every write);
+        // a faster rate was never tried on the monitor (docs/AOC_AGON_LIGHTFX_PROTOCOL.md).
+        if(channel.startsWith("XpgRam") || channel=="AgonLightFx") {
+            const auto period=std::chrono::microseconds(channel=="AgonLightFx" ? 1000000/10 : 1000000/15);
             const auto now=std::chrono::steady_clock::now();
             if((pending_=now<due_)) return true;
             due_=now-due_>period ? now+period : due_+period;
@@ -45,7 +47,10 @@ public:
             ram|=profile.id=="xpg-ram-"+suffix && transport=="pawnio" && channel.id=="XpgRam"+(suffix=="71" ? QString("1") : QString("2")) &&
                 profile.match.value("endpoint")=="pawnio://amd-piix4/0/0x"+suffix && profile.match.value("vendorId").toInt()==0x1022 &&
                 profile.match.value("productId").toInt()==0x790b && channel.fixedLeds==8 && channel.maxLeds==8;
-        if((!gpu && !ram) || !channel.direct || !channel.nativeModes.isEmpty() || (gpu && (channel.fixedLeds!=1 || channel.maxLeds!=1))) return reject();
+        const bool monitor=profile.id=="aoc-agon3-ag276qzd2" && transport=="winusb" && channel.id=="AgonLightFx" &&
+            profile.match.value("endpoint")=="winusb://05f6:ac37" && profile.match.value("vendorId").toInt()==0x05f6 &&
+            profile.match.value("productId").toInt()==0xac37 && channel.fixedLeds==1 && channel.maxLeds==1;
+        if((!gpu && !ram && !monitor) || !channel.direct || !channel.nativeModes.isEmpty() || (gpu && (channel.fixedLeds!=1 || channel.maxLeds!=1))) return reject();
         if(error) error->clear(); return true;
     }
     std::unique_ptr<IDriver> create(IHidDevice& transport,const DeviceProfile& profile) override {

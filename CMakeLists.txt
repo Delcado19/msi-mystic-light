@@ -76,9 +76,12 @@ set_target_properties(gigabyte_fusion2_module PROPERTIES
     LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/$<CONFIG>/modules"
     RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/$<CONFIG>/modules")
 
-add_library(lighting_backends src/backends/AuxiliaryHardware.cpp src/backends/PawnIoRam.cpp)
+add_library(lighting_backends src/backends/AuxiliaryHardware.cpp src/backends/PawnIoRam.cpp src/backends/AgonLightFx.cpp)
 target_include_directories(lighting_backends PUBLIC src)
 target_link_libraries(lighting_backends PUBLIC lighting_modules Qt6::Core)
+if(WIN32)
+    target_link_libraries(lighting_backends PRIVATE setupapi winusb) # AOC AGON Light FX (WinUSB)
+endif()
 # Every shipped component file is the built-in catalog (plan 2026-11-27 Task 4).
 file(GLOB shipped_components CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/components/*.json")
 foreach(component IN LISTS shipped_components)

@@ -68,6 +68,10 @@ AssistantClassification classifyMissingDevice(const SurveyDevice* device, const 
 {
     const auto fits=[&](const DeviceProfile& profile) {
         if(!device) return boardProfile(profile,survey);
+        // Non-HID profiles (AOC AGON Light FX on WinUSB) are reached over another interface of the same USB device,
+        // so the vendor and product ID decide; the HID list still shows the device by its HID interface.
+        if(profile.match.value("transport").toString("hid")!="hid")
+            return profile.match.value("vendorId").toInt()==device->vendorId && profile.match.value("productId").toInt()==device->productId;
         return std::any_of(device->interfaces.cbegin(),device->interfaces.cend(),[&](const SurveyInterface& item) { return profile.matches(identity(item,survey)); });
     };
     // A detected profile wins over an untested one; the same device can match several profiles.

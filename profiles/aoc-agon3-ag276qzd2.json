@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "id": "aoc-agon3-ag276qzd2",
+  "driverId": "lighting.auxiliary",
+  "name": "AOC AGON3 AG276QZD2 / rear light",
+  "untested": true,
+  "match": {
+    "transport": "winusb",
+    "endpoint": "winusb://05f6:ac37",
+    "vendorId": 1526,
+    "productId": 44087
+  },
+  "channels": [
+    {
+      "id": "AgonLightFx",
+      "maxLeds": 1,
+      "fixedLeds": 1,
+      "direct": true,
+      "nativeModes": [],
+      "address": {
+        "componentId": "monitor.agon3"
+      }
+    }
+  ]
+}
