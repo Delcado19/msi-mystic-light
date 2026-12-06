@@ -22,7 +22,10 @@ sections below it are history.
   `missingDeviceAssistantReadsOnly`, `reportDescriptor`; 24/24 CTest), delivered as
   `Downloads\LightingStudio-local-r75.zip` (GS-06-R75, also holds the AJAZZ fix 8d988a4); owner screenshot showed the usage-page filter
   hid the Razer Basilisk V3 -> R76 `Downloads\LightingStudio-local-r76.zip` lists every USB HID device,
-  not run on real devices. PawnIO
+  not run on real devices.
+- 2026-12-06: AOC AGON3 Light FX (05F6:AC37) statically analysed from G-Menu: ENE controller on WinUSB MI_00,
+  one colour, 10-byte frame to register 0xE9E0 (`docs/AOC_AGON_LIGHTFX_PROTOCOL.md`). Not supported yet: needs a
+  WinUSB transport and an owner GO for the first send. Decompiles are local only in `build/research/gmenu-ene/`. PawnIO
   2.0.1 -> 2.2.0 upgrade stays marked untested (owner).
 
 ## Next session - state 2026-12-01 00:25

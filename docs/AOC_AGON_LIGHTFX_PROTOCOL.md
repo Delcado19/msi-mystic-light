@@ -1,0 +1,70 @@
+# AOC AGON3 AG276QZD2 "Light FX" - protocol notes
+
+Status: static analysis only (2026-12-06, owner GO). Nothing was sent to the monitor, G-Menu was not started and
+none of its DLLs was loaded. No vendor code is copied here; this describes the protocol in our own words.
+Lighting Studio does not support the monitor yet: it needs a WinUSB transport and an owner GO for the first send.
+
+Labels: **PROVEN** = read in the decompiled vendor code or in Windows; **INFERRED** = derived, not checked.
+
+## Sources read
+
+- `C:\G-Menu` (owner's install): Electron front end, .NET back end in `resources\bin` (vendor "Zeasn").
+- `Zeasn.USB.ENE.Lib.dll` (.NET, obfuscated), decompiled with ilspycmd. Opaque predicates resolved from the
+  module constants (85 of 100 fields; the rest left as is). Read fully: `ENEWrapper`, `EcDEV`, `EcInitParam`,
+  `ECBUS`, `light`, `TMain_ParameterSet`, `MNTLightEffect`, `AOCENE_05F6_Type`, `CUSBENE6K7750`, and in the
+  light class: enter/leave software mode, the mode dispatcher, the three 10-byte frame builders, the two
+  "Default"-only colour/effect writers, the tick writer, the write wrapper. Only summarised (assignments and
+  writes): the brightness/speed writers and the per-mode fallbacks. Not read: the CS:GO game-state path (it
+  writes only to PID 0xAC42).
+- `resources\bin\lib\ENE\EneEc.dll` (the copy the .NET code imports; `resources\bin\EneEc.dll` differs and is
+  not used), decompiled with Ghidra 12.1.3 headless. Read: the exported `Ec_*` functions, the WinUSB register
+  read/write, the device-descriptor read, `Ec_Init` and its three helpers (one level deep).
+- Windows (read-only): `Get-PnpDevice`, registry `Device Parameters` of `USB\VID_05F6&PID_AC37&MI_00`.
+
+## Device and transport
+
+- PROVEN: the monitor is USB 05F6:AC37 with two interfaces. MI_00 "AGON3 AG276QZD2 Light FX Device" runs on
+  WinUSB, device interface GUID `{6987B675-8CBC-4BD3-A557-C627CEA223DC}`; MI_01 is a plain HID interface.
+- PROVEN: `EneEc.dll` opens WinUSB devices by two built-in interface GUIDs; the first is exactly the monitor's.
+  The controller is an ENE embedded controller ("6K7750" family); the API is register read/write.
+- PROVEN: G-Menu sorts ENE devices into three types: VID 0CF2 PID 7750 = "Default"; VID 05F6 with chip ID 0x7736
+  = "Type_7736"; any other VID 05F6 chip = "Type1". 0xAC37 is also in G-Menu's Type1 PID list. INFERRED: our
+  monitor is Type1 (its chip ID was not read).
+
+## Register access over WinUSB (PROVEN, EneEc.dll)
+
+| Operation | bmRequestType | bRequest | wValue | wIndex | Data |
+|---|---|---|---|---|---|
+| write registers | 0x40 (vendor, host to device) | 0x80 | register >> 16 | register & 0xFFFF | the bytes, max 4096 per transfer |
+| read registers | 0xC0 (vendor, device to host) | 0x81 | register >> 16 | register & 0xFFFF | the bytes |
+
+VID/PID are read with the standard GET_DESCRIPTOR (device, 18 bytes).
+
+## Type1 sequence used by G-Menu (PROVEN, .NET)
+
+Every write is followed by a 100 ms sleep in G-Menu (`Thread.Sleep(100)` in its write wrapper). INFERRED: this is
+G-Menu's choice; whether the controller needs it is unknown.
+
+1. **Enter software mode** (before every frame): register 0x0023 <- 0x00, then 0xE021 <- 0x10, 0xE031 <- 0x10,
+   0xE02F <- 0x01, 0xE03F <- 0x01 (one byte each).
+2. **Frame**: 10 bytes to register 0xE9E0:
+   `[0] mode, [1] rainbow (0/1), [2] brightness (clamped to 3), [3] speed, [4] R, [5] G, [6] B,
+   [7..8] Windows GetTickCount low 16 bits (little endian), [9] 0x8E`.
+   Mode 0 = full light (static), 1 = breathing, 11 = blink; the dispatcher always takes this path (its
+   "software mode" check returns a constant true).
+3. **Tick** (G-Menu timer): 2 bytes GetTickCount low 16 bits to register 0xE9E7.
+4. **Leave software mode**: 0x0023 <- 0x04, then 0xE021 <- 0x00, 0xE031 <- 0x00, 0xE02F <- 0x01, 0xE03F <- 0x01.
+
+Model name: 1 length byte at 0xE9F0, the ASCII name from 0xE9F1. Firmware version: 5 bytes from 0xB500, version
+= byte 4. (Type_7736 uses 0x2000_07F0/0x2000_07F1 and 0x2000_0700 instead.)
+
+## What this means for Lighting Studio (INFERRED)
+
+- One colour for the whole rear light: no per-LED data was found in any Type1 path.
+- Live output would mean repeating the 10-byte frame (mode 0, colour from the canvas). The achievable rate is
+  unknown: G-Menu sleeps 100 ms per write and re-enters software mode before every frame.
+- Open before any send: whether `Ec_Init` changes the controller. For some chip families it runs "EcLoadTrimData",
+  which writes; which branch the monitor's chip takes was not traced. Our own driver would skip `Ec_Init` and send
+  only the app-level writes above; whether the monitor accepts that is unknown until tested.
+- Needed: a WinUSB transport (Lighting Studio is HID-only), a device profile, and an owner GO for the first
+  hardware send (the first test writes to the monitor).
