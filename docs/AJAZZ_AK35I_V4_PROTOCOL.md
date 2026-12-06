@@ -398,6 +398,12 @@ no code taken): on an AULA S98Pro (SN32F290, 0C45:800A, FF13 command interface) 
 feature report, made the keyboard stop typing and answer as bootloader; `07 AA 55 00` brought it back. The same
 project saw every unknown payload echoed with payload byte 3 set to FF, and occasionally 00 when the read beat
 the firmware - the shared SET/GET buffer and the 00 = "not handled yet" state described above.
+Rest of sonix-rs and the SN32F290 User Manual V1.8 read completely (2026-12-06); nothing contradicts this
+document. Two additions. (1) The last word of the V1.09 image (0x3FFFC) is `55 55 AA AA`, the same word
+sonix-rs records for the AULA S98Pro stock image; that keyboard's ISP check reported security word 0x5A5A (CS1,
+manual 21.8.1: no SWD or writer read-out). Our keyboard's level is unknown and is not queried: reading it needs
+the bootloader. (2) Manual 21.1/24.2: flash program and erase stall the CPU (page erase 1-2 ms, word program
+10-20 us). The Direct RGB path (18/20/data/02) writes no flash, so this cannot explain the 2 s busy phases.
 Overlap with the music path: 0x6a54 is gated on 0x200000bb = RGBTX+3 (the live flag set by `04 20`) and on
 0x200000e8 == 2, and it writes the same output buffers as the USB live path. 0x200000e8 is the debounced
 position of a three-way hardware switch read from GPIO (0/1/2, code at decomp L2690-L2820). The owner reads the
