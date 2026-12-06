@@ -387,6 +387,12 @@ Not built: sending `04 02` on an FF header answer to close a hanging state 3, an
 first chunk.
 Checked: `04 02` in state 0 is harmless (0x4430 returns 0 for 02 with no side effect -> status FF, no flash
 call). Note 0x4430 erases flash in phase 1 for 11, 13, 17, 23 and 27 (0x138e4) - never send those.
+Bootloader entry (OBSERVED 2026-12-06): FUN_00001b42 compares report bytes 0..7 with `AA 42 89 5A FF 71 62 CC`
+(the "hfd" reboot of the GPL-3.0 tool github.com/SonixQMK/SonixFlasherC, read in full, no code taken); on a match
+it disables interrupts and jumps to the ROM bootloader (0x1FFF0301; ISP identity 0C45:7140 per that tool). Never
+send it. Our reports cannot form it: commands start with 04, data chunks with an LED ID <= 0x7B. The tool's
+"sonix" reboot word 5AA555AA does not occur in V1.09. The tool also lists SN32F29X as 256 KB in 256 pages, which
+matches the 1 KiB page erases seen above; it has no clock information.
 Overlap with the music path: 0x6a54 is gated on 0x200000bb = RGBTX+3 (the live flag set by `04 20`) and on
 0x200000e8 == 2, and it writes the same output buffers as the USB live path. 0x200000e8 is the debounced
 position of a three-way hardware switch read from GPIO (0/1/2, code at decomp L2690-L2820). The owner reads the
