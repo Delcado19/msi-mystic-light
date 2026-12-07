@@ -397,7 +397,7 @@ private slots:
     void patternAuthoringRegressions();
     void effectControls();
     void imageImportAndCrop();
-    void rotationGripBelowWhenTopUnreachable();
+    void rotationGripReachableOnTop();
     void animationPreview();
     void advancedEffects();
     void distinctiveParticleSources();
@@ -5607,10 +5607,11 @@ void EditorTest::effectControls()
     window.document().history()->setClean();
 }
 
-void EditorTest::rotationGripBelowWhenTopUnreachable()
+void EditorTest::rotationGripReachableOnTop()
 {
     // Owner report 2026-12-07: a portrait image fills the canvas height; in the fitted view its rotation grip lay in the
-    // header band, where the canvas takes no clicks. There the grip sits below the frame instead.
+    // header band, where the canvas took no clicks. The grip stays on top like everywhere else (a grip that moved below
+    // the frame confused the owner): the fitted view leaves room for it, and in the header band it takes clicks.
     QTemporaryDir directory; const auto source=directory.filePath("portrait.png");
     QImage pixels(830,1200,QImage::Format_RGB32); pixels.fill(Qt::darkCyan); QVERIFY(pixels.save(source));
     LightingDocument document(catalog()); const auto id=document.importImage(source);
@@ -5620,17 +5621,26 @@ void EditorTest::rotationGripBelowWhenTopUnreachable()
     QCOMPARE(document.previewComponentColors(1.5,document.state()),document.previewComponentColors(1.5));
     LightingCanvas canvas(document,LightingCanvas::Context::Effects); canvas.resize(1400,700); canvas.show(); QVERIFY(QTest::qWaitForWindowExposed(&canvas));
     canvas.fitToView(); canvas.select(id);
-    const auto centre=canvas.viewportPoint({320,200});
-    const auto top=canvas.viewportPoint({320,0})-QPointF(0,24), below=canvas.viewportPoint({320,400})+QPointF(0,24);
-    QVERIFY2(top.y()<48,qPrintable(QString::number(top.y()))); // the header band: no clicks there
-    const auto turn=[&](QPointF from) {
+    const auto turn=[&]() {
+        const auto& layer=document.state().layers[0];
+        const auto centre=canvas.viewportPoint(layer.center), from=canvas.viewportPoint({layer.center.x(),layer.center.y()-layer.extent.height()/2})-QPointF(0,24);
         const double r=QLineF(centre,from).length(); const auto to=centre+QPointF(r,0); // a quarter turn to the right side
         QTest::mousePress(&canvas,Qt::LeftButton,Qt::NoModifier,from.toPoint());
-        QTest::mouseMove(&canvas,(centre+QPointF(r*.7,(from.y()-centre.y())*.7)).toPoint());
+        QTest::mouseMove(&canvas,(centre+QPointF(r*.7,-r*.7)).toPoint());
         QTest::mouseMove(&canvas,to.toPoint()); QTest::mouseRelease(&canvas,Qt::LeftButton,Qt::NoModifier,to.toPoint());
-        return document.state().layers[0].rotation;
+        const double turned=document.state().layers[0].rotation;
+        document.edit("back",[](auto& state){ state.layers[0].rotation=0; }); canvas.select(id);
+        return std::pair{from.y(),turned};
     };
-    QVERIFY2(qAbs(turn(below))>45,"the grip below the frame turns the image");
+    const auto [fitted,first]=turn();
+    QVERIFY2(fitted>=48,qPrintable(QString::number(fitted))); // the fitted view keeps the grip out of the header band
+    QVERIFY2(qAbs(first)>45,qPrintable(QString::number(first)));
+    // Raised so far that the grip lies in the header band: still drawn there and still grabbed.
+    const double unit=canvas.viewportPoint({0,1}).y()-canvas.viewportPoint({0,0}).y();
+    document.edit("raise",[&](auto& state){ state.layers[0].center.ry()=200+(60-canvas.viewportPoint({0,0}).y())/unit; }); canvas.select(id);
+    const auto [header,second]=turn();
+    QVERIFY2(header<48 && header>12,qPrintable(QString::number(header)));
+    QVERIFY2(qAbs(second)>45,qPrintable(QString::number(second)));
 }
 
 void EditorTest::imageImportAndCrop()

@@ -143,7 +143,7 @@ private:
     QPair<QPointF,QPointF> rotationHandle() const;
     QPair<QPointF,QPointF> effectRotationGrip(const QTransform& transform,double height) const;
     QPair<QPointF,QPointF> groupRotationGrip(const QRectF& bounds) const;
-    bool gripReachable(QPointF point) const;
+    QRectF gripClip() const;
     QRectF componentBounds(const ComponentPlacement& placement) const;
     QRectF componentLabel(const ComponentPlacement& placement) const;
     QString componentLabelText(const ComponentPlacement& placement) const;

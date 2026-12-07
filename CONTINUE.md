@@ -37,9 +37,11 @@ sections below it are history.
   (owner, 830x1200 image + Lava Lamp): gestures left the GPU path and the canvas also rendered a full processor picture
   per paint. Now gestures stay on the GPU (LED colors from the uncommitted state); measured with `build/gpu-measure/drag.cpp`
   in a window (10 fans, RTX 5080): 198 -> 119-143 % of a core, noisy. Remaining: ~15 ms per paint for the foreground
-  (component photos, LED rings, handles), redrawn on every mouse move; not changed. Effects rotation grip moves below the
-  frame when the top grip lies in the header band (fitted view, full-height image), test `rotationGripBelowWhenTopUnreachable`
-  (red without the fix). Not seen in the owner's window.
+  (component photos, LED rings, handles), redrawn on every mouse move; not changed. R79 (`Downloads\LightingStudio-local-r79.zip`):
+  owner: drag/turn still very jerky; a grip that moves below the frame is confusing. After R79, in no ZIP: the rotation grip
+  always stays on top; the fitted Effects view leaves 85 px above the canvas and grips in the header band are drawn and take
+  clicks (test `rotationGripReachableOnTop`, red without the fit margin; the header-band click part was not run red).
+  Next: measure the drag with the owner's own project (path requested).
 
 ## Next session - state 2026-12-01 00:25
 

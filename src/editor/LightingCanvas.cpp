@@ -136,7 +136,8 @@ void LightingCanvas::fitToView()
         zoom_=1;
         for(int pass=0;pass<(context_==Context::Layout ? 8 : 1);++pass) {
             if(context_==Context::Layout)bounds=navigationBounds();
-            zoom_=std::clamp(std::min((width()-80)/bounds.width(),(height()-100)/bounds.height()),0.001,4.0);
+            // Effects leaves 85 px above the canvas: a full-height source keeps its rotation grip below the header band.
+            zoom_=std::clamp(std::min((width()-80)/bounds.width(),(height()-(context_==Context::Effects ? 170 : 100))/bounds.height()),0.001,4.0);
         }
         if(context_==Context::Layout)bounds=navigationBounds();
         pan_=context_==Context::Layout ? (QPointF(320,200)-bounds.center())*zoom_ : QPointF();
@@ -515,8 +516,10 @@ void LightingCanvas::paintCanvas(QPainter& painter, Part part)
             if(!bounds.isEmpty()) {
                 painter.setBrush(Qt::NoBrush);twoTone(painter,zoom_,selectionLine,1.5,[&]{painter.drawRect(bounds);});
                 const auto [top,rotation]=groupRotationGrip(bounds);
+                painter.save(); painter.setClipRect(gripClip());
                 twoTone(painter,zoom_,selectionLine,1.5,[&]{painter.drawLine(top,rotation);});
                 int grip=0;for(const auto point:{bounds.topLeft(),bounds.topRight(),bounds.bottomRight(),bounds.bottomLeft(),rotation}){drawGrip(painter,point,grip==4,!dragging_ && underMouse() && gripAt(canvasPoint(pointer_))==grip,zoom_);++grip;}
+                painter.restore();
             }
         }
         if (!maskTarget_ && selections().size()<=1) for (const auto& stored : document_.state().layers) if (stored.id==selected_ && !stored.container) {
@@ -540,10 +543,12 @@ void LightingCanvas::paintCanvas(QPainter& painter, Part part)
             }
             else if (!cropTool_ && drawingTool_==Tool::Move && hasGeometry(layer) && editable(layer.id)) {
                 const auto [top,rotation]=effectRotationGrip(transform,layer.extent.height());
+                painter.save(); painter.setClipRect(gripClip());
                 twoTone(painter,zoom_,selectionLine,1.5,[&]{painter.drawLine(top,rotation);});
                 int grip=0; for (auto point : {transform.map(bounds.topLeft()),transform.map(bounds.topRight()),transform.map(bounds.bottomRight()),transform.map(bounds.bottomLeft()),rotation}) {
                     drawGrip(painter,point,grip==4,!dragging_ && underMouse() && gripAt(canvasPoint(pointer_))==grip,zoom_); ++grip;
                 }
+                painter.restore();
             }
         }
         for(const auto& layer:document_.state().layers)if(layer.id!=selected_ && selections().contains(layer.id) && layer.effect!=EffectKind::Chase) {
@@ -864,23 +869,24 @@ QString LightingCanvas::componentLabelText(const ComponentPlacement& placement) 
         int(std::max(100.,componentBounds(placement).width()*zoom_)));
 }
 
-// Effects rotation grip {edge, grip}: 24 px beyond the top edge, or beyond the bottom edge when the top one cannot be
-// grabbed because it lies outside contentRect(), which takes no clicks: an image filling the canvas height in the fitted
-// view (owner report 2026-12-07). A running gesture keeps the side it started with, like rotationBelow() in Layout.
+// Effects rotation grip {edge, grip}: always 24 px above the top edge, like every other object (owner 2026-12-07: a grip
+// that moved below the frame when the top had no room was confusing). The fitted view leaves room for it, and in the
+// header band it is drawn and takes clicks (paintCanvas, mousePressEvent).
 QPair<QPointF,QPointF> LightingCanvas::effectRotationGrip(const QTransform& transform,double height) const
 {
     const double offset=24/(zoom_*std::max(1e-9,std::abs(height)));
-    const auto top=transform.map(QPointF(0,-.5-offset));
-    if(!(dragging_ ? rotationBelow_ : !gripReachable(top))) return {transform.map(QPointF(0,-.5)),top};
-    return {transform.map(QPointF(0,.5)),transform.map(QPointF(0,.5+offset))};
+    return {transform.map(QPointF(0,-.5)),transform.map(QPointF(0,-.5-offset))};
+}
+// Grips may reach into the header band above contentRect(); frames and everything else stay clipped to it.
+QRectF LightingCanvas::gripClip() const
+{
+    return QRectF(canvasPoint(contentRect().topLeft()-QPointF(0,contentRect().top())),canvasPoint(contentRect().bottomRight()));
 }
 QPair<QPointF,QPointF> LightingCanvas::groupRotationGrip(const QRectF& bounds) const
 {
-    const QPointF edge(bounds.center().x(),bounds.top()),top=edge-QPointF(0,24/zoom_);
-    if(!(dragging_ ? rotationBelow_ : !gripReachable(top))) return {edge,top};
-    return {QPointF(bounds.center().x(),bounds.bottom()),QPointF(bounds.center().x(),bounds.bottom()+24/zoom_)};
+    const QPointF edge(bounds.center().x(),bounds.top());
+    return {edge,edge-QPointF(0,24/zoom_)};
 }
-bool LightingCanvas::gripReachable(QPointF point) const { return contentRect().adjusted(0,6,0,-6).contains(viewportPoint(point)); }
 
 QPair<QPointF,QPointF> LightingCanvas::rotationHandle() const
 {
@@ -1214,11 +1220,10 @@ void LightingCanvas::mousePressEvent(QMouseEvent* event)
         if(!menu.isEmpty())menu.exec(event->globalPosition().toPoint());return;
     }
     if (event->button() != Qt::LeftButton) return;
-    if(!contentRect().contains(event->position())) return;
+    // The header band takes no clicks, except on a grip of the selected effect that reaches into it (owner 2026-12-07).
+    if(!contentRect().contains(event->position()) && !selectedHandleAt(canvasPoint(event->position()))) return;
     pointer_=event->position(); pointerModifiers_=event->modifiers();
     start_ = last_ = canvasPoint(event->position());
-    // The Effects rotation grip keeps the side it had at the press for the whole gesture (see effectRotationGrip).
-    if(context_==Context::Effects) { const auto g=gripPoints(); rotationBelow_=g.size()==5 && QLineF(g[4],(g[2]+g[3])/2).length()<QLineF(g[4],(g[0]+g[1])/2).length(); }
     if(cropTool_ && context_==Context::Effects && beginCrop(start_))return;
     snapGesture_=SnapGrid::load().enabled && !(event->modifiers() & Qt::AltModifier);
     if (context_==Context::Effects && !QRectF(QPointF(), LightingDocument::canvasSize()).contains(start_) && !selectedHandleAt(start_)) {
