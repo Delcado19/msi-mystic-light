@@ -86,7 +86,7 @@ Other hardware checks (no profile of their own):
 
 | Item | Status |
 |---|---|
-| PC powered off when the Kone (2E27) was plugged in, 2026-12-07 16:48 | cause unknown; Windows logged a regular power-off (winlogon/SYSTEM), no crash; the Kone has a HID System Control collection |
+| PC powered off when the Kone (2E27) was plugged in, 2026-12-07 16:48 | cause unknown. Vulcan unplugged 16:48:32, Kone into the same port; power-off began ~2 s later (winlogon/SYSTEM, code 0x500ff = power-button pattern), no crash. Power button not touched, Swarm not installed. The Kone has a HID System Control collection; whether it or our first write after hotplug sent the power usage is not known. A reboot with the Kone plugged in was fine |
 | Basilisk scroll-wheel failures (2026-11-30) | cause unknown; none during an 80 min pause of our output |
 | Both layers hidden in the running R53 project | cause unknown |
 | Synapse sets brightness 0 again on start, profile switch or resume | not measured (our 1 s refresh would mask it) |
