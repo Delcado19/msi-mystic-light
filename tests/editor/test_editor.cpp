@@ -386,6 +386,7 @@ private slots:
     void windowBackgroundResizes();
     void minimizedPreviewIdle();
     void cropImageEditorContract();
+    void savedPicturesFollowPixelEdits();
     void maskInspectorMakesScopeExplicit();
     void maskBrushPresetsAndEraser();
     void neutralContainerPreservesStandaloneSources();
@@ -1062,6 +1063,28 @@ void EditorTest::minimizedPreviewIdle()
     QSignalSpy portableFrames(&portable,&LightingWindow::previewFrameChanged);
     auto* portableTime=portable.findChild<QDoubleSpinBox*>("previewTime");portableTime->setValue(portableTime->value()+1.5);
     QCOMPARE(portableFrames.size(),1);
+}
+
+void EditorTest::savedPicturesFollowPixelEdits()
+{
+    // Saving reuses each picture's PNG bytes (owner measurement 2026-12-07); a changed image or mask must still be saved anew.
+    LightingDocument doc(catalog()); doc.addLayer(EffectKind::Image);
+    QImage image(40,30,QImage::Format_ARGB32); image.fill(Qt::blue);
+    doc.edit("Image fixture",[&](auto& state){ state.layers.last().image=image; });
+    QTemporaryDir dir; const auto first=dir.filePath("a.json"),second=dir.filePath("b.json");
+    doc.save(first,false);
+    doc.edit("Move",[](auto& state){ state.layers.last().center={100,80}; });
+    doc.save(second,false);
+    const auto imagePng=[](const QString& file) { QFile f(file); f.open(QIODevice::ReadOnly);
+        return QJsonDocument::fromJson(f.readAll()).object().value("layers").toArray().last().toObject().value("imagePng").toString(); };
+    QCOMPARE(imagePng(second),imagePng(first)); // moved, not changed
+    doc.edit("Pixel",[](auto& state){ state.layers.last().image.setPixel(3,4,qRgb(255,0,0)); state.layers.last().mask.scanLine(5)[6]=0; });
+    doc.save(second,false); QVERIFY(imagePng(second)!=imagePng(first));
+    LightingDocument loaded(catalog()); loaded.load(second);
+    QCOMPARE(QColor(loaded.state().layers.last().image.pixel(3,4)),QColor(Qt::red));
+    QCOMPARE(QColor(loaded.state().layers.last().image.pixel(5,5)),QColor(Qt::blue));
+    QCOMPARE(int(loaded.state().layers.last().mask.constScanLine(5)[6]),0);
+    QCOMPARE(int(loaded.state().layers.last().mask.constScanLine(5)[7]),255);
 }
 
 void EditorTest::cropImageEditorContract()

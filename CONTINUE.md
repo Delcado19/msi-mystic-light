@@ -53,7 +53,13 @@ sections below it are history.
   (src/EventProfiler.h, per-second busiest event deliveries). Harness run with it: GPU on gives 2 UpdateRequests per
   mouse move (58/s, ~6 ms each outside paint); canvas paint alone 17-18 ms per frame. Owner decision: images do not
   wrap at the canvas edge (drifting images still do). R80 (`Downloads\LightingStudio-local-r80.zip`) carries both plus
-  the grip and AGON size changes. Next: owner runs R80 with the switch, drags 15 s, sends the file.
+  the grip and AGON size changes (pushed da541de). Owner R80 profile (Desktop\drag-profile.txt, GPU on at t=89 s):
+  an unnamed QTimer took ~1000 ms per 1.3 s while dragging, GPU on or off: ServicePanel streams the edited project to
+  the installed service every 80 ms by saving it on the main thread, and every save re-encoded the 832x1248 photo as
+  PNG (335-385 ms per save measured with the owner's project). Fix 1 (owner GO): PNG bytes cached per picture by
+  QImage::cacheKey(); save of the owner's project 335 ms -> 11 ms after the first (test savedPicturesFollowPixelEdits,
+  red with a wrong key). R81 (`Downloads\LightingStudio-local-r81.zip`), not seen in the real app. Open: at t=97 s the
+  profile showed no QRhiWidget paint although GPU was on (CPU drawing?); the file round trip of the stream remains.
 
 ## Next session - state 2026-12-01 00:25
 

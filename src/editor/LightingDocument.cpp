@@ -7,6 +7,8 @@
 #include <QUndoCommand>
 #include <QSet>
 #include <QBuffer>
+#include <QCache>
+#include <QMutex>
 #include <QFile>
 #include <QCryptographicHash>
 #include <QDir>
@@ -1033,6 +1035,25 @@ QImage LightingDocument::cachedRender(double seconds,const QUuid& channel) const
     const auto result=render(state_,local,channel);frameCache_.insert(key,result);return result;
 }
 
+// PNG bytes of an image or mask, encoded once per picture. Owner measurement 2026-12-07: beside the installed service
+// every edit is streamed as a saved project every 80 ms on the main thread; re-encoding an 832x1248 photo made one save
+// take ~350 ms and dragging that photo stalled. cacheKey() changes whenever the picture's pixels change.
+static QByteArray encodedPng(const QImage& image, const char* error)
+{
+    static QMutex lock;
+    static QCache<qint64, QByteArray> cache(64 * 1024 * 1024); // cost in bytes
+    {
+        QMutexLocker locked(&lock);
+        if (const auto* hit = cache.object(image.cacheKey())) return *hit;
+    }
+    QByteArray png;
+    QBuffer buffer(&png); buffer.open(QIODevice::WriteOnly);
+    if (!image.save(&buffer, "PNG")) throw std::runtime_error(error);
+    QMutexLocker locked(&lock);
+    cache.insert(image.cacheKey(), new QByteArray(png), std::max<qsizetype>(1, png.size()));
+    return png;
+}
+
 void LightingDocument::save(const QString& fileName, bool markClean, const LightingState* state, QJsonArray* playbackDefinitions)
 {
     // Autosave must not persist an unaccepted picker preview.
@@ -1083,14 +1104,8 @@ void LightingDocument::save(const QString& fileName, bool markClean, const Light
         if (components.size() > 256) throw std::invalid_argument("A project file holds at most 256 components of its own. Remove one in the Component Editor before saving");
     }
     for (const auto& layer : saved.layers) {
-        QByteArray png;
-        QBuffer buffer(&png); buffer.open(QIODevice::WriteOnly);
-        if (!layer.mask.save(&buffer, "PNG")) throw std::runtime_error("Could not encode layer mask");
-        QByteArray imagePng;
-        if (!layer.image.isNull()) {
-            QBuffer imageBuffer(&imagePng); imageBuffer.open(QIODevice::WriteOnly);
-            if (!layer.image.save(&imageBuffer, "PNG")) throw std::runtime_error("Could not encode image");
-        }
+        const auto png = encodedPng(layer.mask, "Could not encode layer mask");
+        const auto imagePng = layer.image.isNull() ? QByteArray() : encodedPng(layer.image, "Could not encode image");
         QJsonObject advanced;
         for (const auto& parameter : advancedParameters()) if (parameter.schemaVersion<26 || (parameter.schemaVersion<=schema && schema>=26)) advanced.insert(parameter.id, layer.*(parameter.member));
         QJsonArray cycle;
