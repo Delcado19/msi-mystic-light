@@ -36,10 +36,14 @@ to add a device). No vendor RGB application is required for any of these:
 | --- | --- | --- |
 | `msi.gen1` | MSI MPG B850 EDGE TI WIFI (MS-7E62) JARGB headers | Yes |
 | `msi.gen1` | 75 further MSI boards of the same protocol family, only after opt-in (see below) | No |
+| `gigabyte.fusion2-usb` | 4 Gigabyte Fusion2 USB boards, only after opt-in | No |
 | auxiliary backends | MSI I/O shield, Gigabyte AERO OC (NVAPI), ADATA XPG RAM (via PawnIO) | Yes |
-| `lighting.peripherals` | Roccat Vulcan 100/120 Aimo, Roccat Kone Aimo, Razer Basilisk V3, SteelSeries Apex 3 | Not yet |
-| `asrock.polychrome-usb` | ASRock Polychrome USB motherboards (profile hidden, not shipped; see below) | Not yet |
-| `hp.omen30l` | HP Omen 30L | Not yet |
+| auxiliary backends | AOC AGON3 AG276QZD2 rear light (WinUSB, one color; close G-Menu), only after opt-in | Yes (owner, R78) |
+| `lighting.peripherals` | Roccat Vulcan 100/120 Aimo, Razer Basilisk V3 | Yes |
+| `lighting.peripherals` | AJAZZ AK35I V4 over the cable (Edit > Settings, experimental) | Yes |
+| `lighting.peripherals` | Roccat Kone Aimo, SteelSeries Apex 3 | No |
+| `hp.omen30l` | HP Omen 30L | No |
+| `asrock.polychrome-usb` | ASRock Polychrome USB (profile not shipped; see below) | No |
 
 Lighting Studio only supports devices that can play its effects live. Boards that only offer
 a fixed set of built-in effects are out of scope: their vendor software already covers that
@@ -61,8 +65,7 @@ no parts to attach: after the next hardware scan it is placed like a tested one 
 **Use untested profiles at your own risk.** Wrong data can disturb the lighting or, in the worst
 case, damage the lighting controller. The software is provided without warranty (see
 [LICENSE](LICENSE), GPL-2.0-or-later, sections 11 and 12), and the authors accept no liability for
-any damage. See [release notes](docs/RELEASE_NOTES_0.1.0.md)
-for the detailed, current qualification status and limits.
+any damage. The current per-device test status is kept in [`CONTINUE.md`](CONTINUE.md) ("Hardware status").
 
 ## Getting started
 
@@ -115,9 +118,8 @@ hardware-qualification log, which stays separate from automated CI.
 Use `python scripts/package_release.py --runtime <release-directory> --archive <zip-path>`
 to package the Windows build. The ZIP includes the portable editor, Windows
 service, installer, uninstaller, and the Qt and hidapi DLLs; the Microsoft Visual C++ x64 runtime is a
-prerequisite and is not in the ZIP. The script also writes
-a `.zip.sha256` sidecar. For local test builds, deliver both files in Downloads
-as `LightingStudio-local-r<revision>.zip` and `LightingStudio-local-r<revision>.zip.sha256`.
+prerequisite and is not in the ZIP. The script writes a `.zip.sha256` sidecar unless `--no-checksum` is given
+(local test builds: `Downloads\LightingStudio-local-r<revision>.zip`, `--folder LightingStudio-r<revision> --no-checksum`).
 See the [release notes](docs/RELEASE_NOTES_0.1.0.md) for the public release format.
 
 ## Documentation
@@ -140,7 +142,7 @@ in our own words; see the notice in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.m
 
 ## Related repos
 
-Part of a local repo cluster under `Software_Projects/`:
+Part of a local repo cluster under `Software_Projects/Lighting-Projects/`:
 
 - `../OpenRGB/OpenRGB` — our own OpenRGB fork with `MSIMysticLight290Controller`.
 - `../OpenRGB/OpenRGBResearch` — raw packet captures and analysis scripts.
