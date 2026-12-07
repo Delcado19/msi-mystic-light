@@ -47,8 +47,13 @@ sections below it are history.
   fitted grip sits at y=13 in the header band (turning there works, -30 degrees measured). Owner video IMG_7619 (preview
   and all devices stopped, GPU on): readout 11-14 fps, 10-11 ms, CPU 83-114 % while dragging, so live output is not the
   cause. Measured with play stopped (NOPLAY=1): GPU path exactly 30.0 fps at 15-18 ms, CPU path 45-52 fps. Guess, not
-  checked: the GPU surface presentation waits on vsync (twice per frame). Next (GO needed): time paint/render/present
-  per frame; owner check with GPU preview off in Settings.
+  checked: the GPU surface presentation waits on vsync (twice per frame). Owner video IMG_7621 (snapping, GPU, preview
+  and output off): 14-26 fps at 7.5-8.8 ms, CPU 94-138 %, once 53 fps; so most of each ~50 ms frame is outside the canvas
+  drawing and only in the real app (harness: 46-52 fps). Owner GO: measurement switch `LIGHTING_EVENT_PROFILE=<file>`
+  (src/EventProfiler.h, per-second busiest event deliveries). Harness run with it: GPU on gives 2 UpdateRequests per
+  mouse move (58/s, ~6 ms each outside paint); canvas paint alone 17-18 ms per frame. Owner decision: images do not
+  wrap at the canvas edge (drifting images still do). R80 (`Downloads\LightingStudio-local-r80.zip`) carries both plus
+  the grip and AGON size changes. Next: owner runs R80 with the switch, drags 15 s, sends the file.
 
 ## Next session - state 2026-12-01 00:25
 

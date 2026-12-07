@@ -108,6 +108,9 @@ bool canClipToFrame(EffectKind kind) { return isGradient(kind) || isParticle(kin
 // flow over the canvas in its own (unturned) coordinates and wrap seamlessly at its edges; the frame's rotation only
 // turns the fall direction. The others spread out from their center on a round 755 x 755 field (the canvas diagonal),
 // drawn once: wrapped copies of a turned field would leave gaps or overlap.
+// Owner 2026-12-07: an image that leaves the canvas ends at its edge instead of re-entering at the opposite one; that
+// suits effects, not photos. A drifting image still wraps, or it would travel away and never come back.
+static bool wrapsAround(const EffectLayer& layer) { return layer.effect!=EffectKind::Image || layer.driftX!=0 || layer.driftY!=0; }
 static bool spreads(const EffectLayer& layer) { return isParticle(layer.effect) && !layer.clipToFrame; }
 static bool flows(const EffectLayer& layer) { return spreads(layer) && (layer.effect==EffectKind::Rain || layer.effect==EffectKind::Fireflies); }
 static QSizeF spreadField(const EffectLayer& layer) { return flows(layer) ? QSizeF(LightingDocument::canvasSize()) : QSizeF(755,755); }
@@ -852,7 +855,7 @@ static QImage renderBaseEffect(const EffectLayer& source,double seconds,const QV
         } else for(int y=0;y<image.height();++y) { auto* row=reinterpret_cast<QRgb*>(image.scanLine(y)); for(int x=0;x<image.width();++x) if(outside(x,y)) row[x]=0; }
         return image;
     }
-    auto layer=source; layer.center={periodic(layer.center.x(),640),periodic(layer.center.y(),400)};
+    auto layer=source; if(wrapsAround(layer)) layer.center={periodic(layer.center.x(),640),periodic(layer.center.y(),400)};
     // Frame-clipped gradients need the same wrap-around tiling as other sources.
     if(layer.effect==EffectKind::StaticColor || (isGradient(layer.effect) && !layer.clipToFrame)) return renderClippedBaseEffect(layer,seconds,points);
     if(glows(layer)) return glowImage(layer,seconds,points);
@@ -870,6 +873,7 @@ static QImage renderBaseEffect(const EffectLayer& source,double seconds,const QV
     {QPainterPath frame; frame.addPolygon(geometry.map(QPolygonF(QRectF(-0.5,-0.5,1,1)))); frame.closeSubpath(); outsideFrame=outsideFrame.subtracted(frame);}
     for(const QPoint step:{QPoint(0,0),QPoint(-1,-1),QPoint(0,-1),QPoint(1,-1),QPoint(-1,0),QPoint(1,0),QPoint(-1,1),QPoint(0,1),QPoint(1,1)}) {
         if(!step.isNull() && spreads(layer) && !flows(layer)) continue; // drawn once, see spreads()
+        if(!step.isNull() && !wrapsAround(layer)) continue;
         const QPointF offset(step.x()*640,step.y()*400);
         if(!bounds.translated(offset).intersects(QRectF(QPointF(0,0),LightingDocument::canvasSize()))) continue;
         auto tile=layer; tile.center+=offset;
@@ -896,7 +900,9 @@ QTransform effectTransform(const EffectLayer& layer, double seconds)
     const double scale = 1 + layer.zoom/100 * std::sin(2*pi*seconds);
     QTransform transform;
     // Gradient drift moves the texture, not its geometry; handles and linked masks must agree with rendering.
-    transform.translate(periodic(layer.center.x() + (isGradient(layer.effect) ? 0 : layer.driftX*seconds),640),periodic(layer.center.y() + (isGradient(layer.effect) ? 0 : layer.driftY*seconds),400));
+    const QPointF moved(layer.center.x() + (isGradient(layer.effect) ? 0 : layer.driftX*seconds),layer.center.y() + (isGradient(layer.effect) ? 0 : layer.driftY*seconds));
+    const QPointF at=wrapsAround(layer) ? QPointF(periodic(moved.x(),640),periodic(moved.y(),400)) : moved;
+    transform.translate(at.x(),at.y());
     transform.rotate(std::remainder(layer.rotation + layer.spin*seconds, 360.0));
     transform.scale(layer.extent.width()*scale, layer.extent.height()*scale);
     return transform;
@@ -1059,7 +1065,8 @@ static EffectLayer evaluatedLayer(const EffectLayer& layer, double seconds)
     if(spreads(layer)) evaluated.extent = spreadField(layer);
     evaluated.extent *= scale;
     evaluated.zoom = 0;
-    if(!isGradient(layer.effect)) { evaluated.driftX = 0; evaluated.driftY = 0; }
+    // An image keeps its drift: wrapsAround() reads it; nothing else reads the drift of an evaluated image.
+    if(!isGradient(layer.effect) && layer.effect!=EffectKind::Image) { evaluated.driftX = 0; evaluated.driftY = 0; }
     // Evaluated geometry may be off-canvas or exceed editable bounds; only stored inputs are validated.
     evaluated.rotation = std::remainder(layer.rotation + layer.spin * seconds, 360.0);
     if (layer.cycleRate > 0) {

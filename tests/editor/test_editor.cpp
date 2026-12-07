@@ -2563,6 +2563,12 @@ void EditorTest::limitToFrameForParticles()
     const auto pictureImage=renderEffect(picture,1);
     QCOMPARE(renderEffect(cutPicture,1),pictureImage);
     QCOMPARE(qAlpha(pictureImage.pixel(230,200)),255); QCOMPARE(qAlpha(pictureImage.pixel(210,200)),0); // the filled photo (600 wide) is cut at its frame (220..420)
+    // Owner 2026-12-07: an image crossing the right edge ends there instead of re-entering on the left; its frame stays
+    // where it was moved. A drifting image still wraps, or it would leave the canvas for good.
+    auto edge=picture; edge.center={700,200}; // frame 600..800
+    const auto edgeImage=renderEffect(edge,1); QCOMPARE(qAlpha(edgeImage.pixel(620,200)),255); QCOMPARE(qAlpha(edgeImage.pixel(40,200)),0);
+    QCOMPARE(effectTransform(edge,1).map(QPointF(0,0)),QPointF(700,200));
+    edge.driftX=320; QCOMPARE(qAlpha(renderEffect(edge,2).pixel(40,200)),255); // 640 moved: back at 700, wrapped
     QVector<QPoint> points; for(int i=0;i<400;++i) points.append({(i*53)%640,(i*37)%400}); points.append({-1,-1});
     for(const auto& definition:effectDefinitions()) {
         const auto kind=definition.kind; if(!canClipToFrame(kind) || isGradient(kind)) continue;

@@ -21,6 +21,7 @@
 #include <QStandardPaths>
 #include <QLockFile>
 #include "editor/AppSession.h"
+#include "EventProfiler.h"
 #include "service/ServicePanel.h"
 #include "service/ServiceProtocol.h"
 #include <QAbstractNativeEventFilter>
@@ -62,7 +63,7 @@ public:
 
 int main(int argc, char** argv)
 {
-    QApplication app(argc, argv);
+    ProfilingApplication app(argc, argv); // LIGHTING_EVENT_PROFILE=<file> times event deliveries (EventProfiler.h)
     // Product name since 2026-11-18 (owner review): settings live in HKCU\Software\Lighting Studio\Editor
     // and session data in %LOCALAPPDATA%\Lighting Studio\Editor. Data under the old names
     // ("Delcado\MSI Mystic Light Standalone") is not migrated; the owner reinstalled.

@@ -461,6 +461,9 @@ cores; measured 198 -> 119-143 % of a core, the rest is the per-move redraw of c
 hardware preview is shown, when no graphics device is usable, or with more than 64 steps, 16 masks or 16 layer pictures (a trailing
 shape or particle layer needs seven). Settings > "Show performance in the status bar" shows frames per second, time per
 frame, processor load (100 % = one core) and whether the GPU preview is on; off by default.
+Measurement switch (2026-12-07): started with the environment variable `LIGHTING_EVENT_PROFILE=<file>`, the editor
+times every event its main thread handles and once a second appends the busiest ones to that file (top level adds up to
+the busy time; nested deliveries such as one widget's paint happen inside them). Without the variable nothing is recorded.
 
 ## Effects library and custom effects
 
@@ -853,7 +856,8 @@ older application versions; keep a backup when editing shared projects.
 
 Effect geometry and absolute-time drift wrap horizontally and vertically across
 the 640x400 canvas. Intersecting neighboring source copies are drawn before
-clipping, so partial shapes/images/particles reappear at the opposite edge.
+clipping, so partial shapes/particles reappear at the opposite edge. An image without drift
+ends at the canvas edge instead (owner 2026-12-07: wrapping suits effects, not photos); a drifting image still wraps.
 Linked masks use periodic inverse sampling with bilinear coverage; fixed masks
 stay in canvas coordinates. Wave distortion wraps its rows too. This is source
 behavior shared by preview and software output, not a canvas-only visual trick.
