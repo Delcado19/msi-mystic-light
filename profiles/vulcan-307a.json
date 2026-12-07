@@ -3,7 +3,7 @@
   "id": "vulcan-307a",
   "driverId": "lighting.peripherals",
   "name": "RoccatVulcan",
-  "hardwareStatus": {"status": "owner-confirmed", "evidence": "R58, owner keyboard (PID 307A)"},
+  "hardwareStatus": {"status": "owner-confirmed", "evidence": "dynamic effects seen 2026-12-07 on the installed build (PID 307A); also R58"},
   "match": {
     "vendorId": 7805,
     "productId": 12410,

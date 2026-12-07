@@ -53,7 +53,7 @@ change the profile, never this table):
 | ADATA XPG RAM / module 2 (`xpg-ram-73`) | `lighting.auxiliary` | owner-confirmed | colors, R59 |
 | AOC AGON3 AG276QZD2 / rear light (`aoc-agon3-ag276qzd2`, opt-in) | `lighting.auxiliary` | owner-confirmed | one color over USB with G-Menu closed, R78; opt-in kept |
 | RazerBasiliskV3 (`basilisk-0099`) | `lighting.peripherals` | owner-confirmed | R39, R58 |
-| RoccatVulcan (`vulcan-307a`) | `lighting.peripherals` | owner-confirmed | R58, owner keyboard (PID 307A) |
+| RoccatVulcan (`vulcan-307a`) | `lighting.peripherals` | owner-confirmed | dynamic effects seen 2026-12-07 on the installed build (PID 307A); also R58 |
 | SteelSeriesApex3 (`apex3-161a`) | `lighting.peripherals` | owner-confirmed | keyboard red seen 2026-10-20 (V1 build); brightness fix since then not verified on hardware |
 | AJAZZ AK35I V4 (`ajazz-ak35i-v4`) | `lighting.peripherals` | owner-confirmed | over the cable, R44 and 2026-12-07 |
 | RoccatKone (`kone-2e27`) | `lighting.peripherals` | owner-confirmed | red seen 2026-10-20 after usage-page fix (V1 build); not re-checked on current builds |
