@@ -78,6 +78,7 @@
 #include <QListWidget>
 #include <QTreeWidget>
 #include <QTreeView>
+#include <QAbstractItemView>
 #include <QWidgetAction>
 #include <QVBoxLayout>
 #include <QRegularExpression>
@@ -2620,8 +2621,19 @@ void LightingWindow::refresh()
     {
         const QSignalBlocker block(previewChannel_); const auto before=previewChannel_->currentData();
         previewChannel_->clear(); previewChannel_->addItem("Preview: All outputs",QUuid{});
-        for(const auto& assignment:document_.state().assignments) if(assignment.software)
-            previewChannel_->addItem("Preview: "+assignment.channelId+" / "+assignment.endpoint,assignment.id);
+        // Navigator names, not "channel / endpoint": the HID path is so long that every entry was cut to
+        // "R...111000030}" (owner screenshot 2026-12-07). The full path stays in the item tooltip.
+        for(const auto& assignment:document_.state().assignments) if(assignment.software) {
+            const auto& profile=assignmentProfile(document_.profiles(),assignment.profileId);
+            const bool device=profile.driverId=="lighting.peripherals" || profile.driverId=="lighting.auxiliary";
+            auto name=device ? profile.name : channelDisplayName(assignmentChannel(profile,assignment.channelId));
+            if(device && assignment.placements.size()==1)
+                for(const auto& placement:document_.state().placements) if(placement.id==assignment.placements[0]) name=document_.componentName(placement);
+            previewChannel_->addItem("Preview: "+name,assignment.id);
+            previewChannel_->setItemData(previewChannel_->count()-1,profile.name+" / "+assignment.channelId+"\n"+assignment.endpoint,Qt::ToolTipRole);
+        }
+        // The closed box stays 230 px wide; the open list is as wide as its longest name.
+        previewChannel_->view()->setMinimumWidth(previewChannel_->view()->sizeHintForColumn(0)+previewChannel_->view()->verticalScrollBar()->sizeHint().width()+8);
         const int index=previewChannel_->findData(before); previewChannel_->setCurrentIndex(index<0 ? 0 : index);
     }
     QSignalBlocker blockTree(layers_);

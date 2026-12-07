@@ -870,6 +870,8 @@ void EditorTest::channelScopesAndClocks()
     targets->item(0)->setCheckState(Qt::Checked);
     QTRY_COMPARE(window.document().state().layers[0].channelTargets,QVector<QUuid>{a.id});
     auto* preview=window.findChild<QComboBox*>("previewChannel"); QCOMPARE(preview->count(),2); preview->setCurrentIndex(1);
+    // Owner screenshot 2026-12-07: entries named by the endpoint path were cut to unreadable ends; the path is the tooltip.
+    QVERIFY(!preview->itemText(1).contains(a.endpoint)); QVERIFY(preview->itemData(1,Qt::ToolTipRole).toString().contains(a.endpoint));
     window.show();QVERIFY(QTest::qWaitForWindowExposed(&window));window.findChild<QAction*>("workspaceEffects")->trigger();
     auto* canvas=window.findChild<LightingCanvas*>("effectsCanvas");QTest::mouseClick(canvas,Qt::LeftButton,Qt::NoModifier,canvas->viewportPoint({320,200}).toPoint());QCOMPARE(preview->currentIndex(),1);
     window.findChild<QAction*>("splitHardwarePreview")->setChecked(true);
