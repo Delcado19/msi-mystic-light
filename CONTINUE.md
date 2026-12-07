@@ -30,7 +30,7 @@ sections below it are history.
   Owner USB capture: G-Menu sends only "leave software mode", colour goes over DDC/CI (`SupUsbDDC:false`); the DDC
   interface is firmware effects + two colours, no per-LED control (doc section "Display-cable path"). R78
   (`Downloads\LightingStudio-local-r78.zip`): untested standalone devices are placed after the opt-in (R77 could not
-  place the AGON at all). Owner R78 test 2026-12-07: colour changes on the monitor over USB (one colour for the ring, G-Menu closed); it first stayed absent because Windows had dropped the monitor's USB link until replugged. In no ZIP (cosmetic, waits for the next major build): category Monitors with the owner's photo `monitor_rgb_fv`, 12x10 housing, LED in the ring centre. After R78, in no ZIP: the opt-in warning, README and
+  place the AGON at all). Owner R78 test 2026-12-07: colour changes on the monitor over USB (one colour for the ring, G-Menu closed); it first stayed absent because Windows had dropped the monitor's USB link until replugged. In no ZIP (cosmetic, waits for the next major build): category Monitors with the owner's photo `monitor_rgb_fv`, 3x2.5 housing (was 12x10, owner: too large for one LED), LED in the ring centre. After R78, in no ZIP: the opt-in warning, README and
   HARDWARE_MODULES say that untested standalone devices receive data once detected (boards still only after attaching). OpenRGB #5046 (AG276QZD) has no solution either.
 - PawnIO 2.0.1 -> 2.2.0 upgrade stays marked untested (owner).
 - 2026-12-07 (in no ZIP, owner GO): preview list shows navigator names (97e4e4f, pushed). Image drag/turn was sluggish
@@ -44,8 +44,11 @@ sections below it are history.
   Pushed (0456595). Measured with the owner's project (`drag.cpp <project>`, copy, window 2500x1330, no hardware output):
   GPU drag/turn 43-45 fps, 145 % of a core, main thread 73 %, 11.5-12.3 ms drawing per frame (CPU path 46 fps,
   210 %). The owner's image fills the full canvas height (267x400) but Effects fit uses layoutBounds (358 high), so the
-  fitted grip sits at y=13 in the header band (turning there works, -30 degrees measured). Open: owner check with all
-  output paused (canvas vs. live output as the cause); then foreground caching or fit including source frames (GO).
+  fitted grip sits at y=13 in the header band (turning there works, -30 degrees measured). Owner video IMG_7619 (preview
+  and all devices stopped, GPU on): readout 11-14 fps, 10-11 ms, CPU 83-114 % while dragging, so live output is not the
+  cause. Measured with play stopped (NOPLAY=1): GPU path exactly 30.0 fps at 15-18 ms, CPU path 45-52 fps. Guess, not
+  checked: the GPU surface presentation waits on vsync (twice per frame). Next (GO needed): time paint/render/present
+  per frame; owner check with GPU preview off in Settings.
 
 ## Next session - state 2026-12-01 00:25
 
