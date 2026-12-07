@@ -2,8 +2,9 @@
 
 This is a static, facts-only profile change. The 75 additional profiles are
 **implemented, not hardware-tested**. The owner's existing MPG B850 EDGE TI WIFI
-profile is hardware-confirmed by the owner and preserved byte-for-byte from
-commit `7d45222`; it is not newly qualified by this task. No driver changed.
+profile is hardware-confirmed by the owner and unchanged since commit `7d45222`
+except for the `hardwareStatus` line added later; it is not newly qualified by
+this task. No driver changed.
 
 ## Sources and completeness
 
@@ -83,8 +84,8 @@ facts (`MSIMysticLight290Controller.cpp:15-32, 63-104, 221-258`;
   both source values in the CSV. ARGB/EZ fixedLeds remains unspecified.
 - The owner profile is an explicit exception to conflicting reference values.
   Its six original channels, labels, modes, limits and addresses are unchanged.
-  SHA-256 of the entire file from `7d45222`:
-  `006530a67238c10f4fec5a0b44ced81310dd37d075666369d51a6600bee1bf56`.
+  SHA-256 of the entire file (LF line ends), pinned in `tests/modules/test_modules.cpp`:
+  `6303616d2f6b2db3626633104ee6887faf4bc89eb2ccc3854d25ba07741ac9db`.
 - Other IOShield 11/10 disagreements remain omitted. An added IOShield must
   have exactly 11 LEDs at zone 4 and reuse `msi.ioshield`, without fixedLeds or
   a speculative per-LED area. Other integrated components do not reuse it.

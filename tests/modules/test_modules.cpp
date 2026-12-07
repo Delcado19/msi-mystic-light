@@ -38,7 +38,7 @@ private slots:
         QFile file(TEST_PROFILE_PATH);
         QVERIFY(file.open(QIODevice::ReadOnly));
         QCOMPARE(QCryptographicHash::hash(file.readAll().replace("\r\n", "\n"), QCryptographicHash::Sha256).toHex(),
-                 QByteArray("006530a67238c10f4fec5a0b44ced81310dd37d075666369d51a6600bee1bf56")); // 7d45222
+                 QByteArray("6303616d2f6b2db3626633104ee6887faf4bc89eb2ccc3854d25ba07741ac9db")); // 7d45222 + hardwareStatus line (bd9f7e0)
         const auto owner = profile();
         const QStringList ids{"JARGB1", "JARGB2", "JARGB3", "EZConnector", "IOShield", "JRGB1"};
         const int zones[]{0, 1, 2, 3, 4, 9};
