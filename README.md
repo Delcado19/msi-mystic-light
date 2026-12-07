@@ -124,20 +124,28 @@ See the [release notes](docs/RELEASE_NOTES_0.1.0.md) for the public release form
 
 ## Documentation
 
-**Editor & hardware**
+Current state and open checks: [`CONTINUE.md`](CONTINUE.md). Every file in `docs/` is listed here
+(`tests/docs/test_docs_consistency.py` enforces it).
+
+**Editor, output and service**
 - [`docs/LIGHTING_EDITOR.md`](docs/LIGHTING_EDITOR.md) — editor controls, navigation and identity.
-- [`docs/HARDWARE_MODULES.md`](docs/HARDWARE_MODULES.md) — driver plugin contract and profile schema.
 - [`docs/OUTPUT_SESSION.md`](docs/OUTPUT_SESSION.md) / [`docs/WINDOWS_SERVICE.md`](docs/WINDOWS_SERVICE.md) — output scheduling and the background service.
 - [`docs/EFFECT_BACKLOG.md`](docs/EFFECT_BACKLOG.md) — implemented and planned effects.
-- [`docs/HARDWARE_SUPPORT_STRATEGY.md`](docs/HARDWARE_SUPPORT_STRATEGY.md) — policy for adding new hardware.
-- [`docs/HP_OMEN_MIGRATION.md`](docs/HP_OMEN_MIGRATION.md) — first independent (non-OpenRGB-derived) driver module.
-- [`docs/hardware-inventory/README.md`](docs/hardware-inventory/README.md) — OpenRGB/SignalRGB device inventory used to plan new modules.
+- [`docs/VENDOR_SUITE_COEXISTENCE.md`](docs/VENDOR_SUITE_COEXISTENCE.md) — running next to vendor suites.
+- [`docs/ANALYSIS_ASSISTANT_PLAN.md`](docs/ANALYSIS_ASSISTANT_PLAN.md) — missing-hardware assistant.
+- [`docs/RELEASE_NOTES_0.1.0.md`](docs/RELEASE_NOTES_0.1.0.md) — release notes.
 
-**Vendor-protocol research** (no vendor code included — behavior is described in our own words)
-- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — MSI Mystic Light's own architecture (service, DLLs).
-- [`docs/NETWORK_PROTOCOL.md`](docs/NETWORK_PROTOCOL.md) — MSI Mystic Light's local network interfaces (dead or not RGB).
-- [`docs/MB_800_HID_PROTOCOL.md`](docs/MB_800_HID_PROTOCOL.md) — the "800-series" mainboard USB HID protocol.
-- [`docs/SIGNALRGB_REPOSITORY_RESEARCH.md`](docs/SIGNALRGB_REPOSITORY_RESEARCH.md), [`docs/SIGNALRGB_TOPIC_RESEARCH.md`](docs/SIGNALRGB_TOPIC_RESEARCH.md), [`docs/SIGNALFORGE_EDITOR_RESEARCH.md`](docs/SIGNALFORGE_EDITOR_RESEARCH.md) — public SignalRGB research used for comparison and editor design.
+**Hardware**
+- [`docs/HARDWARE_MODULES.md`](docs/HARDWARE_MODULES.md) — driver modules, profile schema, per-module status.
+- [`docs/HARDWARE_SUPPORT_STRATEGY.md`](docs/HARDWARE_SUPPORT_STRATEGY.md) — policy for adding new hardware.
+- Protocols of built drivers: [`MB_800_HID_PROTOCOL`](docs/MB_800_HID_PROTOCOL.md) (MSI boards),
+  [`JARGB2_TOPOLOGY_TEST`](docs/JARGB2_TOPOLOGY_TEST.md), [`AJAZZ_AK35I_V4_PROTOCOL`](docs/AJAZZ_AK35I_V4_PROTOCOL.md),
+  [`AOC_AGON_LIGHTFX_PROTOCOL`](docs/AOC_AGON_LIGHTFX_PROTOCOL.md), [`GIGABYTE_FUSION2_USB`](docs/GIGABYTE_FUSION2_USB.md),
+  [`HP_OMEN_MIGRATION`](docs/HP_OMEN_MIGRATION.md).
+- [`docs/hardware-inventory/README.md`](docs/hardware-inventory/README.md) — generated OpenRGB/SignalRGB inventory (reference data).
+
+**Archive** — [`docs/archive/`](docs/archive/): finished research (MSI vendor software, RAM/PawnIO access, OpenRGB and
+SignalRGB studies, other board vendors, ASUS Aura). Historical, not maintained; never a source of current state.
 
 ## Related repos
 

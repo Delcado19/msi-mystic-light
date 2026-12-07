@@ -8,7 +8,7 @@ owner's MPG B850 EDGE TI WIFI (MS-7E62). Driver: `msi.gen1` (`HARDWARE_MODULES.m
 | Item | Status |
 |---|---|
 | 0x50 record layout, 0x51 per-LED report, arming via Advanced (9) | owner-confirmed on MS-7E62 |
-| Zone indices of MS-7E62 | confirmed by MSI's catalog (`ONLINE_DATA_CATALOG.md`) |
+| Zone indices of MS-7E62 | confirmed by MSI's catalog (`archive/ONLINE_DATA_CATALOG.md`) |
 | IO shield (JPIPE1) per-LED | not tried (needs a GO); treated as one color |
 | IO shield LED count (SignalRGB says 11) | not checked |
 | Gen2 detection (0x90+port) on these headers | not investigated; LED discovery reports Unknown |

@@ -8,7 +8,7 @@
 // reimplementation of that protocol, written by reading OpenRGB's source
 // (not copied from it), cross-checked against SignalRGB's
 // Asrock_Motherboard_Controller.js plugin (same byte layout at the per-LED
-// streaming level; see docs/OPENRGB_HARDWARE_PORT_PLAN.md), and modified to
+// streaming level; see docs/archive/OPENRGB_HARDWARE_PORT_PLAN.md), and modified to
 // this codebase's own style and IHidDevice abstraction; kept under
 // GPL-2.0-or-later as a derivative work of GPL-licensed protocol logic, per
 // GPLv2 Sections 1/2(a).
@@ -22,7 +22,7 @@
 // Scope deliberately narrower than upstream: only the single-color
 // whole-zone "native mode" path is implemented. RGSwap color-order config
 // and the combined multi-zone per-LED "Direct"/Chroma streaming mode are
-// not implemented (see docs/OPENRGB_HARDWARE_PORT_PLAN.md: Direct needs a
+// not implemented (see docs/archive/OPENRGB_HARDWARE_PORT_PLAN.md: Direct needs a
 // cross-channel combined-buffer design this driver does not have, and its
 // flash-persistence behavior under continuous real-time updates is
 // unverified). Color-channel order is fixed non-swapped (G, R, B at offsets

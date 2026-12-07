@@ -1,7 +1,10 @@
 # RAM access on Windows - research (2026-10-24)
 
+> **Archived research.** Historical; not maintained and not authoritative. Current state: `../../CONTINUE.md`,
+> `../HARDWARE_MODULES.md`. Do not build on a claim here without checking the code and the source.
+
 Decision (owner 2026-10-24): direct PawnIO (installed PawnIOLib plus the signed AMD SMBus module), no OpenRGB and no
-helper process. Built and owner-confirmed on the XPG modules (`HARDWARE_MODULES.md`). The alternatives below were
+helper process. Built and owner-confirmed on the XPG modules (`../HARDWARE_MODULES.md`). The alternatives below were
 examined statically and rejected; nothing was installed, invoked or written.
 
 | Candidate | Finding | Verdict |

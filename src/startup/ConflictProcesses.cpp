@@ -220,7 +220,7 @@ public:
         return {};
     }
 };
-// Mystic_Light_Service restarts LEDKeeper2.exe through Task Scheduler (docs/ARCHITECTURE.md;
+// Mystic_Light_Service restarts LEDKeeper2.exe through Task Scheduler (docs/archive/ARCHITECTURE.md;
 // owner test 2026-11-14: after stopping the service a killed LEDKeeper2 stayed gone). Stop the
 // service for this session only; its start type is unchanged, so MSI Center returns after reboot.
 // Last ControlService failure of the detached stop worker; 0 = none (yet).

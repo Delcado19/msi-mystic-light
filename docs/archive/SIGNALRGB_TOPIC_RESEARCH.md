@@ -1,5 +1,8 @@
 # SignalRGB GitHub topic triage
 
+> **Archived research.** Historical; not maintained and not authoritative. Current state: `../../CONTINUE.md`,
+> `../HARDWARE_MODULES.md`. Do not build on a claim here without checking the code and the source.
+
 Reviewed 2026-10-23. The topic page returned HTTP 429; the public GitHub
 repository search API (`q=topic:signalrgb`, up to 100 results) supplied the
 inventory. This is a relevance triage, not a complete source/security audit.

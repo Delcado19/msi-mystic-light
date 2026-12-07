@@ -5,7 +5,7 @@ Owner policy (2026-10-30, extended 2026-12-02/03). Inventory and candidates: `ha
 ## Rules
 
 - Own driver modules. OpenRGB and SignalRGB are references, never required apps or servers; an OpenRGB SDK bridge needs
-  a separate decision (`OPENRGB_SDK_CLIENT_RESEARCH.md`).
+  a separate decision (`archive/OPENRGB_SDK_CLIENT_RESEARCH.md`).
 - One module per protocol family; profiles hold identity and parameters, components hold geometry. No DLL per product,
   no monolith. Platform-specific transports behind interfaces (`CLAUDE.md`).
 - Only devices that play our effects live (2026-12-02). Built-in-effects-only hardware is out of scope.

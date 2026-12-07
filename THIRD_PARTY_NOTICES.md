@@ -49,7 +49,7 @@ of OpenRGB's GPL-2.0-or-later `PolychromeUSBController`/
 `RGBController_ASRockPolychromeUSB` whole-zone write protocol, written by
 reading OpenRGB's source (not copied from it) and cross-checked against
 SignalRGB's `Asrock_Motherboard_Controller.js` plugin; see
-docs/OPENRGB_HARDWARE_PORT_PLAN.md for the comparison and the deliberately
+docs/archive/OPENRGB_HARDWARE_PORT_PLAN.md for the comparison and the deliberately
 narrowed scope (no RGSwap color-order config, no combined-buffer per-LED
 Direct/Chroma streaming). Source comments retain provenance.
 

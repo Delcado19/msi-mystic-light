@@ -1,5 +1,8 @@
 # SignalRGB repository research (2026-10-23)
 
+> **Archived research.** Historical; not maintained and not authoritative. Current state: `../../CONTINUE.md`,
+> `../HARDWARE_MODULES.md`. Do not build on a claim here without checking the code and the source.
+
 Source and documentation study of gitlab.com/signalrgb (16 public projects; main repo `signal-plugins`, beta
 `9511979f`). Nothing installed or executed.
 
@@ -9,7 +12,7 @@ Source and documentation study of gitlab.com/signalrgb (16 public projects; main
   size, image), JavaScript device plugins (VID/PID, Validate, Initialize/Render/Shutdown, competing process names) and
   repository add-ons (`signalrgb://addon/install`). User components override bundled ones by `ProductName`.
 - Our component catalog took over the idea with stable IDs; 193 SignalRGB-derived `hardware.*` component files ship in
-  `components/` (`HARDWARE_MODULES.md`).
+  `components/` (`../HARDWARE_MODULES.md`).
 - Upstream data is not always valid: beta `JONSBO_ZB240_DUAL.json` declares 52 LEDs with 53 mappings. An importer must
   validate counts, ranges and IDs and never truncate.
 - No LICENSE file and no license metadata in the plugin repo (search result, not a legal ruling).

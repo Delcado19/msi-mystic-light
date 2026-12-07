@@ -16,6 +16,12 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # Documentation and inventory checks (tests/docs): broken doc links, unindexed docs, unmarked archive files,
+      # module table vs shipped modules. Runs first because it needs no build.
+      - name: Docs tests
+        shell: pwsh
+        run: python -m unittest discover -s tests/docs -p "test_*.py"
+
       # Pinned to the version the local build (build/aurora-build.cmd) uses, so CI
       # exercises the same Qt release as a developer machine. No 'arch' pin and no
       # msvc-dev-cmd step: the default CMake generator on windows-latest is the

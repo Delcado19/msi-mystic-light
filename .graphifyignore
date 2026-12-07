@@ -1,0 +1,15 @@
+# Code-only knowledge graph (owner decision 2026-12-07): prose goes stale and must not answer graph queries.
+# Current state lives in CONTINUE.md and docs/; read those files directly.
+*.md
+*.txt
+*.csv
+*.json
+*.yml
+*.yaml
+*.html
+docs/
+.remember/
+.claude/
+build/
+third_party/
+graphify-out/

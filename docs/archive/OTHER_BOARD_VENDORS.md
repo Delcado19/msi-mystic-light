@@ -1,5 +1,8 @@
 # Other motherboard vendors and controller families
 
+> **Archived research.** Historical; not maintained and not authoritative. Current state: `../../CONTINUE.md`,
+> `../HARDWARE_MODULES.md`. Do not build on a claim here without checking the code and the source.
+
 Codex analysis of 2026-12-01 (OpenRGB `c1274327`, SignalRGB 2.5.86 plugins read only), merged 2026-12-04 **without
 maintainer review**: check each claim against its source before building on it. No hardware was touched.
 
@@ -30,7 +33,7 @@ plugins are facts-only evidence, never executed or copied.
 
 ## Interpretation and safety contract
 
-This document continues the existing [motherboard inventory](hardware-inventory/MOTHERBOARD_COVERAGE.md). Exact source board strings and individual source anchors are retained in [motherboards-all.csv](hardware-inventory/motherboards-all.csv); those records are an index, not automatically valid profiles. Marketing/controller names, USB manufacturer strings and controller firmware model strings do not establish SMBIOS BaseBoardManufacturer/BaseBoardProduct. Unknown means not established, never zero or safe. `other: none` describes the inspected snapshot only.
+This document continues the existing [motherboard inventory](../hardware-inventory/MOTHERBOARD_COVERAGE.md). Exact source board strings and individual source anchors are retained in [motherboards-all.csv](../hardware-inventory/motherboards-all.csv); those records are an index, not automatically valid profiles. Marketing/controller names, USB manufacturer strings and controller firmware model strings do not establish SMBIOS BaseBoardManufacturer/BaseBoardProduct. Unknown means not established, never zero or safe. `other: none` describes the inspected snapshot only.
 
 Adoption of all source-supported motherboards was decided on 2026-11-30. It does not authorize persistent writes or generic matching. Every future profile requires VID/PID and evidence for exact SMBIOS manufacturer/model. Missing evidence means no profile. Capacity disagreements select the smaller capacity only for an otherwise identical channel. Presence, zone, address, color-order or report-layout disagreements omit the affected channel and retain both source references. Unknown mappings also remain omitted.
 
@@ -272,7 +275,7 @@ Gen2 topology path sends scan opcodes base 38 + deltas 4/5/0/1, waits 700 ms/hea
 
 Named conflicts include channel topology and calibration, not just capacity. SignalRGB 5711's named boards expose 58/59/62 while OpenRGB can describe more channels; omit unmatched channels. OpenRGB's three layout declarations absent from its active pointer list are not deployable boards (`GigabyteFusion2USB_Devices.cpp:2410,4006,6268`, existing inventory evidence). Generic layouts and ForceAllZonesActive do not authorize unknown hardware.
 
-Risk: persistent teardown, calibration writes, reset/init side effects, unknown exact SMBIOS match, firmware-specific multi-controller layouts. Electrical/current limit and concrete damage mechanism Unknown. Effort medium/high: one HID family, bounded hardware-info/calibration reads, per-board reconciliation and explicit transition scheduling. Verdict **needs read-back**; hardware-info queries must be post-selection, persistence/calibration/reset/scans omitted. The module `gigabyte.fusion2-usb` was merged on 2026-12-04 within these limits (`GIGABYTE_FUSION2_USB.md`).
+Risk: persistent teardown, calibration writes, reset/init side effects, unknown exact SMBIOS match, firmware-specific multi-controller layouts. Electrical/current limit and concrete damage mechanism Unknown. Effort medium/high: one HID family, bounded hardware-info/calibration reads, per-board reconciliation and explicit transition scheduling. Verdict **needs read-back**; hardware-info queries must be post-selection, persistence/calibration/reset/scans omitted. The module `gigabyte.fusion2-usb` was merged on 2026-12-04 within these limits (`../GIGABYTE_FUSION2_USB.md`).
 ## MSI HID 112 / 162 / 185 / 761 and disabled 290 — needs read-back
 
 OpenRGB: `Controllers/MSIMotherboardController/`, including its four controller subdirectories and shared `MSIMotherboardCommon.h`; GPL-2.0-or-later headers. SignalRGB 2.5.86: seven motherboard plugins under `Plugins/MSI/`, facts only, no supplied license. Exact registration/model strings, VID/PID pairs, zone declarations, capacities and per-row source anchors are retained in the model register below. VID is 1462 or 0DB0, not interchangeable; 0076 is a shared PID, not a family identifier. Full SMBIOS manufacturer for each HID registration is **Unknown**: the detector reads boardModel via DMI, but USB VID, a prefixed display name and HID manufacturer are not SMBIOS manufacturer evidence. The three manufacturer strings in the separate MSIRGB SuperIO detector do not establish them for every HID board.

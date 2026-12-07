@@ -1,8 +1,11 @@
 # OpenRGB SDK client - research (2026-10-29)
 
+> **Archived research.** Historical; not maintained and not authoritative. Current state: `../../CONTINUE.md`,
+> `../HARDWARE_MODULES.md`. Do not build on a claim here without checking the code and the source.
+
 Source study of OpenRGB master `aac7e551` (GPL-2.0-or-later); nothing installed, started or connected. The 2026-10-29
 idea "on Linux, become an OpenRGB SDK client" was replaced on 2026-10-30 by the owner policy of own driver modules
-(`HARDWARE_SUPPORT_STRATEGY.md`); an SDK bridge needs a separate decision. Linux plan: CONTINUE item E.
+(`../HARDWARE_SUPPORT_STRATEGY.md`); an SDK bridge needs a separate decision. Linux plan: CONTINUE item E.
 
 ## Status
 

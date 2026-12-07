@@ -1,5 +1,8 @@
 # ASUS Aura USB motherboards
 
+> **Archived research.** Historical; not maintained and not authoritative. Current state: `../../CONTINUE.md`,
+> `../HARDWARE_MODULES.md`. Do not build on a claim here without checking the code and the source.
+
 > Status: written by Codex (2026-12-01), merged 2026-12-04 without maintainer review. Verify every claim against its source before building on it.
 
 | Item | Status |
@@ -7,7 +10,7 @@
 | ASUS Aura USB module or profile | not built |
 | Addressable (0B05:1867/1872/18A3/18A5), mainboard (18F3/1939/19AF), newer mainboard (1AA6/1BED) | needs read-back; no profile |
 | Flash/save/commit (EC 3F 55), shutdown bank, calibration writes | never implement |
-| Armoury Crate MB HAL COM calls | not usable (controller search writes to SMBus; `ANALYSIS_ASSISTANT_PLAN.md`) |
+| Armoury Crate MB HAL COM calls | not usable (controller search writes to SMBus; `../ANALYSIS_ASSISTANT_PLAN.md`) |
 
 ## Analysis status and correction of the aborted record
 

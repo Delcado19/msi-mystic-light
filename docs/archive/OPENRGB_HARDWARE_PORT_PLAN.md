@@ -1,7 +1,10 @@
 # OpenRGB/SignalRGB motherboard controllers - port status
 
+> **Archived research.** Historical; not maintained and not authoritative. Current state: `../../CONTINUE.md`,
+> `../HARDWARE_MODULES.md`. Do not build on a claim here without checking the code and the source.
+
 Started 2026-10-29 from the 22 OpenRGB controllers with `DEVICE_TYPE_MOTHERBOARD` (master `aac7e551`). Policy:
-`HARDWARE_SUPPORT_STRATEGY.md`. OpenRGB is GPL-2.0-or-later like this project; SignalRGB plugins are used as facts only
+`../HARDWARE_SUPPORT_STRATEGY.md`. OpenRGB is GPL-2.0-or-later like this project; SignalRGB plugins are used as facts only
 (no license found).
 
 ## Status per controller
@@ -10,8 +13,8 @@ Started 2026-10-29 from the 22 OpenRGB controllers with `DEVICE_TYPE_MOTHERBOARD
 |---|---|---|
 | MSIMotherboard 761 path (`0DB0:0076`) | HID 0x50/0x51 | `msi.gen1`: MS-7E62 owner-confirmed, 75 more boards opt-in from the SignalRGB board table |
 | MSIMotherboard 112/162/185 | HID, family picked by a 0x52 read-back probe | not ported (needs a PID-to-family table); 162-byte PIDs in CONTINUE as candidates |
-| HPOmen30L | HID | ported, not tested (`HP_OMEN_MIGRATION.md`) |
-| GigabyteRGBFusion2USB | HID | ported, not tested (`GIGABYTE_FUSION2_USB.md`) |
+| HPOmen30L | HID | ported, not tested (`../HP_OMEN_MIGRATION.md`) |
+| GigabyteRGBFusion2USB | HID | ported, not tested (`../GIGABYTE_FUSION2_USB.md`) |
 | AsusAuraUSB (mainboard) | HID | researched (`ASUS_AURA_USB.md`), not ported |
 | ASRockPolychromeUSB | HID out/in | native modes ported, profile not shipped (no live path) |
 | LenovoMotherboard | HID | ported 2026-10-29, removed 2026-12-02 (zones not addressable, OpenRGB #2999) |

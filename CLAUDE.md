@@ -19,5 +19,14 @@ Rules:
 - If graphify-out/wiki/index.md exists, use it for broad navigation instead of raw source browsing.
 - Read graphify-out/GRAPH_REPORT.md only for broad architecture review or when query/path/explain do not surface enough context.
 - After modifying code, run `graphify update .` to keep the graph current (AST-only, no API cost).
-- `graphify update` re-reads code only. Nodes from Markdown files stay as of the last full (LLM) run, so check doc answers
-  against the files themselves.
+- The graph is code only (owner 2026-12-07, `.graphifyignore`): no Markdown, data or archive. Never run a full LLM
+  `/graphify` pass that adds docs back. For project state read `CONTINUE.md` and `docs/` directly.
+
+## Documentation (owner rule 2026-12-07)
+
+- Current truth: `CONTINUE.md`, `README.md`, `docs/*.md`. Finished research goes to `docs/archive/` with the
+  "Archived research" marker and is never a source of current state.
+- A commit that changes a device's test status, a module, a profile's driver or user-visible behavior updates
+  CONTINUE.md and the affected doc in the same commit. Wrong statements are deleted, not left with a correction note.
+- `python -m unittest discover -s tests/docs -p "test_*.py"` must pass (also in CI): links, README doc index,
+  archive markers, module table vs `modules/*/module.json`.

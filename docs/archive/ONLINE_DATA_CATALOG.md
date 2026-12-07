@@ -1,5 +1,8 @@
 # `Mystic Light Online Data.dat` - MSI's board zone catalog
 
+> **Archived research.** Historical; not maintained and not authoritative. Current state: `../../CONTINUE.md`,
+> `../HARDWARE_MODULES.md`. Do not build on a claim here without checking the code and the source.
+
 Research note (static, read-only). `MLModule.dll` `CLEDParser.GetListData()` loads this file through `SyncData.DataBase`
 as MSI's own per-board zone catalog, with a hard-coded fallback when it is missing. The decrypted catalog is MSI content
 and is not committed.

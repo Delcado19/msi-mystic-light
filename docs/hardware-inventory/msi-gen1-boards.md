@@ -30,7 +30,7 @@ commit `7d45222`; it is not newly qualified by this task. No driver changed.
   Detector: `3b69222a9feab72fa7e6b397d25db45d4e11066ffea5dd2007bb9c079d763ed0`.
   Common header: `c5eeacd3fa4f4160a298b815e537c72c1639a6f99a9b8075dd20d4097d4e00b7`.
 - Repository reading: `HARDWARE_SUPPORT_STRATEGY.md`,
-  `OPENRGB_HARDWARE_PORT_PLAN.md`, `HARDWARE_MODULES.md`,
+  `../archive/OPENRGB_HARDWARE_PORT_PLAN.md`, `HARDWARE_MODULES.md`,
   `MB_800_HID_PROTOCOL.md`, the prior B850 profile, `MsiModule.cpp`,
   `HardwareDiscovery.cpp`, `DeviceProfile.cpp`, and this inventory's README.
   The old plan's estimate and unpatched probe description differ from the

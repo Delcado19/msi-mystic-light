@@ -378,7 +378,7 @@ remain deliberate qualification work. No finite physical board total can be
 inferred for an open-ended DMI/firmware detector.
 
 Mandatory project inputs read for the analysis: `docs/HARDWARE_SUPPORT_STRATEGY.md`,
-`docs/OPENRGB_HARDWARE_PORT_PLAN.md`, `docs/HARDWARE_MODULES.md`,
+`docs/archive/OPENRGB_HARDWARE_PORT_PLAN.md`, `docs/HARDWARE_MODULES.md`,
 `src/modules/IDriverModule.h`, `src/hid/IHidDevice.h`,
 `src/discovery/HardwareDiscovery.cpp`, the six `modules/` implementations and
 metadata, profiles and module tests. Existing handoff/inventory documents were

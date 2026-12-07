@@ -1,5 +1,8 @@
 # Motherboard source model register
 
+> **Archived research.** Historical; not maintained and not authoritative. Current state: `../../CONTINUE.md`,
+> `../HARDWARE_MODULES.md`. Do not build on a claim here without checking the code and the source.
+
 > Status: written by Codex (2026-12-01), merged 2026-12-04 without maintainer review. Verify every claim against its source before building on it.
 
 Companion to [OTHER_BOARD_VENDORS.md](OTHER_BOARD_VENDORS.md). Analysis only. Existing implementation status: **implemented, not hardware-tested**.

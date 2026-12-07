@@ -1,8 +1,11 @@
 # MSI Mystic Light (vendor software) - architecture
 
+> **Archived research.** Historical; not maintained and not authoritative. Current state: `../../CONTINUE.md`,
+> `../HARDWARE_MODULES.md`. Do not build on a claim here without checking the code and the source.
+
 Research note on MSI's Mystic Light / MSI Center, not on Lighting Studio. Static analysis only (ILSpy, .NET 4.8,
-2026-10-17); decompiled sources are not part of this repository. Lighting Studio's own structure: `HARDWARE_MODULES.md`,
-`WINDOWS_SERVICE.md`, `OUTPUT_SESSION.md`.
+2026-10-17); decompiled sources are not part of this repository. Lighting Studio's own structure: `../HARDWARE_MODULES.md`,
+`../WINDOWS_SERVICE.md`, `../OUTPUT_SESSION.md`.
 
 ## Result
 
@@ -27,4 +30,4 @@ Research note on MSI's Mystic Light / MSI Center, not on Lighting Studio. Static
 | `Lib\MsiHid_GameSync.dll` | native generic HID access |
 | `API_Mystic Light.dll` | MSI Center plugin, loaded in-process by `MSI.CentralServer.exe` |
 
-800-series mainboard protocol: `MB_800_HID_PROTOCOL.md`.
+800-series mainboard protocol: `../MB_800_HID_PROTOCOL.md`.

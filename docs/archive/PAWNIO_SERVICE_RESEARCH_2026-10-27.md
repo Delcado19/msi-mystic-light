@@ -1,7 +1,10 @@
 # PawnIO in the service - research (2026-10-27)
 
+> **Archived research.** Historical; not maintained and not authoritative. Current state: `../../CONTINUE.md`,
+> `../HARDWARE_MODULES.md`. Do not build on a claim here without checking the code and the source.
+
 Static research (sources, installed driver, Ghidra on `PawnIO.sys`). Result built: the LocalSystem service owns the
-PawnIO handles (`WINDOWS_SERVICE.md`); a separate PawnIO-only broker was not built.
+PawnIO handles (`../WINDOWS_SERVICE.md`); a separate PawnIO-only broker was not built.
 
 ## Facts
 
