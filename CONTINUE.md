@@ -30,7 +30,7 @@ sections below it are history.
   Owner USB capture: G-Menu sends only "leave software mode", colour goes over DDC/CI (`SupUsbDDC:false`); the DDC
   interface is firmware effects + two colours, no per-LED control (doc section "Display-cable path"). R78
   (`Downloads\LightingStudio-local-r78.zip`): untested standalone devices are placed after the opt-in (R77 could not
-  place the AGON at all). Waiting for the owner's R78 test. After R78, in no ZIP: the opt-in warning, README and
+  place the AGON at all). Owner R78 test 2026-12-07: colour changes on the monitor over USB (one colour for the ring, G-Menu closed); it first stayed absent because Windows had dropped the monitor's USB link until replugged. In no ZIP (cosmetic, waits for the next major build): category Monitors with the owner's photo `monitor_rgb_fv`, 12x10 housing, LED in the ring centre. After R78, in no ZIP: the opt-in warning, README and
   HARDWARE_MODULES say that untested standalone devices receive data once detected (boards still only after attaching). OpenRGB #5046 (AG276QZD) has no solution either.
 - PawnIO 2.0.1 -> 2.2.0 upgrade stays marked untested (owner).
 

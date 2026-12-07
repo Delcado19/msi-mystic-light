@@ -3399,6 +3399,9 @@ void EditorTest::productPhotosByCategory()
     // Pumps (owner photo 2026-11-28); the Glacier stays an AiO with its own photo.
     const auto pump=image(byName("Corsair Hydro X XD5 RGB Pump/Reservoir Combo")); QVERIFY(!pump.isNull());
     QVERIFY(image(parts.value("phanteks.glacier-one-360m25g2"))!=pump);
+    // AOC AGON3 rear ring (owner photo 2026-12-07): its one LED sits in the ring centre of a 12x10 monitor housing.
+    const auto agon=parts.value("monitor.agon3"); QVERIFY(!image(agon).isNull());
+    QCOMPARE(hardwareArtworkCategory(agon),QString("Monitors")); QCOMPARE(hardwareBodyBounds(agon).size(),QSizeF(12,10));
     QVERIFY(image(cpu)!=image(gpu)); // each water block has its own photo
     QVERIFY(image(gpu)!=image(byName("Gigabyte RTX 5080 AERO OC / logo")));
     // Mainboards get the mainboard photo; the MSI I/O shield part keeps its I/O shield photo.

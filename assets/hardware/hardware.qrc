@@ -34,5 +34,6 @@
     <file>photos/ssd_cooler_fv.png</file>
     <file>photos/gaming_chair_fv.png</file>
     <file>photos/water_pump_fv.png</file>
+    <file>photos/monitor_rgb_fv.png</file>
   </qresource>
 </RCC>

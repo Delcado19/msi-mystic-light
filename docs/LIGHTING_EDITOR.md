@@ -1245,7 +1245,7 @@ category has one: fans, strips, cables, RAM, graphics cards, keyboards, mice, Ai
 (120/240/360 by name), motherboards (`mainboard_fv`; the MSI I/O shield part keeps
 `io_shield_rgb_fv`), cases (`pc_case_fv`) and water blocks (`cpu_waterblock_fv`,
 `gpu_waterblock_fv` when the name says GPU) CPU air coolers (`cpu_cooler_fv`), RAM accessories (the RAM photo) and fan frames (the
-fan photo) and light panels (`wall_panel_fv`) and SSD heatsinks (`ssd_cooler_fv`) and chair lighting kits (`gaming_chair_fv`) and pumps (`water_pump_fv`; 2026-11-28). Only strip-like categories
+fan photo) and light panels (`wall_panel_fv`) and SSD heatsinks (`ssd_cooler_fv`) and chair lighting kits (`gaming_chair_fv`) and pumps (`water_pump_fv`; 2026-11-28) and monitors (`monitor_rgb_fv`, owner photo 2026-12-07 for the AOC AGON3 rear ring). Only strip-like categories
 (fans, case lighting, PSU shrouds, GPU holders, light towers, other)
 draw a straight row of LEDs as a strip; a water block or case never does (owner report
 2026-11-28: the Corsair GPU water block was drawn as a strip).

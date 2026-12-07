@@ -47,7 +47,7 @@ namespace {
 // Owner-verified list 2026-11-28 added cases, cables, shrouds and more (see components/).
 const QStringList categories{"Fans", "Strips", "Strimers", "Mice", "Keyboards", "AiO", "Pumps", "RAM", "Graphics cards", "Motherboards",
     "Cables", "Case lighting", "Cases", "Chairs", "CPU coolers", "Fan frames", "GPU holders", "Light panels", "Light towers",
-    "Power adapters", "PSU shrouds", "RAM accessories", "Reservoirs", "SSD heatsinks", "Water blocks", "Other"};
+    "Monitors", "Power adapters", "PSU shrouds", "RAM accessories", "Reservoirs", "SSD heatsinks", "Water blocks", "Other"};
 
 // One undo step = the whole draft before and after a finished gesture.
 class DraftCommand : public QUndoCommand {
