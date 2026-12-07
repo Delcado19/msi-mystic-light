@@ -1,6 +1,6 @@
 ## Platform-specific code (owner rule 2026-12-07)
 
-Linux support is planned (CONTINUE.md, planned item C). Keep Windows from becoming one block Linux cannot be added to:
+Linux support is planned (CONTINUE.md, planned item E). Keep Windows from becoming one block Linux cannot be added to:
 
 - New operating-system-specific code goes into its own file behind an interface (one interface per concern: service
   host, bus access such as SMBus/USB, device and power events, vendor-suite conflict checks). CMake picks the platform

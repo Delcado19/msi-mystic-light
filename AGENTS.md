@@ -1,11 +1,12 @@
 # Agent instructions
 
-Read `CONTINUE.md` first: it holds the current state and the open points. `CLAUDE.md` holds the same project rules
-for Claude; keep the two in sync when a rule changes.
+Read `CONTINUE.md` first: it holds the current state and the open points. Then read `CLAUDE.md`: its rules apply to
+every agent, including the graphify workflow (`graphify query` before reading code, `graphify update .` after code
+changes). The platform rule below is repeated from it; keep both files in sync when a rule changes.
 
 ## Platform-specific code (owner rule 2026-12-07)
 
-Linux support is planned (CONTINUE.md, planned item C). Keep Windows from becoming one block Linux cannot be added to,
+Linux support is planned (CONTINUE.md, planned item E). Keep Windows from becoming one block Linux cannot be added to,
 and that breaks one or both systems on every update:
 
 - New operating-system-specific code goes into its own file behind an interface (one interface per concern: service

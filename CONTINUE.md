@@ -270,7 +270,7 @@ D. Analysis assistant ("board not detected", stages 0-3), planning only, nothing
 B. A separate compatibility list (new doc, e.g. `docs/COMPATIBILITY.md`): manufacturer, board model, driver status
    (e.g. hardware-confirmed / built, not hardware-tested / hidden). Generate it from the profiles rather than by
    hand, so it cannot drift (to decide with the owner).
-C. Linux support (owner 2026-12-07: planned, later; no inventory yet). The GPU preview needs no rewrite: QRhiWidget
+E. Linux support (owner 2026-12-07: planned, later; no inventory yet). The GPU preview needs no rewrite: QRhiWidget
    defaults to OpenGL off Windows, Vulkan is one setApi call, shaders already carry GLSL 150/310 es and SPIR-V (Qt 6.8
    docs). Windows stays on Direct3D 11. The real work is elsewhere: 55 `Q_OS_WIN` sites and the WIN32-only CMake parts
    (service, WinUSB, PawnIO/SMBus, device discovery and events, vendor-suite coexistence). Never built on Linux.
