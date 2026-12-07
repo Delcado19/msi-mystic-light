@@ -8,7 +8,8 @@ Research date: 2026-11-25. Target: Lighting Studio on Windows 11, native USB HID
 |---|---|
 | Live per-key RGB over the cable (04 20 transaction), opt-in in File > Settings | owner-confirmed (2026-11-26) |
 | Busy ACKs (status 00/FF up to ~2 s) skipped instead of faulting | built; re-read remedy not yet tested by the owner |
-| Live colors over 2.4 GHz dongle or Bluetooth | not tested; firmware candidate found statically, not proven |
+| Live colors over 2.4 GHz | not possible with firmware V1.09 (static, 2026-12-06): opcode `0b` gives only bar graphs in fixed schemes |
+| Live colors over Bluetooth | not analysed (BLE path) |
 | Native effects, persistent per-key table, readback | not built |
 | Telling V4 apart from AK820 / V3 MAX on the shared PID | not possible from START |
 | Firmware flash or trial commands | never |
@@ -304,8 +305,8 @@ Open items: exact model discrimination across shared PID; initial Direct RGB arm
 
 ## Deep firmware teardown 2026-12-04 (static only, nothing sent to hardware)
 
-Goal: a live-colour path over 2.4 GHz / Bluetooth that never writes the flash. Status: a candidate found,
-not yet proven. All artifacts are local-only under `build/` (git-ignored), not committed.
+Goal: a live-colour path over 2.4 GHz / Bluetooth that never writes the flash. Result 2026-12-06: no free per-key
+colours over 2.4 GHz (see "Music renderer resolved"); Bluetooth not analysed. All artifacts are local-only under `build/` (git-ignored), not committed.
 
 ### Artifacts (build/, local only)
 - `build/ajazz-fw/SN32F290_V1.09_20260112.bin` — firmware image V1.09 (SHA-256 afe96707...684f2d59), from the

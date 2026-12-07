@@ -51,7 +51,8 @@ commit "docs: CONTINUE.md rewritten" of 2026-12-07).
 | Roccat Vulcan; USB port change keeps the setup | owner-confirmed on hardware | R58 |
 | XPG RAM, 2 modules (PawnIO) | owner-confirmed (colors) | R59 |
 | AJAZZ AK35I V4 over cable | owner-confirmed; no ROM fallback seen | R44, 2026-12-07 |
-| AK35I V4 live RGB over 2.4 GHz dongle or Bluetooth | not possible (protocol research) | `docs/AJAZZ_AK35I_V4_PROTOCOL.md` |
+| AK35I V4 live RGB over 2.4 GHz dongle | not possible with firmware V1.09 (static analysis) | `docs/AJAZZ_AK35I_V4_PROTOCOL.md` |
+| AK35I V4 live RGB over Bluetooth | not analysed | `docs/AJAZZ_AK35I_V4_PROTOCOL.md` |
 | AOC AGON3 rear light over USB (one color, G-Menu closed) | owner-confirmed; profile still flagged untested | R78 |
 | AGON3 over DDC/CI | not built (firmware effects and two colors only) | `docs/AOC_AGON_LIGHTFX_PROTOCOL.md` |
 | 75 further msi.gen1 boards | built, not tested (opt-in) | R59 |
