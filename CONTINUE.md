@@ -117,10 +117,11 @@ Other hardware checks (no profile of their own):
 ## Waiting for a GO or a decision
 
 - GPU setting without restart; fitted view including source frames; service stream without the temp-file round trip.
-- Devices page rebuild (one list, one action bar, status symbols), stopping a single device, output states in the
-  portable editor, one name per device.
-- Status symbol colors (owner: Running #22C55E, Stopped #EF4444, Conflict #EAB308, Paused #60A5FA) and the rotate cursor:
-  next major build.
+- Devices page rebuild, decided by the owner 2026-12-07, plan waits for GO: one list (device > connector > component)
+  with one action bar; stopping a single device = Pause (existing, device stays open); name = profile name, renamable,
+  a number for identical devices; same list in the portable editor; status symbols drawn as icons, symbol colored,
+  text light (Running #22C55E, Stopped #EF4444, Conflict #EAB308, Paused #60A5FA); "In use" becomes "Conflict".
+  Not chosen: yellow Not responding, grey Connecting/Not connected, yellow error dot. Rotate cursor goes in this build.
 - SMBus/Super-I/O boards (bus shared with RAM SPD). MSI 112/162/185 families stay out (no read-only way to tell them apart).
 - CodeRabbit review of the commits after 372efed.
 - Downscale the ~19 MB of hardware photos in the repo.
