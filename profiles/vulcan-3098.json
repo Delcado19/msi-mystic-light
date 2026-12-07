@@ -3,6 +3,7 @@
   "id": "vulcan-3098",
   "driverId": "lighting.peripherals",
   "name": "RoccatVulcan",
+  "hardwareStatus": {"status": "not-tested", "evidence": "other Vulcan PID; owner has 307A"},
   "match": {
     "vendorId": 7805,
     "productId": 12440,

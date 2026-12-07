@@ -3,6 +3,7 @@
   "id": "aoc-agon3-ag276qzd2",
   "driverId": "lighting.auxiliary",
   "name": "AOC AGON3 AG276QZD2 / rear light",
+  "hardwareStatus": {"status": "owner-confirmed", "evidence": "one color over USB with G-Menu closed, R78; opt-in kept"},
   "untested": true,
   "match": {
     "transport": "winusb",

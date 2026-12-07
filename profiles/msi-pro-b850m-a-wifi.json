@@ -3,6 +3,7 @@
   "id": "msi.pro-b850m-a-wifi",
   "driverId": "msi.gen1",
   "name": "MSI PRO B850M-A WIFI (MS-7E66)",
+  "hardwareStatus": {"status": "not-tested", "evidence": "opt-in, same protocol as MS-7E62"},
   "untested": true,
   "match": {
     "vendorId": 3504,

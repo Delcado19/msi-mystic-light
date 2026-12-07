@@ -3,6 +3,7 @@
   "id": "kone-2e2c",
   "driverId": "lighting.peripherals",
   "name": "RoccatKone",
+  "hardwareStatus": {"status": "not-tested", "evidence": ""},
   "match": {
     "vendorId": 7805,
     "productId": 11820,

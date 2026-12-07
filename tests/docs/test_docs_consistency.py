@@ -6,6 +6,7 @@ Fails when a doc link points nowhere, a current doc is missing from the README i
 import json
 import re
 import subprocess
+import sys
 from pathlib import Path
 import unittest
 
@@ -58,6 +59,11 @@ class DocsConsistencyTest(unittest.TestCase):
         table = {MODULE_ID.search(line).group(1) for line in section.splitlines()
                  if line.startswith("| `") and MODULE_ID.search(line)}
         self.assertEqual(table, shipped)
+
+    def test_device_status_tables_are_generated_from_profiles(self):
+        # README and CONTINUE device tables come from profiles/*.json hardwareStatus (scripts/hardware_status.py).
+        self.assertEqual(subprocess.call([sys.executable, str(ROOT / "scripts/hardware_status.py"), "--check"],
+                                         cwd=ROOT), 0)
 
     def test_profile_driver_ids_are_documented(self):
         text = (ROOT / "docs/HARDWARE_MODULES.md").read_text(encoding="utf-8")

@@ -3,6 +3,7 @@
   "id": "msi.meg-x870e-ace-max",
   "driverId": "msi.gen1",
   "name": "MSI MEG X870E ACE MAX (MS-7E85)",
+  "hardwareStatus": {"status": "not-tested", "evidence": "opt-in, same protocol as MS-7E62"},
   "untested": true,
   "match": {
     "vendorId": 3504,

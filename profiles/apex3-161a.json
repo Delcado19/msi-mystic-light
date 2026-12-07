@@ -3,6 +3,10 @@
   "id": "apex3-161a",
   "driverId": "lighting.peripherals",
   "name": "SteelSeriesApex3",
+  "hardwareStatus": {
+    "status": "owner-confirmed",
+    "evidence": "keyboard red seen 2026-10-20 (V1 build); brightness fix since then not verified on hardware"
+  },
   "match": {
     "vendorId": 4152,
     "productId": 5658,

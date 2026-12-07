@@ -3,6 +3,7 @@
   "id": "xpg-ram-71",
   "driverId": "lighting.auxiliary",
   "name": "ADATA XPG RAM / module 1",
+  "hardwareStatus": {"status": "owner-confirmed", "evidence": "colors, R59"},
   "match": {
     "transport": "pawnio",
     "endpoint": "pawnio://amd-piix4/0/0x71",

@@ -3,6 +3,10 @@
   "id": "kone-2e27",
   "driverId": "lighting.peripherals",
   "name": "RoccatKone",
+  "hardwareStatus": {
+    "status": "owner-confirmed",
+    "evidence": "red seen 2026-10-20 after usage-page fix (V1 build); not re-checked on current builds"
+  },
   "match": {
     "vendorId": 7805,
     "productId": 11815,

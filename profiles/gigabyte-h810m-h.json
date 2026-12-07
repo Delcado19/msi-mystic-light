@@ -3,6 +3,7 @@
   "id": "gigabyte.h810m-h",
   "driverId": "gigabyte.fusion2-usb",
   "name": "H810M H (hardware unverified)",
+  "hardwareStatus": {"status": "not-tested", "evidence": "opt-in"},
   "untested": true,
   "match": {
     "vendorId": 1165,

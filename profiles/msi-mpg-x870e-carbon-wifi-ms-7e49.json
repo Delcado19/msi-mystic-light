@@ -3,6 +3,7 @@
   "id": "msi.mpg-x870e-carbon-wifi-ms-7e49",
   "driverId": "msi.gen1",
   "name": "MSI MPG X870E CARBON WIFI (MS-7E49)",
+  "hardwareStatus": {"status": "not-tested", "evidence": "opt-in, same protocol as MS-7E62"},
   "untested": true,
   "match": {
     "vendorId": 3504,

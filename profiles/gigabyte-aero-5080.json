@@ -3,6 +3,7 @@
   "id": "gigabyte-aero-5080",
   "driverId": "lighting.auxiliary",
   "name": "Gigabyte RTX 5080 AERO OC",
+  "hardwareStatus": {"status": "unknown", "evidence": "records disagreed on 2026-12-07 (README yes, CONTINUE not checked); owner to confirm"},
   "match": {
     "transport": "nvapi",
     "endpoint": "nvapi://10de:2c02/1458:4179",

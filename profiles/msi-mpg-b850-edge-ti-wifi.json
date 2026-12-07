@@ -3,6 +3,7 @@
   "id": "msi.mpg-b850-edge-ti-wifi",
   "driverId": "msi.gen1",
   "name": "MSI MPG B850 EDGE TI WIFI (MS-7E62)",
+  "hardwareStatus": {"status": "owner-confirmed", "evidence": "JARGB headers and IO shield, daily use"},
   "match": {
     "vendorId": 3504,
     "productId": 118,

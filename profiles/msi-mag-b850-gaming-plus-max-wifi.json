@@ -3,6 +3,7 @@
   "id": "msi.mag-b850-gaming-plus-max-wifi",
   "driverId": "msi.gen1",
   "name": "MSI MAG B850 GAMING PLUS MAX WIFI (MS-7E56)",
+  "hardwareStatus": {"status": "not-tested", "evidence": "opt-in, same protocol as MS-7E62"},
   "untested": true,
   "match": {
     "vendorId": 3504,

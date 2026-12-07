@@ -3,6 +3,7 @@
   "id": "ajazz-ak35i-v4",
   "driverId": "lighting.peripherals",
   "name": "AJAZZ AK35I V4",
+  "hardwareStatus": {"status": "owner-confirmed", "evidence": "over the cable, R44 and 2026-12-07"},
   "match": {
     "vendorId": 3141,
     "productId": 32777,

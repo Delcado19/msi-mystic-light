@@ -3,6 +3,7 @@
   "id": "msi.meg-z790-godlike",
   "driverId": "msi.gen1",
   "name": "MSI MEG Z790 GODLIKE (MS-7D85)",
+  "hardwareStatus": {"status": "not-tested", "evidence": "opt-in, same protocol as MS-7E62"},
   "untested": true,
   "match": {
     "vendorId": 3504,

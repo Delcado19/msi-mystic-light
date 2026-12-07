@@ -3,6 +3,7 @@
   "id": "msi.mag-x870-tomahawk-wifi",
   "driverId": "msi.gen1",
   "name": "MSI MAG X870 TOMAHAWK WIFI (MS-7E51)",
+  "hardwareStatus": {"status": "not-tested", "evidence": "opt-in, same protocol as MS-7E62"},
   "untested": true,
   "match": {
     "vendorId": 3504,

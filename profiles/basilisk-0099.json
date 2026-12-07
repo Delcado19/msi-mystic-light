@@ -3,6 +3,7 @@
   "id": "basilisk-0099",
   "driverId": "lighting.peripherals",
   "name": "RazerBasiliskV3",
+  "hardwareStatus": {"status": "owner-confirmed", "evidence": "R39, R58"},
   "match": {
     "vendorId": 5426,
     "productId": 153,
