@@ -41,7 +41,11 @@ sections below it are history.
   owner: drag/turn still very jerky; a grip that moves below the frame is confusing. After R79, in no ZIP: the rotation grip
   always stays on top; the fitted Effects view leaves 85 px above the canvas and grips in the header band are drawn and take
   clicks (test `rotationGripReachableOnTop`, red without the fit margin; the header-band click part was not run red).
-  Next: measure the drag with the owner's own project (path requested).
+  Pushed (0456595). Measured with the owner's project (`drag.cpp <project>`, copy, window 2500x1330, no hardware output):
+  GPU drag/turn 43-45 fps, 145 % of a core, main thread 73 %, 11.5-12.3 ms drawing per frame (CPU path 46 fps,
+  210 %). The owner's image fills the full canvas height (267x400) but Effects fit uses layoutBounds (358 high), so the
+  fitted grip sits at y=13 in the header band (turning there works, -30 degrees measured). Open: owner check with all
+  output paused (canvas vs. live output as the cause); then foreground caching or fit including source frames (GO).
 
 ## Next session - state 2026-12-01 00:25
 
