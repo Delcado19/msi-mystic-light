@@ -274,6 +274,11 @@ C. Linux support (owner 2026-12-07: planned, later; no inventory yet). The GPU p
    defaults to OpenGL off Windows, Vulkan is one setApi call, shaders already carry GLSL 150/310 es and SPIR-V (Qt 6.8
    docs). Windows stays on Direct3D 11. The real work is elsewhere: 55 `Q_OS_WIN` sites and the WIN32-only CMake parts
    (service, WinUSB, PawnIO/SMBus, device discovery and events, vendor-suite coexistence). Never built on Linux.
+   Owner rule 2026-12-07 (also in CLAUDE.md): no monolithic Windows block that breaks one or both systems on every
+   update. New OS-specific code goes into its own file behind an interface (service host, bus access, device/power
+   events, conflict checks), CMake picks the file; driver logic stays platform-neutral above a transport layer.
+   Existing sites (14 files, 55 `Q_OS_WIN`; most in DeviceConflicts, ConflictProcesses, service/main, PawnIoRam) move
+   when touched with a small change; no rewrite before Linux starts. A Linux CI build would catch breakage early.
 
 Open, in the owner's priority order:
 000. CodeRabbit CLI 2026-12-03 over 6d2a9db..f1453db (3 findings): fixed, in R78: spread Rain with a turned frame lost its
