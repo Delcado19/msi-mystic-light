@@ -43,8 +43,8 @@ Status per device profile (generated from the `hardwareStatus` field of each pro
 | RazerBasiliskV3 (`basilisk-0099`) | `lighting.peripherals` | owner-confirmed | R39, R58 |
 | RoccatVulcan (`vulcan-307a`) | `lighting.peripherals` | owner-confirmed | dynamic effects seen 2026-12-07 on the installed build (PID 307A); also R58 |
 | SteelSeriesApex3 (`apex3-161a`) | `lighting.peripherals` | owner-confirmed | keyboard red seen 2026-10-20 (V1 build); brightness fix since then not verified on hardware |
+| RoccatKone (`kone-2e27`) | `lighting.peripherals` | owner-confirmed | live canvas seen 2026-12-07 on the installed build (after a reboot with the mouse plugged in) |
 | AJAZZ AK35I V4 (`ajazz-ak35i-v4`) | `lighting.peripherals` | owner-confirmed | over the cable, R44 and 2026-12-07 |
-| RoccatKone (`kone-2e27`) | `lighting.peripherals` | owner-confirmed | red seen 2026-10-20 after usage-page fix (V1 build); not re-checked on current builds |
 | MSI MPG B850 EDGE TI WIFI (MS-7E62) (`msi-mpg-b850-edge-ti-wifi`) | `msi.gen1` | owner-confirmed | JARGB headers and IO shield, daily use |
 | Gigabyte RTX 5080 AERO OC (`gigabyte-aero-5080`) | `lighting.auxiliary` | unknown | records disagreed on 2026-12-07 (README yes, CONTINUE not checked); owner to confirm |
 | 4 profiles, e.g. B860I AORUS PRO ICE (hardware unverified) (`gigabyte-b860i-aorus-pro-ice`, opt-in) | `gigabyte.fusion2-usb` | not-tested | opt-in |

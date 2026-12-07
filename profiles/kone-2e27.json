@@ -5,7 +5,7 @@
   "name": "RoccatKone",
   "hardwareStatus": {
     "status": "owner-confirmed",
-    "evidence": "red seen 2026-10-20 after usage-page fix (V1 build); not re-checked on current builds"
+    "evidence": "live canvas seen 2026-12-07 on the installed build (after a reboot with the mouse plugged in)"
   },
   "match": {
     "vendorId": 7805,
