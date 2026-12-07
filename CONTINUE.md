@@ -89,6 +89,7 @@ commit "docs: CONTINUE.md rewritten" of 2026-12-07).
 | Lava Lamp with drift leaves the canvas (noted 2026-12-01) | not checked since |
 | Foreground drawing (~15 ms per paint) redone on every mouse move | measured, not changed |
 | Projects that embed an older SWAFAN definition get the import layers | not checked |
+| Every drag action has a keyboard alternative; tooltips and disabled-action reasons reviewed systematically | not checked (UX redesign acceptance) |
 | Old open tests: R28 replace prompt, R29 uninstall box, service log at rest, LEDKeeper2 stop flow, pipe access under other accounts | not checked |
 | MSI 162-byte family (PIDs 1720/7B17/7B18/7B85/B926); PRO X870E-S / B850-S EVO WIFI (one source, no PID) | candidates, not checked |
 | Exact Gigabyte board names in Linux `gigabyte-wmi.c` | idea, not checked |

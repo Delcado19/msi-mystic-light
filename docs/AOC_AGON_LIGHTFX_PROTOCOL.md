@@ -1,9 +1,14 @@
 # AOC AGON3 AG276QZD2 "Light FX" - protocol notes
 
-Status: static analysis only (2026-12-06, owner GO). Nothing was sent to the monitor, G-Menu was not started and
-none of its DLLs was loaded. No vendor code is copied here; this describes the protocol in our own words.
-Build R77 (2026-12-06) adds an untested driver (`src/backends/AgonLightFx.*`, profile `aoc-agon3-ag276qzd2`); it
-sends nothing until the owner enables the monitor in File > Untested hardware and assigns it. Never run on the monitor.
+Static analysis of G-Menu (2026-12-06), no vendor code copied. Driver: `src/backends/AgonLightFx.*`, profile
+`aoc-agon3-ag276qzd2` (untested flag, opt-in).
+
+| Item | Status |
+|---|---|
+| Our USB path (software mode, 10-byte frames to 0xE9E0) changes the rear light's color | owner-confirmed (R78, one color, G-Menu closed) |
+| Per-LED color | not available on any path found |
+| G-Menu itself sets colors over DDC/CI, not USB | proven by the owner's USB capture |
+| Leaving out `Ec_Init` (trim load) is harmless; achievable frame rate; long runs | not checked |
 
 Labels: **PROVEN** = read in the decompiled vendor code or in Windows; **INFERRED** = derived, not checked.
 
@@ -73,8 +78,8 @@ Model name: 1 length byte at 0xE9F0, the ASCII name from 0xE9F1. Firmware versio
   only the app-level writes above; whether the monitor accepts that is unknown until tested.
 - G-Menu opens the interface exclusively (CreateFile share mode 0) and keeps it open while it runs; it was
   running on the owner's PC on 2026-12-06. Lighting Studio does the same, so only one of them can drive the light.
-- R77 deviations from G-Menu, to be answered by the owner's first test: software mode is entered once on open,
-  not before every frame; no `Ec_Init`; no separate 0xE9E7 tick (the frame carries the tick); 10 frames/s.
+- Our driver deviates from G-Menu: software mode is entered once on open, not before every frame; no `Ec_Init`; no
+  separate 0xE9E7 tick (the frame carries the tick); 10 frames/s. The owner's R78 test showed the color changes this way.
 
 ## USB capture 2026-12-06 (owner, USBPcap on all root hubs, G-Menu running)
 
@@ -85,8 +90,8 @@ or bulk data. Seven times (19.4 s to 66.4 s) G-Menu sent exactly the *leave soft
 frame to 0xE9E0. So for these actions the colour does **not** travel over USB.
 
 INFERRED: G-Menu hands the light to the monitor's own controller and sets colour and effect over the display
-cable (DDC/CI); `Zeasn.Monitor.Lib.dll` names "LightFX" and "ResetToLightFX". The R77 path (software mode plus
-0xE9E0 frames) was not seen in use and stays unverified.
+cable (DDC/CI); `Zeasn.Monitor.Lib.dll` names "LightFX" and "ResetToLightFX". G-Menu does not use the software-mode
+path, but the monitor accepts it (owner test R78).
 
 ## Display-cable path (static, 2026-12-06)
 

@@ -74,8 +74,9 @@ runs unelevated and only while its window is open.
   (RAM), GPU, bulk. Event layouts are undocumented (seen on Windows 11 build 26300); a trace without device events is
   reported as unavailable and blocks nothing.
 - The editor's conflict dialog shows on every normal start (`--editor` skips it) and via **Resolve conflicts...** in
-  Devices. Rows: writer, its devices, related processes of the same install folder (launcher first). Vendor suites with
-  macros are shown with a coexistence hint (e.g. switch Mystic Light off in MSI Center), not a stop proposal.
+  Devices. Rows: writer, its devices, related processes of the same install folder (launcher first). The text recommends
+  keeping the program and switching its lighting off, then **Check again** (LEDKeeper2 row: "switch Mystic Light off in
+  MSI Center"); Stop is still offered for every row (suite detection not built, `VENDOR_SUITE_COEXISTENCE.md`).
 - Stops only on an explicit request: the editor asks the window to close, then the service stops the process (or its
   service); higher-rights relatives go through UAC (`lighting_service_host.exe --stop-process <pid> <started>`; exit 0
   stopped, 1 failed, 2 bad arguments, 3 identity changed, 4 refused). Outputs reopen 1.5 s later. Start types,
