@@ -40,7 +40,7 @@ to add a device). No vendor RGB application is required for any of these:
 | auxiliary backends | MSI I/O shield, Gigabyte AERO OC (NVAPI), ADATA XPG RAM (via PawnIO) | Yes |
 | auxiliary backends | AOC AGON3 AG276QZD2 rear light (WinUSB, one color; close G-Menu), only after opt-in | Yes (owner, R78) |
 | `lighting.peripherals` | Roccat Vulcan 100/120 Aimo, Razer Basilisk V3 | Yes |
-| `lighting.peripherals` | AJAZZ AK35I V4 over the cable (Edit > Settings, experimental) | Yes |
+| `lighting.peripherals` | AJAZZ AK35I V4 over the cable (File > Settings, experimental) | Yes |
 | `lighting.peripherals` | Roccat Kone Aimo, SteelSeries Apex 3 | No |
 | `hp.omen30l` | HP Omen 30L | No |
 | `asrock.polychrome-usb` | ASRock Polychrome USB (profile not shipped; see below) | No |
@@ -133,10 +133,9 @@ See the [release notes](docs/RELEASE_NOTES_0.1.0.md) for the public release form
 - [`docs/HP_OMEN_MIGRATION.md`](docs/HP_OMEN_MIGRATION.md) — first independent (non-OpenRGB-derived) driver module.
 - [`docs/hardware-inventory/README.md`](docs/hardware-inventory/README.md) — OpenRGB/SignalRGB device inventory used to plan new modules.
 
-**Architecture & vendor-protocol research** (no vendor code included — behavior is described
-in our own words; see the notice in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md))
-- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — Lighting Studio's own architecture (service, DLLs).
-- [`docs/NETWORK_PROTOCOL.md`](docs/NETWORK_PROTOCOL.md) — its local network interfaces.
+**Vendor-protocol research** (no vendor code included — behavior is described in our own words)
+- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — MSI Mystic Light's own architecture (service, DLLs).
+- [`docs/NETWORK_PROTOCOL.md`](docs/NETWORK_PROTOCOL.md) — MSI Mystic Light's local network interfaces (dead or not RGB).
 - [`docs/MB_800_HID_PROTOCOL.md`](docs/MB_800_HID_PROTOCOL.md) — the "800-series" mainboard USB HID protocol.
 - [`docs/SIGNALRGB_REPOSITORY_RESEARCH.md`](docs/SIGNALRGB_REPOSITORY_RESEARCH.md), [`docs/SIGNALRGB_TOPIC_RESEARCH.md`](docs/SIGNALRGB_TOPIC_RESEARCH.md), [`docs/SIGNALFORGE_EDITOR_RESEARCH.md`](docs/SIGNALFORGE_EDITOR_RESEARCH.md) — public SignalRGB research used for comparison and editor design.
 
