@@ -2,6 +2,17 @@
 
 Research date: 2026-11-25. Target: Lighting Studio on Windows 11, native USB HID. Implementation handoff for Claude Code. This is a research specification, not a declaration of shipping hardware support.
 
+## Status
+
+| Item | Status |
+|---|---|
+| Live per-key RGB over the cable (04 20 transaction), opt-in in File > Settings | owner-confirmed (2026-11-26) |
+| Busy ACKs (status 00/FF up to ~2 s) skipped instead of faulting | built; re-read remedy not yet tested by the owner |
+| Live colors over 2.4 GHz dongle or Bluetooth | not tested; firmware candidate found statically, not proven |
+| Native effects, persistent per-key table, readback | not built |
+| Telling V4 apart from AK820 / V3 MAX on the shared PID | not possible from START |
+| Firmware flash or trial commands | never |
+
 ## 1. Scope and evidence
 
 Primary goal: expose the 105 independently addressable keyboard LEDs to Lighting Studio's existing software-rendered canvas/effect pipeline, using the manufacturer's real-time RGB transaction (04 20). Secondary goal: native firmware effects, persistent per-key colors, optional readback. TFT, key remapping, macros, firmware update and wireless configuration are separate research, not required for RGB MVP.
@@ -446,5 +457,5 @@ the persistent-table write 0x4120). A writer of a non-zero value was not found; 
 ### Next (needs a session, not started)
 1. Owner hardware test of the re-read remedy (wired): do the ~2 s FF phases and the own-scheme dropouts still occur?
 2. Analyse `decomp_devicedriver.c`: which 2.4 GHz/BT commands the vendor app actually sends (ground truth).
-3. Still blocked: BLE input path, exact timeout in seconds (core clock), ASUS HAL (encrypted package, see below).
+3. Still blocked: BLE input path, exact timeout in seconds (core clock).
 Never flash, never send trial commands to the keyboard.

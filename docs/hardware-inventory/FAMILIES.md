@@ -14,7 +14,7 @@ A directory may contain several protocols; exact model comparison can change gro
 | P1 | AsusAuraUSBController | COOLER, GAMEPAD, HEADSET_STAND, KEYBOARD, MONITOR, MOTHERBOARD, MOUSE, MOUSEMAT | HID | not implemented | 93 |
 | P1 | AsusMonitorController | MONITOR | HID | not implemented | 7 |
 | P1 | CoolerMasterController | ACCESSORY, GPU, KEYBOARD, LEDSTRIP, MONITOR, MOUSE, MOUSEMAT | HID | not implemented | 37 |
-| P1 | GigabyteRGBFusion2USBController | MOTHERBOARD | HID | not implemented | 0 |
+| P1 | GigabyteRGBFusion2USBController | MOTHERBOARD | HID | gigabyte.fusion2-usb: four boards, ARGB direct, hardware unverified | 0 |
 | P1 | HPOmen30LController | MOTHERBOARD | HID | hp.omen30l: seven zones, hardware unverified | 1 |
 | P1 | JGINYUEInternalUSBController | MOTHERBOARD | HID | not implemented | 1 |
 | P1 | JGINYUEInternalUSBV2Controller | MOTHERBOARD | HID | not implemented | 1 |
@@ -22,7 +22,7 @@ A directory may contain several protocols; exact model comparison can change gro
 | P1 | LenovoMotherboardController | MOTHERBOARD | HID | lenovo.motherboard: removed 2026-12-02 (native zones only, out of scope) | 1 |
 | P1 | LianLiController | COOLER, LEDSTRIP, MONITOR | HID | not implemented | 11 |
 | P1 | MSIMonitorController | MONITOR | HID | not implemented | 1 |
-| P1 | MSIMotherboardController | MOTHERBOARD | HID | msi.gen1: B850 profile only; other generations not covered | 124 |
+| P1 | MSIMotherboardController | MOTHERBOARD | HID | msi.gen1: 0x50/0x51 boards (MS-7E62 owner-confirmed, 75 opt-in untested); other generations not covered | 124 |
 | P1 | ViewSonicController | MONITOR | HID | not implemented | 3 |
 | P2 | A4TechController | KEYBOARD, MOUSE, MOUSEMAT | HID | not implemented | 6 |
 | P2 | AMBXController | ACCESSORY | manual review | not implemented | 1 |

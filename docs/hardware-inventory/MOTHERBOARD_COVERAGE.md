@@ -2,8 +2,8 @@
 
 > Status: written by Codex (2026-12-01), merged 2026-12-04 without maintainer review. Verify every claim against its source before building on it.
 
-Snapshot: 2026-12-01. Documents only. Status of existing implementations:
-**implemented, not hardware-tested**. This inventory does not qualify hardware.
+Snapshot: 2026-12-01. Documents only. Existing implementations are not hardware-tested, except MS-7E62
+(owner-confirmed). This inventory does not qualify hardware.
 
 ## Sources and interpretation
 

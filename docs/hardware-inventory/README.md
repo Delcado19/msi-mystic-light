@@ -1,6 +1,6 @@
 # Hardware migration inventory and priorities
 
-Snapshot: 2026-10-30. This is a complete file/family inventory of the two pinned
+Snapshot: 2026-10-30; current module status: `../HARDWARE_MODULES.md`, per-device tests: `../../CONTINUE.md`. This is a complete file/family inventory of the two pinned
 public reference trees and a metadata inventory of selected installed vendor
 sources. It is not a complete semantic model/capability audit or a promise that
 each listed device works. No drivers or device settings were changed here.
@@ -49,9 +49,9 @@ motherboard coverage for the same family.
 | --- | --- | --- |
 | P0 | Roccat, Razer, SteelSeries families already in use | Exact owned-model comparison against both sources, installed-module capabilities and a settings matrix; preserve current RGB support |
 | P0 | Packaging and qualification of existing six modules | Keep profile/module/installer/service lists aligned; distinguish tests from real-device results |
-| P1 | Other MSI motherboard generations, Asus Aura USB, Gigabyte Fusion2 USB, JGINYUE V1/V2 | Exact model/transport comparison, bounded own module/profile and packet fixtures; no automatic hardware writes |
-| P1 | Existing ASRock/Lenovo/HP implementations | Resolve missing reference behaviors and recruit device-owner verification; do not mark native-zone support as per-LED support |
-| P1 | Owner AGON monitor / G-Menu | Identify exact monitor, IDs and transport, map LED presets and other exposed settings before selecting a protocol |
+| P1 | Other MSI motherboard generations, Asus Aura USB, JGINYUE V1/V2 (Gigabyte Fusion2 USB built 2026-12-04) | Exact model/transport comparison, bounded own module/profile and packet fixtures; no automatic hardware writes |
+| P1 | Existing ASRock/HP implementations (Lenovo removed 2026-12-02) | Resolve missing reference behaviors and recruit device-owner verification; do not mark native-zone support as per-LED support |
+| P1 | Owner AGON monitor / G-Menu | Done: WinUSB one-color driver, owner-confirmed (R78) |
 | P2 | Remaining HID/USB, serial and network device families | Select one bounded protocol at a time, reconcile overlaps and add independent modules with exact profile scope |
 | P2 | SignalRGB data-only components | Convert geometry/wire order separately; do not count these as hardware drivers |
 | P3 | Wider SMBus, Super I/O and EC access | Platform-specific transport design and qualification before a device port; do not copy unrestricted address sweeps/remapping |
@@ -94,9 +94,8 @@ has been implemented by producing this inventory.
 - REA static Razer package analysis reported an integrity mismatch in an unpacked
   bluetooth_hci_socket.node companion. This alone does not diagnose corruption
   or malicious modification. No capability claim is based on that package.
-  G-Menu's initial bounded REA analysis timed out. Follow-up package analyses
-  yielded no usable result before the caller was stopped; both catalog audits
-  remain incomplete. No applications were executed or software reconfigured.
+  G-Menu was analysed later (`../AOC_AGON_LIGHTFX_PROTOCOL.md`); the Razer catalog
+  audit remains incomplete. No applications were executed or software reconfigured.
 
 ## Reproduction and next decisions
 

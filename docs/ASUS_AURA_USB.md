@@ -2,6 +2,13 @@
 
 > Status: written by Codex (2026-12-01), merged 2026-12-04 without maintainer review. Verify every claim against its source before building on it.
 
+| Item | Status |
+|---|---|
+| ASUS Aura USB module or profile | not built |
+| Addressable (0B05:1867/1872/18A3/18A5), mainboard (18F3/1939/19AF), newer mainboard (1AA6/1BED) | needs read-back; no profile |
+| Flash/save/commit (EC 3F 55), shutdown bank, calibration writes | never implement |
+| Armoury Crate MB HAL COM calls | not usable (controller search writes to SMBus; `ANALYSIS_ASSISTANT_PLAN.md`) |
+
 ## Analysis status and correction of the aborted record
 
 Analysis continued on 2026-12-01. This is source analysis only. ASUS support is
@@ -594,8 +601,4 @@ hardware scope. Embedded external URLs were not read because network use is
 prohibited. The manufacturer search covers OpenRGB controller C++/headers and
 the installed SignalRGB plugin tree, not proprietary host binaries.
 
-Only this document was written, with incremental saves during the analysis. Existing profiles, source,
-tests, build IDs, README and CONTINUE were left unchanged. This file was already
-untracked at task start and remains uncommitted. No build or test was run, so
-there are no CTest start/end times or compiler-warning results to report.
-Document inspection and source-line comparison are the only validation here.
+Only this document was written. No build or test was run; source-line comparison is the only validation.
