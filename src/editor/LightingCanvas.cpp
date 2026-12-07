@@ -181,10 +181,11 @@ void LightingCanvas::enableGpu()
 qint64 LightingCanvas::framesDrawn() const { return paintFrames_+gpuBase_+(gpu_ ? gpu_->frames() : 0); }
 qint64 LightingCanvas::drawingNanoseconds() const { return paintNanoseconds_+(gpu_ ? gpu_->nanoseconds() : 0); }
 
-// Gestures and mask editing are drawn by the processor.
+// Mask editing is drawn by the processor. Gestures (move, rotate, resize) stay on the GPU with their uncommitted
+// state: on the processor dragging an 830x1200 image over Lava Lamp cost ~2 cores instead of 0.1 (owner 2026-12-07).
 bool LightingCanvas::gpuUsable() const
 {
-    return gpu_ && !gpu_->failed() && !previewOnly_ && !maskTarget_ && !workingState() &&
+    return gpu_ && !gpu_->failed() && !previewOnly_ && !maskTarget_ &&
         !(context_==Context::Effects ? document_.state().layers.isEmpty() : document_.state().placements.isEmpty());
 }
 
@@ -194,7 +195,8 @@ bool LightingCanvas::showGpuFrame(double seconds)
     const SharedSources shared; // picture and LED colors
     QVector<GpuEffect> layers;
     if(showEffects_ || !minimapRect().isEmpty()) { // the overview shows the effects even when the canvas hides them
-        auto all=gpuLayers(document_.state(),seconds);
+        const auto working=workingState(); // a running gesture, not the committed position
+        auto all=gpuLayers(working ? *working : document_.state(),seconds);
         if(!all) return false;
         layers=std::move(*all);
     }
@@ -222,7 +224,8 @@ void LightingCanvas::presentGpu(QVector<GpuEffect> layers, const QImage& picture
 void LightingCanvas::updateGpuLeds()
 {
     if(ledSources_.isEmpty()) return;
-    const auto colors=document_.previewComponentColors(componentSeconds_<0 ? seconds_ : componentSeconds_);
+    const auto at=componentSeconds_<0 ? seconds_ : componentSeconds_; const auto working=workingState();
+    const auto colors=working ? document_.previewComponentColors(at,*working) : document_.previewComponentColors(at);
     auto& leds=gpu_->leds();
     for(int i=0;i<leds.size() && i<ledSources_.size();++i) {
         const auto& source=ledSources_[i];
@@ -400,7 +403,17 @@ void LightingCanvas::paintEvent(QPaintEvent*)
 {
     QElapsedTimer timer; timer.start();
     syncScrollbars();
-    const bool gpu=gpuActive_ && gpuUsable();
+    bool gpu=gpuActive_ && gpuUsable();
+    // A gesture repaints on every mouse move, also while playback is stopped: hand its state to the GPU here.
+    if(const auto working=gpu ? workingState() : std::nullopt) {
+        auto layers=gpuLayers(*working,seconds_);
+        if(!layers) gpu=false; // a source the GPU cannot draw: the processor picture, as before
+        else {
+            if(!minimapRect().isEmpty()) gpuMinimap_->setFrame(*layers,{});
+            if(!showEffects_) layers->clear();
+            gpu_->setFrame(std::move(*layers),{}); renderedStale_=true;
+        }
+    }
     if(gpu) { placeGpuSurface(); gpu_->setView(gpuView()); placeGpuMinimap(); paintGpuForeground(); } // zoom, pan, hover: not only new frames
     else {
         if(renderedStale_) { rendered_=document_.render(seconds_); renderedStale_=false; } // a gesture began on the GPU picture
@@ -458,8 +471,10 @@ void LightingCanvas::paintCanvas(QPainter& painter, Part part)
     auto frame = rendered_;
     std::optional<LightingState> working; // The uncommitted state behind frame, if any.
     if (context_ == Context::Effects) {
-        // Mask inspection must not freeze the live composition either.
-        if ((working=workingState()) || maskTarget_) frame=LightingDocument::render(working ? *working : document_.state(),seconds_,previewChannel_);
+        // Mask inspection must not freeze the live composition either. With the GPU (Background/Foreground) the picture
+        // comes from there; rendering it here as well cost two processor pictures per gesture frame (2026-12-07).
+        working=workingState();
+        if ((working || maskTarget_) && part==Part::Everything) frame=LightingDocument::render(working ? *working : document_.state(),seconds_,previewChannel_);
         if (showMask_ && maskTarget_) {
             for (const auto& layer : document_.state().layers)
                 if (layer.id == selected_) {
@@ -499,7 +514,7 @@ void LightingCanvas::paintCanvas(QPainter& painter, Part part)
             QRectF bounds;for(const auto& layer:document_.state().layers)if(selections().contains(layer.id))bounds=bounds.united(effectBounds(transformedSelection(layer)));
             if(!bounds.isEmpty()) {
                 painter.setBrush(Qt::NoBrush);twoTone(painter,zoom_,selectionLine,1.5,[&]{painter.drawRect(bounds);});
-                const auto top=QPointF(bounds.center().x(),bounds.top()),rotation=top-QPointF(0,24/zoom_);
+                const auto [top,rotation]=groupRotationGrip(bounds);
                 twoTone(painter,zoom_,selectionLine,1.5,[&]{painter.drawLine(top,rotation);});
                 int grip=0;for(const auto point:{bounds.topLeft(),bounds.topRight(),bounds.bottomRight(),bounds.bottomLeft(),rotation}){drawGrip(painter,point,grip==4,!dragging_ && underMouse() && gripAt(canvasPoint(pointer_))==grip,zoom_);++grip;}
             }
@@ -524,8 +539,7 @@ void LightingCanvas::paintCanvas(QPainter& painter, Part part)
                 painter.drawPolygon(transform.map(QPolygonF(QRectF(local.map(start_),local.map(last_)).normalized())));
             }
             else if (!cropTool_ && drawingTool_==Tool::Move && hasGeometry(layer) && editable(layer.id)) {
-                const auto top=transform.map(QPointF(0,-0.5));
-                const auto rotation=transform.map(QPointF(0,-0.5-24/(zoom_*layer.extent.height())));
+                const auto [top,rotation]=effectRotationGrip(transform,layer.extent.height());
                 twoTone(painter,zoom_,selectionLine,1.5,[&]{painter.drawLine(top,rotation);});
                 int grip=0; for (auto point : {transform.map(bounds.topLeft()),transform.map(bounds.topRight()),transform.map(bounds.bottomRight()),transform.map(bounds.bottomLeft()),rotation}) {
                     drawGrip(painter,point,grip==4,!dragging_ && underMouse() && gripAt(canvasPoint(pointer_))==grip,zoom_); ++grip;
@@ -850,6 +864,24 @@ QString LightingCanvas::componentLabelText(const ComponentPlacement& placement) 
         int(std::max(100.,componentBounds(placement).width()*zoom_)));
 }
 
+// Effects rotation grip {edge, grip}: 24 px beyond the top edge, or beyond the bottom edge when the top one cannot be
+// grabbed because it lies outside contentRect(), which takes no clicks: an image filling the canvas height in the fitted
+// view (owner report 2026-12-07). A running gesture keeps the side it started with, like rotationBelow() in Layout.
+QPair<QPointF,QPointF> LightingCanvas::effectRotationGrip(const QTransform& transform,double height) const
+{
+    const double offset=24/(zoom_*std::max(1e-9,std::abs(height)));
+    const auto top=transform.map(QPointF(0,-.5-offset));
+    if(!(dragging_ ? rotationBelow_ : !gripReachable(top))) return {transform.map(QPointF(0,-.5)),top};
+    return {transform.map(QPointF(0,.5)),transform.map(QPointF(0,.5+offset))};
+}
+QPair<QPointF,QPointF> LightingCanvas::groupRotationGrip(const QRectF& bounds) const
+{
+    const QPointF edge(bounds.center().x(),bounds.top()),top=edge-QPointF(0,24/zoom_);
+    if(!(dragging_ ? rotationBelow_ : !gripReachable(top))) return {edge,top};
+    return {QPointF(bounds.center().x(),bounds.bottom()),QPointF(bounds.center().x(),bounds.bottom()+24/zoom_)};
+}
+bool LightingCanvas::gripReachable(QPointF point) const { return contentRect().adjusted(0,6,0,-6).contains(viewportPoint(point)); }
+
 QPair<QPointF,QPointF> LightingCanvas::rotationHandle() const
 {
     const auto frame=selectionFrame();if(frame.size()<4)return {};
@@ -907,11 +939,12 @@ QVector<QPointF> LightingCanvas::gripPoints() const
     const auto ids=selections();
     if(ids.size()>1 || (!ids.isEmpty() && !ids.contains(selected_))){
         QRectF bounds;for(const auto& layer:document_.state().layers)if(ids.contains(layer.id))bounds=bounds.united(effectBounds(layer));
-        if(!bounds.isEmpty())return {bounds.topLeft(),bounds.topRight(),bounds.bottomRight(),bounds.bottomLeft(),QPointF(bounds.center().x(),bounds.top()-24/zoom_)};
+        if(!bounds.isEmpty())return {bounds.topLeft(),bounds.topRight(),bounds.bottomRight(),bounds.bottomLeft(),groupRotationGrip(bounds).second};
     }
     for(const auto& layer:document_.state().layers)if(layer.id==selected_ && editable(layer.id) && !layer.container && hasGeometry(layer)){
         const auto transform=effectTransform(layer,seconds_);QVector<QPointF> points;
-        for(const auto point:{QPointF(-.5,-.5),QPointF(.5,-.5),QPointF(.5,.5),QPointF(-.5,.5),QPointF(0,-.5-24/(zoom_*layer.extent.height()))})points.append(transform.map(point));
+        for(const auto point:{QPointF(-.5,-.5),QPointF(.5,-.5),QPointF(.5,.5),QPointF(-.5,.5)})points.append(transform.map(point));
+        points.append(effectRotationGrip(transform,layer.extent.height()).second);
         return points;
     }
     return {};
@@ -1184,6 +1217,8 @@ void LightingCanvas::mousePressEvent(QMouseEvent* event)
     if(!contentRect().contains(event->position())) return;
     pointer_=event->position(); pointerModifiers_=event->modifiers();
     start_ = last_ = canvasPoint(event->position());
+    // The Effects rotation grip keeps the side it had at the press for the whole gesture (see effectRotationGrip).
+    if(context_==Context::Effects) { const auto g=gripPoints(); rotationBelow_=g.size()==5 && QLineF(g[4],(g[2]+g[3])/2).length()<QLineF(g[4],(g[0]+g[1])/2).length(); }
     if(cropTool_ && context_==Context::Effects && beginCrop(start_))return;
     snapGesture_=SnapGrid::load().enabled && !(event->modifiers() & Qt::AltModifier);
     if (context_==Context::Effects && !QRectF(QPointF(), LightingDocument::canvasSize()).contains(start_) && !selectedHandleAt(start_)) {
@@ -1198,10 +1233,10 @@ void LightingCanvas::mousePressEvent(QMouseEvent* event)
     if((context_==Context::Layout || (!maskTarget_ && drawingTool_==Tool::Move)) && hitsAt(start_).isEmpty()) {
         // An existing selection's grips remain reachable outside painted pixels.
         bool onGrip=false;
-        if(context_==Context::Effects && selections().size()>1){QRectF bounds;for(const auto& layer:document_.state().layers)if(selections().contains(layer.id))bounds=bounds.united(effectBounds(layer));if(!bounds.isEmpty())for(const auto point:{bounds.topLeft(),bounds.topRight(),bounds.bottomLeft(),bounds.bottomRight(),QPointF(bounds.center().x(),bounds.top()-24/zoom_)})onGrip|=QLineF(start_,point).length()<12/zoom_;}
+        if(context_==Context::Effects && selections().size()>1){QRectF bounds;for(const auto& layer:document_.state().layers)if(selections().contains(layer.id))bounds=bounds.united(effectBounds(layer));if(!bounds.isEmpty())for(const auto point:{bounds.topLeft(),bounds.topRight(),bounds.bottomLeft(),bounds.bottomRight(),groupRotationGrip(bounds).second})onGrip|=QLineF(start_,point).length()<12/zoom_;}
         if(context_==Context::Layout) onGrip|=gripAt(start_)>=0;
         else for(const auto& layer:document_.state().layers)if(layer.id==selected_ && editable(layer.id) && layer.effect!=EffectKind::Chase) {
-            const auto transform=effectTransform(layer,seconds_);for(const auto point:{QPointF(-.5,-.5),QPointF(.5,-.5),QPointF(-.5,.5),QPointF(.5,.5),QPointF(0,-.5-24/(zoom_*layer.extent.height()))})onGrip|=QLineF(start_,transform.map(point)).length()<12/zoom_;
+            const auto transform=effectTransform(layer,seconds_);for(const auto point:{transform.map(QPointF(-.5,-.5)),transform.map(QPointF(.5,-.5)),transform.map(QPointF(-.5,.5)),transform.map(QPointF(.5,.5)),effectRotationGrip(transform,layer.extent.height()).second})onGrip|=QLineF(start_,point).length()<12/zoom_;
             if(isGradient(layer.effect) || layer.gradientFill){const auto ends=gradientEndpoints(layer,seconds_);onGrip|=QLineF(start_,ends.first).length()<12/zoom_ || QLineF(start_,ends.second).length()<12/zoom_;}
         }
         bool groupLabelHit=false;for(const auto& assignment:document_.state().assignments)if(context_==Context::Layout && visibleChain(assignment) && groupLabel(assignment).contains(start_))groupLabelHit=true;
@@ -1234,7 +1269,7 @@ void LightingCanvas::mousePressEvent(QMouseEvent* event)
         if(!bounds.isEmpty()) {
             int handle=0;const QVector<QPointF> corners{bounds.topLeft(),bounds.topRight(),bounds.bottomRight(),bounds.bottomLeft()};
             for(int i=0;i<corners.size();++i)if(QLineF(start_,corners[i]).length()<12/zoom_)handle=i+1;
-            if(QLineF(start_,QPointF(bounds.center().x(),bounds.top()-24/zoom_)).length()<12/zoom_)handle=5;
+            if(QLineF(start_,groupRotationGrip(bounds).second).length()<12/zoom_)handle=5;
             if(!handle && bounds.contains(start_))handle=6;
             if(handle){EffectLayer group;group.center=bounds.center();group.extent=bounds.size();group.effect=EffectKind::Rectangle;originalEffect_=workingEffect_=group;handle_=handle;dragging_=true;return;}
         }

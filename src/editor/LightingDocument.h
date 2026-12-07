@@ -166,6 +166,8 @@ public:
     // channelFrame: global composition for default-clock channels when frame shows one selected channel.
     // Without a frame: connected parts only, a loose one stays black.
     QMap<QUuid, QVector<QColor>> previewComponentColors(double seconds) const;
+    // Colors of a state that is not committed (a canvas gesture); no history entry, no changed().
+    QMap<QUuid, QVector<QColor>> previewComponentColors(double seconds, const LightingState& state) const;
     QMap<QUuid, QVector<QColor>> previewComponentColors(const QImage& frame, double seconds = 0, const QVector<ComponentPlacement>* placements = nullptr, const QImage* channelFrame = nullptr) const;
     // Zero-based output position of each software-assigned component's first LED in its chain.
     QMap<QUuid, int> componentLedOffsets() const;

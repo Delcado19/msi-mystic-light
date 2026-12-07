@@ -397,6 +397,7 @@ private slots:
     void patternAuthoringRegressions();
     void effectControls();
     void imageImportAndCrop();
+    void rotationGripBelowWhenTopUnreachable();
     void animationPreview();
     void advancedEffects();
     void distinctiveParticleSources();
@@ -5604,6 +5605,32 @@ void EditorTest::effectControls()
     QVERIFY(QTest::qWaitForWindowExposed(&window));
     QVERIFY(window.grab().save(artifactDirectory() + "/editor-gradient-shape.png"));
     window.document().history()->setClean();
+}
+
+void EditorTest::rotationGripBelowWhenTopUnreachable()
+{
+    // Owner report 2026-12-07: a portrait image fills the canvas height; in the fitted view its rotation grip lay in the
+    // header band, where the canvas takes no clicks. There the grip sits below the frame instead.
+    QTemporaryDir directory; const auto source=directory.filePath("portrait.png");
+    QImage pixels(830,1200,QImage::Format_RGB32); pixels.fill(Qt::darkCyan); QVERIFY(pixels.save(source));
+    LightingDocument document(catalog()); const auto id=document.importImage(source);
+    QCOMPARE(document.state().layers[0].extent.height(),400.0);
+    // Colors of an uncommitted state (GPU gestures) match those of the same committed state.
+    document.addComponent("test.strip");
+    QCOMPARE(document.previewComponentColors(1.5,document.state()),document.previewComponentColors(1.5));
+    LightingCanvas canvas(document,LightingCanvas::Context::Effects); canvas.resize(1400,700); canvas.show(); QVERIFY(QTest::qWaitForWindowExposed(&canvas));
+    canvas.fitToView(); canvas.select(id);
+    const auto centre=canvas.viewportPoint({320,200});
+    const auto top=canvas.viewportPoint({320,0})-QPointF(0,24), below=canvas.viewportPoint({320,400})+QPointF(0,24);
+    QVERIFY2(top.y()<48,qPrintable(QString::number(top.y()))); // the header band: no clicks there
+    const auto turn=[&](QPointF from) {
+        const double r=QLineF(centre,from).length(); const auto to=centre+QPointF(r,0); // a quarter turn to the right side
+        QTest::mousePress(&canvas,Qt::LeftButton,Qt::NoModifier,from.toPoint());
+        QTest::mouseMove(&canvas,(centre+QPointF(r*.7,(from.y()-centre.y())*.7)).toPoint());
+        QTest::mouseMove(&canvas,to.toPoint()); QTest::mouseRelease(&canvas,Qt::LeftButton,Qt::NoModifier,to.toPoint());
+        return document.state().layers[0].rotation;
+    };
+    QVERIFY2(qAbs(turn(below))>45,"the grip below the frame turns the image");
 }
 
 void EditorTest::imageImportAndCrop()

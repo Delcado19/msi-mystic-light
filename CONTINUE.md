@@ -33,6 +33,13 @@ sections below it are history.
   place the AGON at all). Owner R78 test 2026-12-07: colour changes on the monitor over USB (one colour for the ring, G-Menu closed); it first stayed absent because Windows had dropped the monitor's USB link until replugged. In no ZIP (cosmetic, waits for the next major build): category Monitors with the owner's photo `monitor_rgb_fv`, 12x10 housing, LED in the ring centre. After R78, in no ZIP: the opt-in warning, README and
   HARDWARE_MODULES say that untested standalone devices receive data once detected (boards still only after attaching). OpenRGB #5046 (AG276QZD) has no solution either.
 - PawnIO 2.0.1 -> 2.2.0 upgrade stays marked untested (owner).
+- 2026-12-07 (in no ZIP, owner GO): preview list shows navigator names (97e4e4f, pushed). Image drag/turn was sluggish
+  (owner, 830x1200 image + Lava Lamp): gestures left the GPU path and the canvas also rendered a full processor picture
+  per paint. Now gestures stay on the GPU (LED colors from the uncommitted state); measured with `build/gpu-measure/drag.cpp`
+  in a window (10 fans, RTX 5080): 198 -> 119-143 % of a core, noisy. Remaining: ~15 ms per paint for the foreground
+  (component photos, LED rings, handles), redrawn on every mouse move; not changed. Effects rotation grip moves below the
+  frame when the top grip lies in the header band (fitted view, full-height image), test `rotationGripBelowWhenTopUnreachable`
+  (red without the fix). Not seen in the owner's window.
 
 ## Next session - state 2026-12-01 00:25
 

@@ -872,6 +872,14 @@ QMap<QUuid, QVector<QColor>> LightingDocument::previewComponentColors(const QIma
     return componentColors(sampleComponents(frame, placements), sampleChannels(channelFrame ? *channelFrame : frame, seconds, placements));
 }
 
+QMap<QUuid, QVector<QColor>> LightingDocument::previewComponentColors(double seconds, const LightingState& state) const
+{
+    // A scratch document shares the catalogs and raster data (implicitly shared), so this copies almost nothing.
+    LightingDocument scratch(initialCatalog_, nullptr, profiles_);
+    scratch.state_ = state;
+    return scratch.previewComponentColors(seconds);
+}
+
 QMap<QUuid, QVector<QColor>> LightingDocument::previewComponentColors(double seconds) const
 {
     QMap<QUuid, QVector<QColor>> sampled;
