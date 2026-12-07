@@ -1,16 +1,16 @@
 # Hardware modules
 
-Driver plugins, device profiles and component definitions. Per-device test status: `CONTINUE.md` ("Hardware status").
+Driver plugins, device profiles and component definitions. Per-device test status: the generated table in `README.md` and `CONTINUE.md` (source: `hardwareStatus` in each profile).
 
 ## Modules
 
-| Module ID | DLL | Devices | Status |
+| Module ID | DLL | Devices | Notes |
 |---|---|---|---|
-| `msi.gen1` | `msi_gen1_module.dll` | MSI 800-series boards (MS-7E62 + 75 opt-in) | MS-7E62 owner-confirmed; others not tested |
-| `lighting.peripherals` (API 3) | `peripherals_module.dll` | Roccat Vulcan 100/120, Kone Aimo; Razer Basilisk V3; SteelSeries Apex 3; AJAZZ AK35I V4 (experimental setting) | Vulcan, Basilisk, AK35I confirmed; Kone, Apex not tested |
-| `lighting.auxiliary` | `auxiliary_module.dll` | MSI I/O shield, RTX 5080 AERO OC (NVAPI), XPG RAM (PawnIO), AOC AGON3 (WinUSB) | confirmed (AGON3: one color over USB, R78) |
-| `gigabyte.fusion2-usb` | `gigabyte_fusion2_module.dll` | 4 Gigabyte Fusion2 USB boards (opt-in) | not tested (`GIGABYTE_FUSION2_USB.md`) |
-| `hp.omen30l` | `hp_omen_module.dll` | HP Omen 30L, HID `103C:84FD`, 7 single-color zones | not tested (`HP_OMEN_MIGRATION.md`) |
+| `msi.gen1` | `msi_gen1_module.dll` | MSI 800-series boards (MS-7E62 + 75 opt-in) | 75 profiles opt-in |
+| `lighting.peripherals` (API 3) | `peripherals_module.dll` | Roccat Vulcan 100/120, Kone Aimo; Razer Basilisk V3; SteelSeries Apex 3; AJAZZ AK35I V4 (experimental setting) | |
+| `lighting.auxiliary` | `auxiliary_module.dll` | MSI I/O shield, RTX 5080 AERO OC (NVAPI), XPG RAM (PawnIO), AOC AGON3 (WinUSB) | AGON3: one color over USB (R78) |
+| `gigabyte.fusion2-usb` | `gigabyte_fusion2_module.dll` | 4 Gigabyte Fusion2 USB boards (opt-in) | `GIGABYTE_FUSION2_USB.md` |
+| `hp.omen30l` | `hp_omen_module.dll` | HP Omen 30L, HID `103C:84FD`, 7 single-color zones | `HP_OMEN_MIGRATION.md` |
 | `asrock.polychrome-usb` | `asrock_polychrome_module.dll` | ASRock Polychrome USB `26CE:01A2`, native modes only | profile not shipped (in `modules/asrock-polychrome/`) until a live path exists |
 
 Scope (owner 2026-12-02): only devices that play our effects live. `lenovo.motherboard` was removed (USB zones not
@@ -51,6 +51,9 @@ MSVC and SDK. No remote module installation.
   (printed name), `kind` (`argb-5v`, `rgb-12v`). An address with `componentId` marks a built-in device: exactly one
   placement, fixed in the channel editor.
 - Optional `untested: true`: hidden until enabled in File > Untested hardware.
+- `hardwareStatus` (docs only, ignored by the app): `{"status": "owner-confirmed" | "unknown" | "not-tested",
+  "evidence": "..."}`. The single source of device test status: edit it here, then run
+  `python scripts/hardware_status.py` to regenerate the README and CONTINUE tables (the docs test checks them).
 
 ## Component schema
 

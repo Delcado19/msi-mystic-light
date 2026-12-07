@@ -28,6 +28,8 @@ Rules:
   "Archived research" marker and is never a source of current state.
 - A commit that changes a device's test status, a module, a profile's driver or user-visible behavior updates
   CONTINUE.md and the affected doc in the same commit. Wrong statements are deleted, not left with a correction note.
+- Device test status lives only in `hardwareStatus` of each `profiles/**/*.json`; after editing it run
+  `python scripts/hardware_status.py` (writes the README/CONTINUE tables). Never edit those tables by hand.
 - `.remember/` and agent memory notes are logs and rules, never project state; do not record status there.
 - `python -m unittest discover -s tests/docs -p "test_*.py"` must pass (also in CI): links, README doc index,
   archive markers, module table vs `modules/*/module.json`.
