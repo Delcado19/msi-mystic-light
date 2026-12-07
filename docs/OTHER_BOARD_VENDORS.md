@@ -1,8 +1,32 @@
 # Other motherboard vendors and controller families
 
-> Status: written by Codex (2026-12-01), merged 2026-12-04 without maintainer review. Verify every claim against its source before building on it.
+Codex analysis of 2026-12-01 (OpenRGB `c1274327`, SignalRGB 2.5.86 plugins read only), merged 2026-12-04 **without
+maintainer review**: check each claim against its source before building on it. No hardware was touched.
 
-Snapshot: 2026-12-01. Analysis only; no hardware access, builds, tests, network or source/profile changes. OpenRGB revision `c1274327` (2026-11-28) is owner-supplied provenance; no Git command is run in that source tree. SignalRGB 2.5.86 plugins are read-only, facts-only evidence, never executed or copied. Existing implementation status: **implemented, not hardware-tested**.
+## Verdicts
+
+| Family | Transport | Verdict | Built here |
+|---|---|---|---|
+| MSI 761 path (0x50/0x51) | HID | needs read-back for boards beyond MS-7E62 | `msi.gen1`: MS-7E62 owner-confirmed, 75 opt-in boards not tested |
+| MSI 112 / 162 / 185 | HID | needs read-back; never the 0x51/761 or 0x53/725 write probes | no |
+| MSI 290 static template (OpenRGB) | HID | do not implement | no |
+| Gigabyte Fusion2 USB | HID | needs read-back | `gigabyte.fusion2-usb`, 4 boards, not tested |
+| ASUS Aura USB mainboard / ARGB | HID | needs read-back | no (`ASUS_AURA_USB.md`) |
+| HP Omen 30L | HID | needs read-back | `hp.omen30l`, not tested |
+| NZXT N5/N7 motherboards (Hue2) | HID | needs read-back | no |
+| JGINYUE V1 / V2 | HID (V2 also USB CDC) | needs read-back | no |
+| Acer P09-600 case controller | HID | needs read-back | no |
+| Dell/Alienware desktops | HID | needs read-back | no |
+| Lenovo motherboard | HID | updates may persist | removed 2026-12-02 |
+| ASRock Polychrome USB | HID | do not implement more writes (Commit 0x12 persists; config offset 4 vs 5) | native modes only, profile not shipped |
+| ENE/ASUS Aura SMBus, ASRock SMBus, Gigabyte Fusion / Fusion2 SMBus | SMBus | needs owner decision (broker scope) | no |
+| Gigabyte / MSI Super I/O | port I/O | needs owner decision (new transport) | no |
+| EVGA ACX30 SMBus | SMBus | do not implement (saves on every update) | no |
+| Framework Desktop EC | Linux cros_ec | needs owner decision | no |
+| Biostar, Colorful, Intel boards | - | no controller source found | no |
+
+Original snapshot note: analysis only; OpenRGB revision `c1274327` (2026-11-28) is owner-supplied provenance; SignalRGB
+plugins are facts-only evidence, never executed or copied.
 
 ## Interpretation and safety contract
 
@@ -49,7 +73,7 @@ Two fixed single-color zones: `CPU FAN Zone` -> 12 and `Rear FAN Zone` -> 11, on
 
 Each mode update sends two 64-byte feature reports, ID CC (`LenovoMotherboardController.cpp:50-90`). First: zone 1, mode 2, speed 3, brightness 4, RGB 5..7. Second: constants 28/06 at 1/2, zone/mode/speed/brightness at 33..36, RGB 37..39. Purpose of the second report and whether it is an apply/commit: Unknown; do not silently remove it or call it volatile. Native modes: Static 01, Sparkle 02, Breathing 03, Wave 04, Specter 06, Rainbow wave 09, Random 0A; brightness and speed 1..4. Direction of these scales is Unknown.
 
-**Persistence conflict inside OpenRGB:** wrapper metadata says save unsupported (`RGBController_LenovoMotherboard.cpp:23`), but all seven modes set `MODE_FLAG_AUTOMATIC_SAVE` (`:43-141`). No separate Save method exists. This is stronger evidence of uncertainty than the historical port plan's unsupported-save annotation. Treat ordinary updates as potentially persistent; no authorized volatile frame path is established. Local `modules/lenovo-motherboard/LenovoMotherboardModule.cpp` already sends these reports, but lacks deduplication and exact board selectors; status **implemented, not hardware-tested**. Tests in `tests/modules/test_lenovo_motherboard.cpp` were read, not run; they check packet bytes and invalid inputs, not persistence.
+**Persistence conflict inside OpenRGB:** wrapper metadata says save unsupported (`RGBController_LenovoMotherboard.cpp:23`), but all seven modes set `MODE_FLAG_AUTOMATIC_SAVE` (`:43-141`). No separate Save method exists. This is stronger evidence of uncertainty than the historical port plan's unsupported-save annotation. Treat ordinary updates as potentially persistent; no authorized volatile frame path is established. The local Lenovo module of 2026-10-29 was removed on 2026-12-02 (zones not addressable).
 
 Risk: possible automatic persistence on every update, unverified second command, unknown exact board and brightness mapping. Effort: low packet work, mandatory persistence/identity evidence. Verdict **needs read-back**; until a volatile path is established, do not extend or enable new boards. Existing files are unchanged.
 ## HP Omen 30L — needs read-back
@@ -248,7 +272,7 @@ Gen2 topology path sends scan opcodes base 38 + deltas 4/5/0/1, waits 700 ms/hea
 
 Named conflicts include channel topology and calibration, not just capacity. SignalRGB 5711's named boards expose 58/59/62 while OpenRGB can describe more channels; omit unmatched channels. OpenRGB's three layout declarations absent from its active pointer list are not deployable boards (`GigabyteFusion2USB_Devices.cpp:2410,4006,6268`, existing inventory evidence). Generic layouts and ForceAllZonesActive do not authorize unknown hardware.
 
-Risk: persistent teardown, calibration writes, reset/init side effects, unknown exact SMBIOS match, firmware-specific multi-controller layouts. Electrical/current limit and concrete damage mechanism Unknown. Effort medium/high: one HID family, bounded hardware-info/calibration reads, per-board reconciliation and explicit transition scheduling. Verdict **needs read-back**; hardware-info queries must be post-selection, persistence/calibration/reset/scans omitted. This worktree contains no new Gigabyte module; implementation work in another checkout is not assumed present here.
+Risk: persistent teardown, calibration writes, reset/init side effects, unknown exact SMBIOS match, firmware-specific multi-controller layouts. Electrical/current limit and concrete damage mechanism Unknown. Effort medium/high: one HID family, bounded hardware-info/calibration reads, per-board reconciliation and explicit transition scheduling. Verdict **needs read-back**; hardware-info queries must be post-selection, persistence/calibration/reset/scans omitted. The module `gigabyte.fusion2-usb` was merged on 2026-12-04 within these limits (`GIGABYTE_FUSION2_USB.md`).
 ## MSI HID 112 / 162 / 185 / 761 and disabled 290 — needs read-back
 
 OpenRGB: `Controllers/MSIMotherboardController/`, including its four controller subdirectories and shared `MSIMotherboardCommon.h`; GPL-2.0-or-later headers. SignalRGB 2.5.86: seven motherboard plugins under `Plugins/MSI/`, facts only, no supplied license. Exact registration/model strings, VID/PID pairs, zone declarations, capacities and per-row source anchors are retained in the model register below. VID is 1462 or 0DB0, not interchangeable; 0076 is a shared PID, not a family identifier. Full SMBIOS manufacturer for each HID registration is **Unknown**: the detector reads boardModel via DMI, but USB VID, a prefixed display name and HID manufacturer are not SMBIOS manufacturer evidence. The three manufacturer strings in the separate MSIRGB SuperIO detector do not establish them for every HID board.
@@ -289,7 +313,7 @@ Direct feature **51, 727 bytes**, header [51,09,area,subarea,00,00,count], then 
 
 `Update:458-512` sends dirty/selected zones and configuration, sleeping 5 ms after each frame; full updates can still send all zones. The local source only treats negative transfers as failures and can clear dirty state on a short write. A future port must require the complete expected length and discard all cached state on failure, including configuration. Native modes are **not implemented** by this controller (SetMode returns immediately). Its save parameter is unused; no dedicated save opcode is established for this family. Physical persistence of its setup is Unknown, so do not import the opaque setup as a supposedly volatile transaction.
 
-OpenRGB/SignalRGB paired-model conflicts include JRGB presence versus declared supported_zones, JPIPE counts (B850 Edge TI 10 versus 11: smaller 10 only after address/layout is qualified), and JAF/JARGB topology. Omit disputed channels. Existing local `msi.gen1` is narrower than either source and is **implemented, not hardware-tested**; this analysis changes no profile, including the B850 Edge TI profile. Effort medium for the already-qualified packet subset, high for new setup/layout coverage. Verdict **needs read-back**; **needs owner decision** for initializer provenance, with opaque or persist-unknown configuration excluded.
+OpenRGB/SignalRGB paired-model conflicts include JRGB presence versus declared supported_zones, JPIPE counts (B850 Edge TI 10 versus 11: smaller 10 only after address/layout is qualified), and JAF/JARGB topology. Omit disputed channels. Existing local `msi.gen1` is narrower than either source; MS-7E62 is owner-confirmed, the other profiles are not tested. Effort medium for the already-qualified packet subset, high for new setup/layout coverage. Verdict **needs read-back**; **needs owner decision** for initializer provenance, with opaque or persist-unknown configuration excluded.
 
 ### Native modes and disabled 290
 
@@ -330,8 +354,8 @@ Selection was repeated over the installed plugin text without importing or execu
 | `Plugins/Msi/162 Byte Motherboard Controller/MSI_Motherboard_Controller_0x7B18.js` | `14` | 301 | MSI162 |
 | `Plugins/Msi/162 Byte Motherboard Controller/MSI_Motherboard_Controller_0x7B85.js` | `14` | 301 | MSI162 |
 | `Plugins/Msi/162 Byte Motherboard Controller/MSI_Motherboard_Controller_0xB926.js` | `14` | 301 | MSI162 |
-| `Plugins/Msi/185 Byte Motherboard Controller/MSI_185Byte_Controller.js` | `15` | 3079 | NZXT Hue2 motherboard subset |
-| `Plugins/Msi/185 Byte Motherboard Controller/MSI_185Byte_Controller_0x0DB0.js` | `15` | 2714 | NZXT Hue2 motherboard subset |
+| `Plugins/Msi/185 Byte Motherboard Controller/MSI_185Byte_Controller.js` | `15` | 3079 | MSI 185/761 |
+| `Plugins/Msi/185 Byte Motherboard Controller/MSI_185Byte_Controller_0x0DB0.js` | `15` | 2714 | MSI 185/761 |
 | `Plugins/Nzxt/NZXT_Motherboard.js` | `9` | 265 | NZXT Hue2 motherboard subset |
 
 Every raw OpenRGB DEVICE_TYPE_MOTHERBOARD hit is accounted for below; NZXT and non-motherboard-classified OEM boundary cases are explicit additions. All OpenRGB paths are relative to its source root.

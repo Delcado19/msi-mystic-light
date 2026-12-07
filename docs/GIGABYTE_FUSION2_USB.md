@@ -1,6 +1,13 @@
 # Gigabyte RGB Fusion 2 USB
 
-Status: research recorded; phase 2 in progress. No hardware testing.
+Module `gigabyte.fusion2-usb` built and merged (2026-12-04), shipped behind the untested-hardware opt-in.
+
+| Item | Status |
+|---|---|
+| Four boards (X570 GAMING X, H610M D3H DDR4, B860I AORUS PRO ICE, H810M H), ARGB direct, 120 LEDs per channel | built, never run on hardware |
+| Color order follows OpenRGB `SetStripColors` (its lookup labels BRG/GBR are swapped) | tested in software only |
+| Interface number; whether firmware capacity covers 120 LEDs; analog brightness | unknown |
+| Native modes, onboard/12 V zones, Gen2 count discovery, persistence | excluded (owner) |
 
 ## Sources and scope
 

@@ -1,214 +1,52 @@
-# MSI mainboard LED protocol, "800-series" generation (VID `0x0DB0`/PID `0x0076`)
+# MSI 800-series mainboard LED protocol (USB `0DB0:0076`)
 
-Covers, among others, the MSI MPG B850 Edge TI WiFi analyzed in
-`OpenRGBResearch/msi-b850/PROTOCOL_NOTES.md`. Source: `MSI_800sLed.cs`,
-identical (aside from minor differences) in `LEDKeeper2.exe\MSI_LED\` and
-`MysticLight_AllDevice.dll\Device\MB_800\`. Driver selection confirmed via
-`VID_MSI_Common = 3504` (`0x0DB0`), `PID_MSI_Common = 118` (`0x0076`) —
-exactly the VID:PID of the B850 board.
+From MSI's decompiled `MSI_800sLed.cs` (LEDKeeper2 / `MysticLight_AllDevice.dll`), checked against captures and on the
+owner's MPG B850 EDGE TI WIFI (MS-7E62). Driver: `msi.gen1` (`HARDWARE_MODULES.md`).
 
-**This file is a correction** to part of
-`OpenRGBResearch/msi-b850/PROTOCOL_NOTES.md` (there marked as "Open core
-finding"/"Confirmed pattern") — see the "Correction 2026-10-17" section
-inserted directly into that file. Everything here is **derived purely from
-the decompiled vendor code; nothing was sent to the board.**
+## Status
 
-## Report `0x50` ("Gen1"), 290 bytes — status and default configuration
+| Item | Status |
+|---|---|
+| 0x50 record layout, 0x51 per-LED report, arming via Advanced (9) | owner-confirmed on MS-7E62 |
+| Zone indices of MS-7E62 | confirmed by MSI's catalog (`ONLINE_DATA_CATALOG.md`) |
+| IO shield (JPIPE1) per-LED | not tried (needs a GO); treated as one color |
+| IO shield LED count (SignalRGB says 11) | not checked |
+| Gen2 detection (0x90+port) on these headers | not investigated; LED discovery reports Unknown |
+| maxLeds 120 vs manual 240 | not checked |
 
-```
-Byte 0:        Report ID (0x50 / 80)
-Byte 1-288:    18 records of 16 bytes each (see below), contiguous from byte 1
-Byte 289:      "Store" flag (1 = persist to board NVRAM, 0 = session only)
-```
+## Report 0x50 ("Gen1"), 290 bytes - zone configuration
 
-**Correction to the original capture analysis**: there is **no separate
-13-byte header** before the records — record 0 starts directly at byte 1.
-What the original analysis read as a "header" (bytes 1-13) is actually the
-first 13 of the 16 bytes of record 0 (`LightingMode` + `Color_1..4`, minus
-the last 3 fields). This retroactively explains both the observed
-"color record = selection record − 1" formula and the special case "header =
-JARGB1 color": both observations are artifacts of a record boundary shifted
-by 13 bytes, not a real protocol quirk.
+`[0] 0x50`, `[1..288]` 18 records of 16 bytes, `[289]` Store (1 = write to board NVRAM, 0 = session). We always send 0.
 
-### Record layout (16 bytes, per zone/"area")
+| Record byte | Field |
+|---|---|
+| 0 | LightingMode: Off 0, Wave 1, Steady 2, Flame 3, Breathing 4, ColorRing 5, Lightning 6, Recreation 7, Meteor 8, Advanced 9, GodLike 10 |
+| 1-12 | Color_1..Color_4 (RGB) |
+| 13 | Option1: bits 0-1 ColorCount |
+| 14 | Option2: bit 7 SelectAll, bit 6 Direction, bit 5 ColorSelection (0 rainbow, 1 user), bits 4-2 Brightness 0-5, bits 1-0 Speed 0-2 |
+| 15 | Cycle_Num (default 30) |
 
-| Offset in record | Field | Meaning |
-|---|---|---|
-| 0 | `LightingMode` | `Off=0,Wave=1,Steady=2,Flame=3,Breathing=4,ColorRing=5,Lightning=6,Recreation=7,Meteor=8,Advanced=9,GodLike=10` |
-| 1-3 | `Color_1` (R,G,B) | |
-| 4-6 | `Color_2` (R,G,B) | |
-| 7-9 | `Color_3` (R,G,B) | |
-| 10-12 | `Color_4` (R,G,B) | |
-| 13 | `Option1` | Bits 0-1: `ColorCount` (1-4 active colors) |
-| 14 | `Option2` | Bit 7: `SelectAll` · Bit 6: `Direction` · Bit 5: `ColorSelection` (0=Rainbow,1=User) · Bits 4-2: `Brightness` (0-5 → 0/20/40/60/80/100%) · Bits 1-0: `Speed` (0-2) |
-| 15 | `Cycle_Num` | e.g. `30` (default) |
+Records (`Enum_LedArea`): JARGB1-3, JAF, JPIPE1-5, JRGB1-2, Onboard1-6, SelectAll. MS-7E62: JARGB_V2_1/2/3 = 0/1/2,
+EZ Conn 3, IO COVER 4, JRGB1 9, SELECT ALL 11. There is no separate header before record 0 (an earlier capture reading
+was off by 13 bytes). The 0xB5/0x35 toggle seen in captures is only the SelectAll bit.
 
-18 records = `Enum_LedArea`: `JARGB1,JARGB2,JARGB3,JAF,JPIPE1-5,JRGB1,JRGB2,
-Onboard1-6,SelectAll` (index 0-17). These are the internal vendor labels;
-for the MS-7E62 board specifically, the mapping to the labels shown in MSI
-Center (IO Cover, EZ Conn, JARGB_V2_1/2/3) is now **confirmed, not
-inferred** — MSI's own `Mystic Light Online Data.dat` catalog ships a
-per-board zone list with this exact mapping (`JARGB_V2_1=0, JARGB_V2_2=1,
-JARGB_V2_3=2, EZ Conn=3, IO COVER=4, JRGB1=9, SELECT ALL=11`), which matches
-`OpenRGBResearch/msi-b850/PROTOCOL_NOTES.md`'s independently
-capture-derived Record-Index table exactly. See
-[`ONLINE_DATA_CATALOG.md`](ONLINE_DATA_CATALOG.md). Note index 11 is
-`Onboard1` in the generic enum but relabeled `SELECT ALL` in this board's
-own catalog entry — a board-specific repurposing, not a separate area.
+## Report 0x51 ("Gen1_Adv"), 727 bytes - per-LED colors
 
-### Verification against the existing capture template
+`[0] 0x51, [1] 0x09, [2..3] area (big endian), [4..5] 0, [6] LED count, [7..] RGB per LED`.
+Areas: JRGB1 512, JRGB2 513, JPIPE1-5 768-772, JARGB1-3 1024-1026, SelectAll 1536, OnBoard1-6 1792-1797, JAF 2048.
 
-The 290-byte raw payload from `MSIMysticLight290Controller.cpp`
-(`MSI290_TEMPLATE`, a real capture already accepted by the board) matches
-this layout exactly, e.g.:
+- A header shows 0x51 colors only after a 0x50 report set it to Advanced (9). Transient; resent every frame.
+- SignalRGB's plugin for `0DB0` uses the same layout. MS-7E62 per that plugin: JARGB1-3 and EZ Conn up to 120 LEDs,
+  JPIPE1 "IO Shield", JRGB1 one non-addressable LED; other MS-7E62 SKUs omit the IO shield.
 
-- `Cycle_Num` at the predicted position = `0x1E` = 30 (default value) ✓
-- `Option2` = `0xB5` at the predicted position → decodes to
-  `SelectAll=true, ColorSelection=User, Brightness=100%, Speed=Medium` —
-  the observed `0xB5↔0x35` toggle seen in captures is thus **only the
-  `SelectAll` bit**, not a standalone "zone selection marker byte".
+## Gen2 (0x90+port detect, 0xB0+port 761 bytes)
 
-### ⚠️ Safety-relevant finding: the `Store` flag is set on every write
+Up to 6 strips x 180 LEDs per port. MSI's software, its SDK and SignalRGB never use Gen2 for `0DB0` (only for `1462`).
+This does not prove the headers lack Gen2 detection.
 
-`MSI290_TEMPLATE` (and thus every write performed by
-`MSIMysticLight290Controller::Update()`, which copies this template
-unchanged as its base) has byte 289 = `0x01` — **persists to board NVRAM on
-every single `SET_REPORT`**, including during the 50ms-throttled Effects
-Plugin render loop (up to 20 flash writes/second while an effect runs
-continuously). This is specifically the kind of flash wear the safety rule
-in `PROTOCOL_NOTES.md` is meant to avoid, and a plausible (previously
-unidentified) contributor to the hang bug documented there
-(`hid_send_feature_report` blocking indefinitely). **Fixed** (2026-10-17):
-the controller's constructor now explicitly zeroes byte 289 right after
-copying the template, since this controller is Direct-mode only and never
-needs the persist-to-flash path. See `OpenRGB/Controllers/
-MSIMysticLightController/MSIMysticLight290Controller/
-MSIMysticLight290Controller.cpp` (`MSI290_STORE_OFFSET`). Not re-tested
-against real hardware yet.
+## Notes
 
-## Report `0x51` ("Gen1_Adv"), 727 bytes — per-LED addressing of individual segments
-
-```
-Byte 0:   Report ID (0x51 / 81)
-Byte 1:   fixed value 0x09
-Byte 2-3: Area (big-endian uint16, see Enum_Gen1AdvArea)
-Byte 4-5: reserved (0x00)
-Byte 6:   LED count in this packet
-Byte 7+:  LED colors, 3 bytes (R,G,B) per LED
-```
-
-`Enum_Gen1AdvArea`: `JRGB1=512,JRGB2=513,JPIPE1=768,JPIPE2=769,JPIPE3=770,
-JPIPE4=771,JPIPE5=772,JARGB1=1024,JARGB2=1025,JARGB3=1026,
-OnBoard1-6=1792-1797,SelectAll=1536,JAF=2048`.
-
-**Status: confirmed on the owner's `MPG B850 EDGE TI WIFI (MS-7E62)`** (live per-LED marker
-test on `JARGB2`, area `0x0401`, see `JARGB2_TOPOLOGY_TEST.md`). A header shows `0x51` colors
-only after a transient `0x50` report has set its `LightingMode` to `Advanced` (9); a test on
-2026-10-20 that sent correct `0x51` packets without this step saw no effect. The app arms
-direct-mode headers this way before every `0x51` stream (`HARDWARE_MODULES.md`). The report
-is transient (no store flag) and is resent every frame. SignalRGB's MSI plugin for VID
-`0x0DB0` uses the same 727-byte layout: `[0x51, 0x09, 0x04, HeaderIndex, 0x00, 0x00,
-LedCount, ...RGB]`.
-
-**Exact LED topology for `MPG B850 EDGE TI WIFI (MS-7E62)`**, per that
-plugin's own device table: 3 ARGB headers (`JARGB1/2/3`, up to 120 LEDs
-each), 1 EZ Connector (120 LEDs), `JPIPE1` ("IO Shield", 11 LEDs,
-vertical), `JRGB1` (1 non-addressable LED). Other `MS-7E62`-coded SKUs in
-the same table (e.g. `MAG B850 TOMAHAWK MAX WIFI`) omit the IO Shield
-zone — confirms board SKUs sharing a chip ID can still differ in which
-optional zones are physically present, as already suspected from the
-MSI online catalog.
-
-**IO Shield LED count is unverified (owner check 2026-11-15).** The `11 LEDs`
-above come only from SignalRGB's table; OpenRGB lists no IO Shield for MS-7E62
-and MSI's catalog names the zone (`IO COVER`, index 4) without a count. On the
-owner's board the cover looks like one color. MSI Center offers only whole-zone
-effects for IO COVER (no per-LED or device chain, unlike JARGB_V2_*). With a
-vertically moving SignalRGB effect the cover stayed solid red, so SignalRGB does
-not drive it per LED either. Lighting Studio keeps it a single-color zone (the
-profile's `maxLeds: 11` only caps averaged samples). No per-LED command for
-JPIPE1 (area 768) has been sent; do not try one without an explicit owner go.
-
-## Report `0x90`+port / `0xB0`+port ("Gen2"/"Gen2_Adv") — newer strip model
-
-An additional, newer system for addressable multi-strip headers
-(`Enum_TargetPort`: `JARGB1,JARGB2,JARGB3,JAF`), up to 6 physical strips per
-port at 180 LEDs each (`Gen2_PortMaxStripCount=6`,
-`Gen2_StripMaxLedCount=180`). Reports `0x90+port` (configuration/detection,
-`Gen2_Detect`) and `0xB0+port` (761 bytes, actual colors,
-`Gen2_Adv_ApplyPort`) — the 761-byte length matches the structure documented
-by the community (`nmelo/msi-mystic-light-x870e`) for a different board
-family, though there assumed to be report ID `0x51`. Most plausible
-explanation: **different board/firmware generations use different reports
-for the same concept** — this makes a blanket "report X = feature Y"
-mapping across board families unreliable, even within MSI's own code (Gen1
-vs. Gen2 are two entirely separate code paths with their own report ID
-ranges).
-
-**Observed software paths (2026-10-18)**: the examined software uses Gen1,
-supported by three
-independent sources now — `LEDKeeper2.exe`'s `Class_MB_800.cs` never calls
-any `Gen2_*` method, neither does the official redistributable SDK
-(`MysticLight_AllDevice.dll`), and SignalRGB's own plugin for VID `0x0DB0`
-(the `MysticLight761` class) only ever uses the `0x50`/`0x51` pair. Gen2 is
-present in those examined code paths for a *different* VID (`0x1462`, an older/different
-chip generation) — that plugin's code explicitly disables Gen2 support on
-its own boards via a dedicated write, something never exercised anywhere
-for `0x0DB0`.
-
-**Discovery qualification (2026-10-23):** these software paths do not prove
-that the physical ARGB V2 headers lack Gen2 LED detection. USB report-family
-names and external ARGB generations must not be equated. The packet LED
-count in `0x51` is supplied by the sender, not a measured attached count.
-No readback procedure for actual attached LED counts has been qualified for
-this controller. The modular driver therefore reports discovery as Unknown,
-rather than Unsupported. Investigating that capability remains open.
-
-## Upstream OpenRGB bug found while cross-checking: `FeaturePacket_PerLED_761` is 727 bytes, not 761
-
-Independent of this repo's own findings, reading OpenRGB's existing (not
-our fork's) `MSIMotherboardController` code against the vendor-confirmed
-727-byte `Gen1_Adv` report above turned up a genuine bug in upstream:
-
-- `MSIMotherboardCommon.h`: `FeaturePacket_PerLED_761` is named "761" but
-  its actual `sizeof()` is 727 bytes (7-byte header + `NUM_LEDS_761=720`
-  color bytes) — the name is a historical carry-over from the
-  `nmelo/msi-mystic-light-x870e` reference (761 bytes, different board),
-  not the real size of this struct.
-- `MSIMotherboard761Controller::Update()` already uses
-  `sizeof(FeaturePacket_PerLED_761)` (727, correct) for its real writes.
-- `MSIMotherboardControllerDetect.cpp`'s detection probe instead sent a
-  hardcoded `761` — a real length mismatch against the same report, not
-  just a cosmetic naming issue. Windows' `HidD_SetFeature` requires an
-  exact length match with the device's HID report descriptor, so the probe
-  could fail outright independent of whether the board actually supports
-  report `0x51`.
-
-**Fixed** (2026-10-17, local fix, not upstreamed): the probe now sends
-`sizeof(FeaturePacket_PerLED_761)` instead of the literal `761`. The struct
-is still named "761" — renaming it would touch class/file names across
-multiple files and wasn't done as part of this fix.
-
-## Why Mystic Light appears "softer" than OpenRGB (context for the user's observation)
-
-Two independent, code-backed reasons — **no additional interpolation/
-smoothing logic found on the software side** (neither in `MSI_800sLed.cs`
-nor in `SyncStyleControl.cs`/`CControl.cs` — colors are passed through
-directly there, no easing/blending code):
-
-1. **MSI Center uses the firmware's own animation modes** (`Wave`,
-   `Breathing`, `ColorRing`, `Meteor`, `GodLike`, …) — these transitions run
-   entirely inside the board's microcontroller firmware, including its own
-   (to us unknown) interpolation. OpenRGB's generic `RGBController`/Direct
-   mode approach, by contrast, practically always sets `LightingMode=Steady`
-   and pushes individual, discrete colors from the host, typically never
-   using these modes at all.
-2. **Per-LED addressing exists** (see `0x51`/`0x90+`/`0xB0+` above) and is
-   used by MSI itself for third-party integration — a standalone driver
-   that uses these reports instead of only `0x50` could achieve the same
-   granularity as MSI Center.
-
-For a standalone app this means: **the smoothness is a protocol/feature
-choice, not a hardware advantage of MSI's.** The relevant work is setting
-`LightingMode` correctly, or using the per-LED reports, not building custom
-transition math.
+- MSI Center looks "softer" because it uses the firmware animation modes; there is no host-side smoothing. Our per-LED
+  stream achieves the same granularity.
+- OpenRGB findings fixed in the owner's local fork (not upstreamed): its 290-byte template had Store = 1 (an NVRAM write
+  per frame), and the detection probe sent 761 bytes for the 727-byte report.
