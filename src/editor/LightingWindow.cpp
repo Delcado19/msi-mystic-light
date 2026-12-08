@@ -601,7 +601,7 @@ LightingWindow::LightingWindow(ComponentCatalog catalog,
     auto* hardwareOutput=new QWidget; deviceOutput_=new QVBoxLayout(hardwareOutput); deviceOutput_->setContentsMargins(0,0,0,0);
     hardwareOptions->setMinimumWidth(320);hardwareOptions->setMaximumWidth(620);
     hardwareColumns->addWidget(hardwareOptions,2); hardwareColumns->addWidget(hardwareOutput,3);
-    auto* hardwareEmpty=new QLabel("No compatible controller detected\n\nConnect a supported device and choose Refresh. Saved layouts remain editable offline; arranging components does not connect hardware.");
+    auto* hardwareEmpty=new QLabel("No compatible controller detected\n\nConnect a supported device and choose Scan hardware. Saved layouts remain editable offline; arranging components does not connect hardware.");
     hardwareEmpty->setObjectName("hardwareEmptyState");hardwareEmpty->setWordWrap(true);hardwareEmpty->setProperty("emptyState",true);
     deviceOutput_->addWidget(hardwareEmpty);deviceOutput_->addStretch();
     auto* hardwareTitle=new QLabel("Devices"); hardwareTitle->setProperty("heading",true);
@@ -2248,7 +2248,7 @@ void LightingWindow::refreshHeader()
     const bool attachable = channel.direct && !channelHasFixedComponent(channel);
     add->setEnabled(attachable && available > 0);
     const int leds=document_.outputLedsUsed(assignment);
-    if(auto* empty=findChild<QLabel*>("hardwareEmptyState"))empty->setText(QString("No compatible controller detected\n\nSaved selection: %1 / %2\n%3 components / %4 LED addresses configured.\n\nChoose Refresh to check connections. Layouts remain editable offline.").arg(profile.name,channel.id).arg(assignment.placements.size()).arg(leds));
+    if(auto* empty=findChild<QLabel*>("hardwareEmptyState"))empty->setText(QString("No compatible controller detected\n\nSaved selection: %1 / %2\n%3 components / %4 LED addresses configured.\n\nChoose Scan hardware to check connections. Layouts remain editable offline.").arg(profile.name,channel.id).arg(assignment.placements.size()).arg(leds));
     for(const auto& placement:document_.state().placements) if(placement.id==layoutCanvas_->selection()) {
         const auto& component=document_.catalog()[placement.componentId]; headerTitle_->setText(document_.componentName(placement));
         headerSummary_->setText(QString("%1 / %2 light points / %3 LED addresses\n%4 addresses available%5")
@@ -2893,7 +2893,7 @@ QStringList LightingWindow::selectedOutputKeys() const
         if(!data.isEmpty() && !keys.contains(key) && outputStates_.contains(key)) keys.append(key);
     };
     // An edit rebuilds the list and restores only the current row, not the selection (seen 2026-12-08); the current row
-    // is the user's choice then, as the portable output list already assumed.
+    // is the user's choice then.
     auto items=components_->selectedItems();
     if(items.isEmpty() && components_->currentItem()) items.append(components_->currentItem());
     for(const auto* item:std::as_const(items)) {
@@ -2959,7 +2959,7 @@ void LightingWindow::setOutputState(const QString& state)
 {
     auto* action=findChild<QAction*>("reviewOutput"); action->setText("Output: "+state);
     // Shown once: the status pill and its tooltip. It was repeated in the tooltip and as a Devices line
-    // (owner review 2026-11-26: "redundant"); the service panel keeps its own per-output list.
+    // (owner review 2026-11-26: "redundant"); per-output states are in the Devices list.
     const auto explanation=state=="Running" ? QString("Canvas edits and playback update the lights live.") :
         state=="Stopped" ? QString("No colors are sent. Resume output in Devices.") : QString();
     const auto summary="Output: "+state+(explanation.isEmpty() ? QString() : "\n"+explanation);

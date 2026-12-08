@@ -1,4 +1,4 @@
-# Continue here - state 2026-12-07
+# Continue here - state 2026-12-08
 
 Current state, rules and open points only. The full build diary is in git (`git log -p -- CONTINUE.md`, before the
 commit "docs: CONTINUE.md rewritten" of 2026-12-07).
@@ -6,11 +6,18 @@ commit "docs: CONTINUE.md rewritten" of 2026-12-07).
 ## State
 
 - Branch: `master` only (owner rule 2026-12-04: no feature branches or worktrees). Last build **R84**
-  (`Downloads\LightingStudio-local-r83.zip`, build ID `GS-06-R83`), pushed up to `0767f21`.
-- Build `build\r36-build.cmd`, tests `build\r36-ctest.cmd`: 24 CTest suites, all green for R83.
+  (`Downloads\LightingStudio-local-r84.zip`, build ID `GS-06-R84`); all commits pushed 2026-12-08.
+- Build `build\r36-build.cmd`, tests `build\r36-ctest.cmd`: 24 CTest suites, all green for R84.
 - Package: bump `studioBuildId` in `src/editor/LightingWindow.cpp`, then `python -I scripts/package_release.py
   --runtime build/r36/Release --archive <Downloads zip> --folder LightingStudio-rNN --no-checksum`.
 - The owner runs the installed service; the editor streams every edit to it (`ServicePanel`, every 80 ms).
+
+## Next
+
+1. Owner checks R84 in the real window (Devices page, see the first row of "Open checks"); fix what the owner reports.
+2. Planned A, first step: a read-only board candidate table (board, OpenRGB/SignalRGB source, protocol, save/flash
+   command present or not). Nothing is built or sent to hardware from it; start only with the owner.
+3. Then the owner picks from "Waiting for a GO or a decision".
 
 ## Rules (owner)
 
@@ -29,6 +36,7 @@ commit "docs: CONTINUE.md rewritten" of 2026-12-07).
 
 | Item | Status | Evidence |
 |---|---|---|
+| Devices page R82-R84: one list, action bar for the selection, output footer under the list, status symbols, Connecting pulse on Resume, Not connected branch, Rename device | tested (`pauseFollowsDeviceSelection`, `absentDevicesHaveOwnSection`); R84 rendered offscreen and with the Windows platform at 1600x900 | not seen in the real window; pulse animation not seen |
 | Rotation grip always on top, also in the header band (R80) | tested (`rotationGripReachableOnTop`) | not seen in the real window |
 | Images end at the canvas edge, drifting images still wrap (R80) | tested (`limitToFrameForParticles`) | not seen |
 | AGON artwork 3x2.5 (R80) | tested (`productPhotosByCategory`) | not seen |
@@ -117,18 +125,6 @@ Other hardware checks (no profile of their own):
 ## Waiting for a GO or a decision
 
 - GPU setting without restart; fitted view including source frames; service stream without the temp-file round trip.
-- Devices page rebuild, decided by the owner 2026-12-07, plan waits for GO: one list (device > connector > component)
-  with one action bar; stopping a single device = Pause (existing, device stays open); name = profile name, renamable,
-  a number for identical devices; same list in the portable editor; status symbols drawn as icons, symbol colored,
-  text light (Running #22C55E, Stopped #EF4444, Conflict #EAB308, Paused #60A5FA); "In use" becomes "Conflict".
-  Not chosen: yellow Not responding, yellow error dot. Rotate cursor goes in this build.
-  R82 seen by the owner (2026-12-08): details beside the list were clipped, bare Pause/Resume not found, Resume all
-  showed nothing for seconds. Owner decisions then: buttons "Pause selected"/"Resume selected"; Connecting as a
-  pulsing Ice Cyan dot at once on Resume (impeccable review); unplugged devices in their own closed branch.
-  Built in R83: those three plus the clipping fix.
-  R83 seen by the owner (2026-12-08): buttons in four rows and two places, bottom bar not aligned with the list.
-  Owner decision: output buttons (Resume/Stop all, Resolve conflicts) as the footer under the list; right column only
-  the chosen connector. Built in R84 (24/24 CTest green, offscreen render checked, not seen in the real window).
 - SMBus/Super-I/O boards (bus shared with RAM SPD). MSI 112/162/185 families stay out (no read-only way to tell them apart).
 - CodeRabbit review of the commits after 372efed.
 - Downscale the ~19 MB of hardware photos in the repo.
@@ -157,7 +153,6 @@ Other hardware checks (no profile of their own):
 - AK35I ACK read has no timeout (hidapi offers none; the service abandons a hung worker after 1 s).
 - Module interface 1.1: an older module DLL is refused and blocks all output; the installer replaces the whole folder.
 - More than ~4 CPU-rendered layers lower the service frame rate (render 8.5 ms for 1 layer, 29 ms for 4; tick 33 ms).
-- Leftover folder `../msi-mystic-light-gigabyte` (no git repository; merged 2026-12-04).
 - Codex jobs: `build/session-tools/small` (`run.sh`); its sandbox cannot clone over HTTPS, fetch sources first.
 
 ## Recent builds

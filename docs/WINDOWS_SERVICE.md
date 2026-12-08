@@ -54,11 +54,11 @@ runs unelevated and only while its window is open.
 |---|---|
 | Running / Connecting / Paused / Stopped | normal |
 | Not connected | Windows does not list the HID interface; waits for an arrival event, then continues |
-| Not responding | listed but failing: retried alone after 1 s, 5 s, 15 s, 1 min, then every 5 min; resets after 1 min stable output, any HID change, resume or Refresh |
+| Not responding | listed but failing: retried alone after 1 s, 5 s, 15 s, 1 min, then every 5 min; resets after 1 min stable output, any HID change, resume or Scan hardware |
 | Conflict | another program writes to it; checked once a minute; the error names the program |
 
 - Presence reads Windows' HID path list (no device opened), at most once a second (median 0.22 ms).
-- A full scan runs at start, after resume, on HID arrival, Refresh, Resume all output, after a conflict stop.
+- A full scan runs at start, after resume, on HID arrival, Scan hardware, Resume all output, after a conflict stop.
   It runs on a worker; the pipe keeps answering. A scan over 12 s is abandoned (editor request timeout 15 s).
 - A hung driver call: the worker is set aside after 1 s, its endpoint shows Not responding and is not reopened until the
   call returns. RAM and GPU endpoints have no plug events and are retried as Not responding.
