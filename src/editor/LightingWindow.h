@@ -51,8 +51,11 @@ public:
     // error or hint per key, shown as the state's tooltip (the output lists beside it were removed 2026-12-08).
     void setOutputStates(const QMap<QString,QString>& states, const QMap<QString,QString>& details = {});
     const QMap<QString,QString>& outputStates() const { return outputStates_; }
-    // The one name a device carries everywhere: profile name, " #n" among identical devices (ordered by endpoint).
+    // The one name a device carries everywhere: the user's own name, else the profile name with " #n" among identical
+    // devices (ordered by endpoint).
     QString deviceName(const QString& profileId, const QString& endpoint) const;
+    // More > Rename device... asks through this; tests answer without a dialog. nullopt: cancelled, empty: profile name.
+    std::function<std::optional<QString>(const QString& current)> askDeviceName;
     void installOutputPanel(QWidget* panel);
     void restoreLegacyHardware(const QString& path);
     QString projectFile() const { return fileName_; }

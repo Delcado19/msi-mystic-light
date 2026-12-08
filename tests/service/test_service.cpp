@@ -888,6 +888,23 @@ void ServiceTest::identicalDevicesAreNumbered() {
     window.document().removeDevice("path-b",profile.id);
     QCOMPARE(window.deviceName(profile.id,"path-a"),profile.name); // a single device needs no number
     QCOMPARE(connectorRow(window,"path-a")->parent()->text(0),profile.name);
+    // Own name (owner 2026-12-07): wins over the profile name, saved with the project, undoable, moves with the setup.
+    const auto deviceKey=[&](const QString& endpoint){return endpoint+QChar('\n')+profile.id;};
+    window.askDeviceName=[](const QString& current){return std::optional<QString>(current.isEmpty() ? "  Desk board " : "");};
+    window.findChild<QTreeWidget*>("layoutComponents")->setCurrentItem(connectorRow(window,"path-a"));
+    auto* rename=moreAction(window,"Rename device...");QVERIFY(rename && rename->isEnabled());rename->trigger();
+    QCOMPARE(window.deviceName(profile.id,"path-a"),QString("Desk board"));QCOMPARE(connectorRow(window,"path-a")->parent()->text(0),QString("Desk board"));
+    QTemporaryDir dir;const auto file=dir.filePath("named.lighting.json");try{window.document().save(file);}catch(const std::exception& e){QFAIL(e.what());}
+    LightingDocument reopened(fixtureCatalog(),nullptr,{profile});try{reopened.load(file);}catch(const std::exception& e){QFAIL(e.what());}
+    QCOMPARE(reopened.state().deviceNames.value(deviceKey("path-a")),QString("Desk board"));
+    window.document().history()->undo();QCOMPARE(window.deviceName(profile.id,"path-a"),profile.name);
+    window.document().history()->redo();QCOMPARE(window.deviceName(profile.id,"path-a"),QString("Desk board"));
+    QVERIFY(window.document().reassignDevice("path-a","path-z",profile.id));
+    QCOMPARE(window.deviceName(profile.id,"path-z"),QString("Desk board"));QVERIFY(!window.document().state().deviceNames.contains(deviceKey("path-a")));
+    // Empty restores the product name; an over-long name is refused.
+    window.findChild<QTreeWidget*>("layoutComponents")->setCurrentItem(connectorRow(window,"path-z"));moreAction(window,"Rename device...")->trigger();
+    QCOMPARE(window.deviceName(profile.id,"path-z"),profile.name);
+    QVERIFY_THROWS_EXCEPTION(std::invalid_argument,window.document().renameDevice("path-z",profile.id,QString(65,'x')));
     window.document().history()->setClean();window.closing();
 }
 

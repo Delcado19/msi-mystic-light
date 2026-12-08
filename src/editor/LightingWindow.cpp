@@ -326,6 +326,11 @@ LightingWindow::LightingWindow(ComponentCatalog catalog,
     confirmMoveComponents=[this](const QString& text) {
         return QMessageBox::question(this,"Move components",text,QMessageBox::Yes|QMessageBox::No,QMessageBox::Yes)==QMessageBox::Yes;
     };
+    askDeviceName=[this](const QString& current)->std::optional<QString> {
+        bool ok=false;
+        const auto name=QInputDialog::getText(this,"Rename device","Name (empty: product name)",QLineEdit::Normal,current,&ok);
+        return ok ? std::optional<QString>(name) : std::nullopt;
+    };
     componentWatcher_=new QFileSystemWatcher(this); componentWatcher_->setObjectName("componentWatcher");
     // Files copied into the folder show up without a restart; reading happens on demand anyway.
     connect(componentWatcher_,&QFileSystemWatcher::directoryChanged,this,[this](const QString& changed) {
@@ -2768,6 +2773,7 @@ void LightingWindow::setOutputStates(const QMap<QString,QString>& states, const 
 
 QString LightingWindow::deviceName(const QString& profileId, const QString& endpoint) const
 {
+    if(const auto own=document_.state().deviceNames.value(endpoint+'\n'+profileId);!own.isEmpty()) return own;
     auto name=profileId;
     for(const auto& profile:document_.profiles()) if(profile.id==profileId && !profile.name.isEmpty()) name=profile.name;
     QStringList endpoints;
@@ -2810,12 +2816,26 @@ void LightingWindow::fillDeviceMenu(QMenu* menu)
         }
         else if(action->objectName()=="deviceMenuSection") section=action;
     }
+    // The chosen device comes from the list itself (renaming needs no output); its state from the output states.
+    auto items=components_->selectedItems();
+    if(items.isEmpty() && components_->currentItem()) items.append(components_->currentItem());
+    QVariantMap device;
+    if(!items.isEmpty()) device=items.first()->data(0,boardRole).toBool() && items.first()->childCount()
+        ? items.first()->child(0)->data(0,Qt::UserRole+1).toMap() : connectorData(items.first());
+    const auto endpoint=device["path"].toString(), profileId=device["profileId"].toString();
     const auto keys=selectedOutputKeys();
-    const auto parts=keys.isEmpty() ? QStringList{} : keys.first().split('\n');
-    const auto endpoint=parts.value(0), profileId=parts.value(1), state=keys.isEmpty() ? QString{} : outputStates_.value(keys.first());
+    const auto state=keys.isEmpty() ? QString{} : outputStates_.value(keys.first());
     // Only an unplugged device can be removed or handed on; a connected one would come back with the next scan.
     const bool absent=state=="Not connected";
     const auto add=[&](QAction* action) { action->setProperty("deviceEntry",true); menu->insertAction(section,action); return action; };
+    auto* rename=add(new QAction("Rename device...",menu)); rename->setObjectName("renameDevice"); rename->setEnabled(!endpoint.isEmpty());
+    rename->setToolTip("Your own name for this device, shown everywhere it appears. Empty restores the product name.");
+    connect(rename,&QAction::triggered,this,[this,endpoint,profileId] {
+        const auto answer=askDeviceName ? askDeviceName(document_.state().deviceNames.value(endpoint+'\n'+profileId)) : std::nullopt;
+        if(!answer) return;
+        try { document_.renameDevice(endpoint,profileId,*answer); }
+        catch(const std::exception& error) { statusBar()->showMessage(QString::fromUtf8(error.what()),8000); }
+    });
     auto* again=add(new QAction("Try again",menu)); again->setObjectName("retryDevice");
     again->setEnabled(state=="Not responding" || state=="Conflict" || state=="Faulted");
     connect(again,&QAction::triggered,this,[this,endpoint] { emit retryRequested(endpoint); });
@@ -2834,7 +2854,7 @@ void LightingWindow::fillDeviceMenu(QMenu* menu)
     auto* remove=add(new QAction("Remove device from project",menu)); remove->setObjectName("removeDeviceFromProject"); remove->setEnabled(absent);
     connect(remove,&QAction::triggered,this,[this,endpoint,profileId] {
         document_.removeDevice(endpoint,profileId); statusBar()->showMessage("Device removed from the project. Undo restores it.",8000); });
-    if(keys.isEmpty()) add(new QAction("Choose a device in the list first",menu))->setEnabled(false);
+    if(endpoint.isEmpty()) add(new QAction("Choose a device in the list first",menu))->setEnabled(false);
 }
 
 void LightingWindow::setOutputState(const QString& state)

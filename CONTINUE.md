@@ -123,7 +123,8 @@ Other hardware checks (no profile of their own):
   text light (Running #22C55E, Stopped #EF4444, Conflict #EAB308, Paused #60A5FA); "In use" becomes "Conflict".
   Not chosen: yellow Not responding, grey Connecting/Not connected, yellow error dot. Rotate cursor goes in this build.
   Built locally (24/24 CTest green, not in a ZIP, not seen in the real window): one list with one action bar in both
-  modes, drawn status symbols, "Conflict", one device name with " #n". Still open in this rebuild: rename, rotate cursor.
+  modes, drawn status symbols, "Conflict", one device name with " #n", Rename device..., rotate cursor with a filled
+  arrow head (drawn by math, the real cursor not looked at).
 - SMBus/Super-I/O boards (bus shared with RAM SPD). MSI 112/162/185 families stay out (no read-only way to tell them apart).
 - CodeRabbit review of the commits after 372efed.
 - Downscale the ~19 MB of hardware photos in the repo.

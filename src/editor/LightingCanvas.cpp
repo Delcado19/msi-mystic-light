@@ -391,9 +391,12 @@ const QCursor& rotateCursor()
     static const auto* cursor=[] {
         QPixmap pixmap(24,24);pixmap.fill(Qt::transparent);QPainter painter(&pixmap);painter.setRenderHint(QPainter::Antialiasing);
         for(const auto& pen:{QPen(QColor(8,14,26),4,Qt::SolidLine,Qt::RoundCap,Qt::RoundJoin),QPen(Qt::white,2,Qt::SolidLine,Qt::RoundCap,Qt::RoundJoin)}) {
-            painter.setPen(pen);painter.drawArc(QRectF(5,5,14,14),-30*16,270*16);
-            painter.drawPolyline(QPolygonF{QPointF(8.5,19.5),QPointF(12,19),QPointF(11.5,15.5)});
+            painter.setPen(pen);painter.drawArc(QRectF(5,5,14,14),-30*16,240*16);
         }
+        // Filled head at the arc's end (210 degrees, point (5.9,15.5)), pointing along the turn: the former thin hook at
+        // the bottom was hard to see (owner, 2026-11-30).
+        painter.setPen(QPen(QColor(8,14,26),1,Qt::SolidLine,Qt::RoundCap,Qt::RoundJoin));painter.setBrush(Qt::white);
+        painter.drawPolygon(QPolygonF{QPointF(8.5,14.0),QPointF(3.3,17.0),QPointF(9.4,21.6)});
         painter.end();return new QCursor(pixmap,12,12);
     }();
     return *cursor;

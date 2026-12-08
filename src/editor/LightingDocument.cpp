@@ -568,6 +568,7 @@ void eraseDevice(LightingState& state, const QString& endpoint, const QString& p
     state.assignments.removeIf([&](const auto& assignment) { return gone.contains(assignment.id); });
     for (auto& layer : state.layers) for (const auto& id : gone) layer.channelTargets.removeAll(id);
     state.placements.removeIf([&](const auto& placement) { return placements.contains(placement.id); });
+    state.deviceNames.remove(endpoint + '\n' + profileId);
 }
 }
 void LightingDocument::removeDevice(const QString& endpoint, const QString& profileId)
@@ -585,8 +586,22 @@ bool LightingDocument::reassignDevice(const QString& endpoint, const QString& ta
         eraseDevice(state, target, profileId);
         for (auto& assignment : state.assignments)
             if (assignment.endpoint == endpoint && assignment.profileId == profileId) assignment.endpoint = target;
+        // The own name belongs to the setup, so it moves with it.
+        if (const auto name = state.deviceNames.take(endpoint + '\n' + profileId); !name.isEmpty())
+            state.deviceNames.insert(target + '\n' + profileId, name);
     });
     return true;
+}
+
+void LightingDocument::renameDevice(const QString& endpoint, const QString& profileId, const QString& name)
+{
+    const auto trimmed = name.trimmed();
+    if (trimmed.size() > 64) throw std::invalid_argument("A device name has at most 64 characters");
+    const auto key = endpoint + '\n' + profileId;
+    if (state_.deviceNames.value(key) == trimmed) return;
+    edit("Rename device", [&](LightingState& state) {
+        if (trimmed.isEmpty()) state.deviceNames.remove(key); else state.deviceNames.insert(key, trimmed);
+    });
 }
 
 void LightingDocument::removeComponents(const QSet<QUuid>& ids)
@@ -1151,6 +1166,10 @@ void LightingDocument::save(const QString& fileName, bool markClean, const Light
     QJsonObject project{{"schemaVersion", schema>=26 ? schema : references ? 25 : clipped ? 24 : sharedPositions ? 23 : 22}, {"width", 640}, {"height", 400},
         {"layers", layers}, {"placements", placements}, {"assignments", assignments}};
     if (!references || !components.isEmpty()) project.insert("components", components);
+    if (!saved.deviceNames.isEmpty()) {
+        QJsonObject names; for (auto it = saved.deviceNames.cbegin(); it != saved.deviceNames.cend(); ++it) names.insert(it.key(), it.value());
+        project.insert("deviceNames", names);
+    }
     const auto bytes = QJsonDocument(project).toJson();
     if (bytes.size() > 32 * 1024 * 1024) throw std::invalid_argument("Document exceeds 32 MiB; reduce images before saving");
     QSaveFile file(fileName);
@@ -1456,6 +1475,16 @@ void LightingDocument::load(const QString& fileName, const QJsonArray& playbackD
         }
     } else if (root.contains("assignments")) {
         throw std::invalid_argument("Channel assignments require schema 8");
+    }
+    if (root.contains("deviceNames")) {
+        if (!root.value("deviceNames").isObject()) throw std::invalid_argument("Invalid device names");
+        const auto names = root.value("deviceNames").toObject(); // one object: begin and end must come from the same copy
+        if (names.size() > 256) throw std::invalid_argument("Invalid device names");
+        for (auto it = names.constBegin(); it != names.constEnd(); ++it) {
+            if (!it.value().isString() || !it.key().contains('\n') || it.value().toString().trimmed().isEmpty() ||
+                it.value().toString().size() > 64) throw std::invalid_argument("Invalid device name");
+            candidate.deviceNames.insert(it.key(), it.value().toString());
+        }
     }
     validate(candidate);
     validateChannelAssignments(candidate, profiles_);

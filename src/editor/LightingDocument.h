@@ -76,6 +76,9 @@ struct LightingState {
     ComponentCatalog components; // Document-owned geometry participates in undo and portable saves.
     QVector<ComponentPlacement> placements;
     QVector<EffectLayer> layers; // Roots and their objects compose bottom to top; parentId defines ownership.
+    // The user's own device names (owner 2026-12-07), key endpoint + '\n' + profileId. Saved as the optional root key
+    // "deviceNames" without a schema bump: older hosts ignore it, and only the editor shows names.
+    QMap<QString, QString> deviceNames;
 };
 
 class MissingComponents : public std::invalid_argument {
@@ -147,6 +150,8 @@ public:
     // Same product at another endpoint (other USB port, replaced unit): layout, order and clocks move over, whatever
     // discovery had set up at the new endpoint is replaced (owner concept 2026-11-30). False: no such setup, nothing changed.
     bool reassignDevice(const QString& endpoint, const QString& target, const QString& profileId);
+    // Own name for a device, one undo step; an empty name restores the profile name. At most 64 characters.
+    void renameDevice(const QString& endpoint, const QString& profileId, const QString& name);
     void removeComponents(const QSet<QUuid>& placements);
     void moveComponent(const QUuid& placement, ChannelAssignment destination);
     int availableAddresses(const ChannelAssignment& assignment) const;

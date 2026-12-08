@@ -151,11 +151,13 @@ Stored ranges can be larger; older values outside the UI range stay unchanged.
 ## Devices
 
 - One list (device > connector > component) with one action bar: **Pause**, **Resume**, **Identify**, **More**
-  (component entries, Try again, Assign to another device..., Remove device from project, Import previous hardware
+  (component entries, Rename device..., Try again, Assign to another device..., Remove device from project, Import previous hardware
   layout...). A device row acts on all its connectors that have an output. The state column shows the output state with
   a drawn symbol (Running green, Stopped red, Conflict yellow, Paused blue; other states text only); a device whose
   connectors differ shows "Mixed". Errors and hints are the state's tooltip. Same list with the service and portable.
-- Each device has one name everywhere: the profile name, " #n" among identical devices (ordered by endpoint).
+- Each device has one name everywhere: **More > Rename device...** sets your own (max. 64 characters, empty restores
+  the product name, undoable, saved in the project as `deviceNames`); otherwise the profile name, " #n" among
+  identical devices (ordered by endpoint). The name moves with **Assign to another device...**.
 - Boards list their connectors as printed (`JARGB_V2_1`, `5 V ARGB`). JRGB1 (12 V) is disabled: no test hardware.
 - **Attach component...**: header, remaining address count, search with type and manufacturer filters, My components
   before Built-in, **New component...** / **+ Create "<text>"** quick form.
