@@ -5,9 +5,9 @@ commit "docs: CONTINUE.md rewritten" of 2026-12-07).
 
 ## State
 
-- Branch: `master` only (owner rule 2026-12-04: no feature branches or worktrees). Last build **R81**
-  (`Downloads\LightingStudio-local-r81.zip`, build ID `GS-06-R81`), pushed up to `f70c64c`.
-- Build `build\r36-build.cmd`, tests `build\r36-ctest.cmd`: 24 CTest suites, all green for R81.
+- Branch: `master` only (owner rule 2026-12-04: no feature branches or worktrees). Last build **R82**
+  (`Downloads\LightingStudio-local-r82.zip`, build ID `GS-06-R82`), pushed up to `f70c64c`.
+- Build `build\r36-build.cmd`, tests `build\r36-ctest.cmd`: 24 CTest suites, all green for R82.
 - Package: bump `studioBuildId` in `src/editor/LightingWindow.cpp`, then `python -I scripts/package_release.py
   --runtime build/r36/Release --archive <Downloads zip> --folder LightingStudio-rNN --no-checksum`.
 - The owner runs the installed service; the editor streams every edit to it (`ServicePanel`, every 80 ms).
@@ -122,7 +122,7 @@ Other hardware checks (no profile of their own):
   a number for identical devices; same list in the portable editor; status symbols drawn as icons, symbol colored,
   text light (Running #22C55E, Stopped #EF4444, Conflict #EAB308, Paused #60A5FA); "In use" becomes "Conflict".
   Not chosen: yellow Not responding, grey Connecting/Not connected, yellow error dot. Rotate cursor goes in this build.
-  Built locally (24/24 CTest green, not in a ZIP, not seen in the real window): one list with one action bar in both
+  Built in R82 (24/24 CTest green, not seen in the real window): one list with one action bar in both
   modes, drawn status symbols, "Conflict", one device name with " #n", Rename device..., rotate cursor with a filled
   arrow head (drawn by math, the real cursor not looked at).
 - SMBus/Super-I/O boards (bus shared with RAM SPD). MSI 112/162/185 families stay out (no read-only way to tell them apart).
@@ -160,6 +160,7 @@ Other hardware checks (no profile of their own):
 
 | Build | Content |
 |---|---|
+| R82 | Devices page: one list with one action bar (Pause, Resume, Identify, More) in service and portable mode, drawn status symbols, Conflict, Rename device, clearer rotate cursor |
 | R81 | Each picture's PNG encoded once: a save for the service stream took ~350 ms with the owner's photo, now 11 ms (owner: smooth) |
 | R80 | Images stop wrapping; rotation grip on top; AGON artwork smaller; switch `LIGHTING_EVENT_PROFILE=<file>` (`src/EventProfiler.h`) |
 | R79 | Image gestures stay on the GPU path; preview list shows device names |
