@@ -6,7 +6,7 @@ commit "docs: CONTINUE.md rewritten" of 2026-12-07).
 ## State
 
 - Branch: `master` only (owner rule 2026-12-04: no feature branches or worktrees). Last build **R82**
-  (`Downloads\LightingStudio-local-r82.zip`, build ID `GS-06-R82`), pushed up to `f70c64c`.
+  (`Downloads\LightingStudio-local-r82.zip`, build ID `GS-06-R82`), pushed up to `0767f21`.
 - Build `build\r36-build.cmd`, tests `build\r36-ctest.cmd`: 24 CTest suites, all green for R82.
 - Package: bump `studioBuildId` in `src/editor/LightingWindow.cpp`, then `python -I scripts/package_release.py
   --runtime build/r36/Release --archive <Downloads zip> --folder LightingStudio-rNN --no-checksum`.
