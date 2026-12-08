@@ -205,7 +205,11 @@ OutputFrame OutputPanel::enabledFrame(OutputFrame frame) const
 }
 void OutputPanel::refresh()
 {
-    status_->setText(authorizing_ ? "Connecting output..." : message_);
+    // RAM refused for lack of rights has no row until it is detected and assigned; the removed endpoint list showed it as
+    // "Run as administrator", so the hint stays visible here (2026-12-08).
+    const auto ramFailure=pawnIoRamDiscoveryError();
+    const auto ramHint=ramFailure.isEmpty() ? QString{} : "\nRAM: "+ramFailure+" Install PawnIO 2.x (https://pawnio.eu) if missing, run Lighting Studio as administrator, then use Hardware > Refresh.";
+    status_->setText((authorizing_ ? QString("Connecting output...") : message_)+ramHint);
     QVector<QPair<QString,QString>> devices;
     const auto append=[&](const QString& endpoint,const QString& profile) {
         const QPair<QString,QString> key{endpoint,profile}; if(!devices.contains(key)) devices.append(key);
