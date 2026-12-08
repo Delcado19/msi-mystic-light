@@ -109,9 +109,9 @@ QString ServiceConflictProcesses::stop(const ConflictProcess& process,bool force
 ServicePanel::ServicePanel(LightingWindow& window,Rpc rpc):QWidget(&window),rpc_(std::move(rpc)),window_(window) {
     if(!rpc_)rpc_=[](const QJsonObject& request){return StudioService::request(request,host());};
     window_.setPreviewFrameNeeded(false);
-    setObjectName("outputPanel");auto* layout=new QVBoxLayout(this);
-    auto* note=new QLabel("Windows service owns hardware output. Edits synchronize automatically; closing the editor keeps lighting running.");
-    note->setWordWrap(true);layout->addWidget(note);
+    // Footer of the Devices list (owner 2026-12-08): no own margins, so its edges line up with the list; the former note
+    // above the buttons is folded into the connected status line.
+    setObjectName("outputPanel");auto* layout=new QVBoxLayout(this);layout->setContentsMargins(0,0,0,0);
     auto* buttons=new QHBoxLayout;layout->addLayout(buttons);
     const auto button=[&](const QString& text,const std::function<void()>& action){auto* b=new QPushButton(text);buttons->addWidget(b);connect(b,&QPushButton::clicked,this,action);};
     button("Resume all output",[this]{window_.markConnecting();auto c=command("output");c["enabled"]=true;send(c);});
@@ -126,8 +126,8 @@ ServicePanel::ServicePanel(LightingWindow& window,Rpc rpc):QWidget(&window),rpc_
         } catch(const std::exception& e){status_->setText(QString::fromUtf8(e.what()));return;}
         send(command("scan"));
     });
+    buttons->addStretch();
     status_=new QLabel;status_->setObjectName("outputStatus");status_->setTextFormat(Qt::PlainText);status_->setWordWrap(true);layout->addWidget(status_);
-    layout->addStretch();
     // Pause, Resume and Try again come from the one action bar above the Devices list (owner 2026-12-07); the output list
     // that stood here and had to follow that list's selection is gone.
     connect(&window_,&LightingWindow::pauseRequested,this,[this](const QStringList& keys,bool pause){
@@ -202,7 +202,7 @@ void ServicePanel::display(const QJsonObject& reply) {
     reminded_.intersect(absentEndpoints);
     if(!reminded_.isEmpty())messages.append("Not connected for 30 days: choose it in the Devices list, then More > Remove device from project if it is gone for good.");
     messages.removeDuplicates();
-    status_->setText(messages.isEmpty()?"Service connected. Playback continues when the editor closes.":messages.join("\n"));
+    status_->setText(messages.isEmpty()?"Service connected. Edits synchronize automatically; closing the editor keeps lighting running.":messages.join("\n"));
     // A blocked device used to stay dark with the reason only in Devices and a tooltip (owner report
     // 2026-11-26: mouse dark after standby). A permanent status-bar notice shows a service-wide error for
     // as long as it lasts; transient status messages would overwrite it.

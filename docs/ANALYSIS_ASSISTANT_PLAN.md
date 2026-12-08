@@ -51,8 +51,8 @@ Mode: Operate. The visitor wants one task done: "make Lighting Studio see my har
 - **Power user:** knows Wireshark, wants to see the raw data, check what is recorded and keep a copy.
   They need the details on demand, not a separate expert mode.
 
-Entry point (one, per Product Principle 4): a **"Missing a device?"** button at the end of the device list in
-Devices. In the existing empty state ("No compatible controller detected") the same button is the primary action.
+Entry point (one, per Product Principle 4): a **"Missing a device?"** button beside **Scan hardware** in the
+Devices title row. In the existing empty state ("No compatible controller detected") the same button is the primary action.
 
 #### Outcome and proof
 

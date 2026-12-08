@@ -987,6 +987,12 @@ void ServiceTest::pauseFollowsDeviceSelection() {
     press("Stop all output");QTRY_VERIFY(find("JARGB2")->text(1).endsWith("Stopped"));QVERIFY(find("JARGB1")->text(1).endsWith("Stopped"));
     // Resume all shows Connecting at once on the stopped outputs, with the accent dot, before the service answers (owner
     // 2026-12-08: nothing seemed to happen); the single pause stays.
+    // Render for the layout review (owner 2026-12-08: output buttons now form the footer of the Devices list).
+    window.findChild<QAction*>("workspaceHardware")->trigger();window.resize(1600,900);click(find("JARGB1"));QTest::qWait(50);
+    {auto* list=window.findChild<QTreeView*>("hardwareComponents");auto* footer=window.findChild<QWidget*>("outputPanel");
+     QCOMPARE(footer->mapTo(&window,QPoint()).x(),list->mapTo(&window,QPoint()).x()); // footer lines up with the list
+     QVERIFY(footer->mapTo(&window,QPoint()).y()>list->mapTo(&window,QPoint()).y());}
+    QDir().mkpath(TEST_SERVICE_ARTIFACT_DIR);QVERIFY(window.grab().save(QString(TEST_SERVICE_ARTIFACT_DIR)+"/devices-page-"+QGuiApplication::platformName()+".png"));
     press("Resume all output");QVERIFY2(find("JARGB1")->text(1).endsWith("Connecting"),qPrintable(find("JARGB1")->text(1)));
     QVERIFY(!find("JARGB1")->icon(1).isNull());
     QTRY_VERIFY(find("JARGB2")->text(1).endsWith("Paused"));QTRY_VERIFY(find("JARGB1")->text(1).endsWith("Running"));

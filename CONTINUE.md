@@ -5,7 +5,7 @@ commit "docs: CONTINUE.md rewritten" of 2026-12-07).
 
 ## State
 
-- Branch: `master` only (owner rule 2026-12-04: no feature branches or worktrees). Last build **R83**
+- Branch: `master` only (owner rule 2026-12-04: no feature branches or worktrees). Last build **R84**
   (`Downloads\LightingStudio-local-r83.zip`, build ID `GS-06-R83`), pushed up to `0767f21`.
 - Build `build\r36-build.cmd`, tests `build\r36-ctest.cmd`: 24 CTest suites, all green for R83.
 - Package: bump `studioBuildId` in `src/editor/LightingWindow.cpp`, then `python -I scripts/package_release.py
@@ -125,7 +125,10 @@ Other hardware checks (no profile of their own):
   R82 seen by the owner (2026-12-08): details beside the list were clipped, bare Pause/Resume not found, Resume all
   showed nothing for seconds. Owner decisions then: buttons "Pause selected"/"Resume selected"; Connecting as a
   pulsing Ice Cyan dot at once on Resume (impeccable review); unplugged devices in their own closed branch.
-  Built in R83 (24/24 CTest green, not seen in the real window): those three plus the clipping fix.
+  Built in R83: those three plus the clipping fix.
+  R83 seen by the owner (2026-12-08): buttons in four rows and two places, bottom bar not aligned with the list.
+  Owner decision: output buttons (Resume/Stop all, Resolve conflicts) as the footer under the list; right column only
+  the chosen connector. Built in R84 (24/24 CTest green, offscreen render checked, not seen in the real window).
 - SMBus/Super-I/O boards (bus shared with RAM SPD). MSI 112/162/185 families stay out (no read-only way to tell them apart).
 - CodeRabbit review of the commits after 372efed.
 - Downscale the ~19 MB of hardware photos in the repo.
@@ -161,6 +164,7 @@ Other hardware checks (no profile of their own):
 
 | Build | Content |
 |---|---|
+| R84 | Devices page layout: hardware actions in the title row, output buttons as the list's footer, Connector settings beside the connector name |
 | R83 | Devices page: Connecting at once on Resume (pulsing dot), Pause/Resume selected, Not connected branch, connector details no longer clipped |
 | R82 | Devices page: one list with one action bar (Pause, Resume, Identify, More) in service and portable mode, drawn status symbols, Conflict, Rename device, clearer rotate cursor |
 | R81 | Each picture's PNG encoded once: a save for the service stream took ~350 ms with the owner's photo, now 11 ms (owner: smooth) |

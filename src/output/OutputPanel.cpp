@@ -28,11 +28,11 @@ OutputPanel::OutputPanel(LightingWindow& window, Authorize authorize, QWidget* p
     : QWidget(parent), window_(window), authorize_(std::move(authorize))
 {
     setObjectName("outputPanel");
-    auto* layout=new QVBoxLayout(this);
+    auto* layout=new QVBoxLayout(this); layout->setContentsMargins(0,0,0,0); // footer of the Devices list (2026-12-08)
     auto* note=new QLabel("Output follows preview time. Use Play preview for animation. "
         "Canvas output starts automatically for configured, detected hardware. Changes update live.");
     note->setWordWrap(true); layout->addWidget(note);
-    status_=new QLabel; status_->setWordWrap(true); status_->setObjectName("outputStatus"); layout->addWidget(status_); layout->addStretch();
+    status_=new QLabel; status_->setWordWrap(true); status_->setObjectName("outputStatus"); layout->addWidget(status_);
     automatic_=new QTimer(this); automatic_->setInterval(2000);
     connect(automatic_,&QTimer::timeout,this,[this] {
         if(window_.document().state().assignments.isEmpty()) return;

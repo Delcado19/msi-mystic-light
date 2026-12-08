@@ -86,7 +86,7 @@
 
 namespace {
 // R3: shared LED outputs and Header settings redesign. R4: aligned rows, Space panning, layers-only drawing options, logo right, auto-fit follows edits. R5: saved layouts no longer move the logo left; undistorted effect area covering all housings; numbered keys. R6: menu cleanup, one unit per wheel notch, trimmed larger logo. R7: audit fixes (PawnIO path, HID padding, Apex 3, service idle, resume reconnect, installer). R9: identify flash, shared-aware LED counts, LED column and component ranges. R10: service survives hung device opens, conflict dialog checks every discovered device. R11: UAC stop per process, outputs reinitialized after a conflict stop. R12: CodeRabbit review fixes (probe-gated opening, physical device match, installer results). R13: exited family members count as stopped. R14: scan deadline, stale writer filter. R15: 12 s scan deadline, stale scan results rejected. R16: gray stops take a hue, live drag output, menus only where they act, sorted effect library. R17: edits stream during a drag without a rescan, Tools hidden in Devices, effect categories as submenus. R18: canvas drags stream live, menus show only what acts in the current view. R19: no 5 s rescan while all outputs run, output stalls logged. R20: presence check off the output thread (150 ms LED freeze each second). R21: uninstaller backs up user files, never kills the editor. R22: tray icon and name, Layout menu without Add components. R23: product name Lighting Studio for settings and session data. R24: CodeRabbit fixes for PR #3, picker keeps the color on an outside click, Return applies.
-constexpr auto studioBuildId="GS-06-R83";
+constexpr auto studioBuildId="GS-06-R84";
 void setEffectControlRange(QDoubleSpinBox* field,double minimum,double maximum,double current)
 {
     // Keep legacy values visible without rewriting projects; sliders use only the practical range.
@@ -597,6 +597,7 @@ LightingWindow::LightingWindow(ComponentCatalog catalog,
     auto* hardwarePage=new QWidget; hardwarePage->setObjectName("hardwarePage");
     auto* hardwareColumns=new QHBoxLayout(hardwarePage); hardwareColumns->setContentsMargins(28,24,28,24); hardwareColumns->setSpacing(28);
     auto* hardwareOptions=new QWidget; auto* hardwareControls=new QVBoxLayout(hardwareOptions); hardwareControls->setContentsMargins(0,0,0,0);
+    deviceColumn_=hardwareControls;
     auto* hardwareOutput=new QWidget; deviceOutput_=new QVBoxLayout(hardwareOutput); deviceOutput_->setContentsMargins(0,0,0,0);
     hardwareOptions->setMinimumWidth(320);hardwareOptions->setMaximumWidth(620);
     hardwareColumns->addWidget(hardwareOptions,2); hardwareColumns->addWidget(hardwareOutput,3);
@@ -712,9 +713,9 @@ LightingWindow::LightingWindow(ComponentCatalog catalog,
             [&](const auto& placement) { return placement.id==id; });
         identify->setEnabled(placed); duplicateComponentAction->setEnabled(placed); removeComponentAction->setEnabled(placed);
     });
-    auto* hardwareStatus=new QLabel("Canvas output starts automatically for configured, detected hardware. Attach your fans and strips to their headers.");
-    hardwareStatus->setObjectName("hardwareStatus"); hardwareStatus->setWordWrap(true); hardwareControls->addWidget(hardwareStatus);
-    hardwareControls->addStretch();
+    // Only for restore notes now; its fixed text repeated the output panel's note (owner 2026-12-08 "button chaos").
+    auto* hardwareStatus=new QLabel; hardwareStatus->setVisible(false);
+    hardwareStatus->setObjectName("hardwareStatus"); hardwareStatus->setWordWrap(true);
 
     auto* hardwareScroll=new QScrollArea; hardwareScroll->setWidgetResizable(true); hardwareScroll->setWidget(hardwarePage);
     tabs_->addTab(hardwareScroll,"Devices");
@@ -731,13 +732,12 @@ LightingWindow::LightingWindow(ComponentCatalog catalog,
         catch (const std::exception& error) { headerSummary_->setText(QString::fromUtf8(error.what())); }
     };
     // Both workspaces share the same inventory model and selection; editing never maintains a second hardware list.
-    hardwareTree->setModel(components_->model()); hardwareTree->setSelectionModel(components_->selectionModel()); hardwareControls->insertWidget(2,hardwareTree,1);
+    hardwareTree->setModel(components_->model()); hardwareTree->setSelectionModel(components_->selectionModel());
     // Pause/Resume selected are enabled only for a choice with an output (owner 2026-12-08: the bare names were not found).
     connect(components_->selectionModel(),&QItemSelectionModel::currentChanged,this,&LightingWindow::updateDeviceBar);
     connect(components_->selectionModel(),&QItemSelectionModel::selectionChanged,this,&LightingWindow::updateDeviceBar);
     connect(hardwareTree,&QTreeView::expanded,this,[this](const QModelIndex& index) { if(index.data(notConnectedRole).toBool()) notConnectedExpanded_=true; });
     connect(hardwareTree,&QTreeView::collapsed,this,[this](const QModelIndex& index) { if(index.data(notConnectedRole).toBool()) notConnectedExpanded_=false; });
-    hardwareControls->insertLayout(2,deviceBar);
     hardwareTree->header()->setStretchLastSection(false);
     hardwareTree->header()->setSectionResizeMode(0,QHeaderView::Stretch); hardwareTree->header()->setSectionResizeMode(1,QHeaderView::ResizeToContents);
     hardwareTree->header()->setSectionResizeMode(2,QHeaderView::ResizeToContents);
@@ -810,10 +810,14 @@ LightingWindow::LightingWindow(ComponentCatalog catalog,
     // Match the original studio: headers beside the layout, settings beside the selection.
     auto* headerPanel=new QWidget; auto* headerControls=new QVBoxLayout(headerPanel);
     headerControls->setContentsMargins(0,0,0,0);
-    headerTitle_=new QLabel("Select a header"); headerTitle_->setProperty("heading",true); headerControls->addWidget(headerTitle_);
+    headerTitle_=new QLabel("Select a header"); headerTitle_->setProperty("heading",true);
+    // Connector settings sits beside the connector's name at normal size, level with the Devices title (owner 2026-12-08:
+    // the full-width bar above it was part of the "button chaos").
+    auto* headerTitleRow=new QHBoxLayout; headerTitleRow->setContentsMargins(0,0,0,0); headerTitleRow->addWidget(headerTitle_,1);
+    headerControls->addLayout(headerTitleRow);
     headerSummary_=new QLabel; headerSummary_->setWordWrap(true); headerSummary_->setSizePolicy(QSizePolicy::Preferred,QSizePolicy::Minimum); headerControls->addWidget(headerSummary_);
     auto* addHardware=new QPushButton("Attach component…"); addHardware->setObjectName("addHeaderComponents");
-    addHardware->setToolTip("Choose products and quantities to attach to a detected header"); hardwareControls->insertWidget(2,addHardware);
+    addHardware->setToolTip("Choose products and quantities to attach to a detected header"); deviceBar->insertWidget(0,addHardware);
     connect(addHardware,&QPushButton::clicked,this,[this] { addHeaderComponents(); });
     // One name for every connector; fixed devices still get their playback clock there (2026-11-26).
     auto* headerSettings=button(headerControls,"Connector settings...",[this] {
@@ -832,18 +836,10 @@ LightingWindow::LightingWindow(ComponentCatalog catalog,
     componentPreview->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Ignored);
     componentPreview->setMinimumHeight(110);
     headerControls->addWidget(componentPreview,1);
-    auto* deviceActions=new QWidget;
-    deviceActions->setSizePolicy(QSizePolicy::Preferred,QSizePolicy::Fixed);
-    auto* deviceActionRows=new QVBoxLayout(deviceActions);
-    deviceActionRows->setContentsMargins(0,0,0,0);
-    // Keep actions in a fixed-height panel so changes in the details cannot move the mouse targets. Identify and More
-    // live in the action bar above the Devices list since 2026-12-08.
-    headerControls->removeWidget(headerSettings);
-    deviceActionRows->addWidget(headerSettings);
-    deviceOutput_->insertWidget(0,deviceActions);
-    // Connector details and preview take the spare height; the output panel below keeps its natural height (its endpoint
-    // list moved into the Devices list 2026-12-08, and a 1:2 split then clipped the details, owner screenshot 2026-12-08).
-    deviceOutput_->insertWidget(1,headerPanel,1);
+    // The title row has a fixed height, so changes in the details cannot move this mouse target.
+    headerControls->removeWidget(headerSettings); headerTitleRow->addWidget(headerSettings);
+    // Connector details and preview take the whole column; the output panel moved under the Devices list (2026-12-08).
+    deviceOutput_->insertWidget(0,headerPanel,1);
     // Component entries stay together above the device entries.
     auto* moveComponentAction = new QAction("Move to connector...",actions);
     actions->insertAction(actions->actions().value(2),moveComponentAction); moveComponentAction->setEnabled(false);
@@ -878,17 +874,21 @@ LightingWindow::LightingWindow(ComponentCatalog catalog,
         catch (const std::exception& error) { headerSummary_->setText(QString::fromUtf8(error.what())); }
     });
     auto* refreshHardware=button(hardwareControls,"Scan hardware",[this] { scanHeaders(); }); refreshHardware->setObjectName("refreshHeaders");
-    auto* hardwareActions=new QHBoxLayout;
-    for(auto* control:{addHardware,refreshHardware}) { hardwareControls->removeWidget(control); hardwareActions->addWidget(control); }
     addHardware->setText("Attach component…"); // plan 2026-11-27 Task 2: the dialog attaches, it does not create
     refreshHardware->setToolTip("Refresh connected hardware and verify supported RAM identity through PawnIO. Discovery does not change colors; configured canvas output resumes automatically.");
-    hardwareControls->insertLayout(3,hardwareActions);
-    // Missing-hardware assistant, stage 0 (docs/ANALYSIS_ASSISTANT_PLAN.md): one entry point below the device
-    // actions; it becomes the primary action while no controller is found (refresh()).
+    // Missing-hardware assistant, stage 0 (docs/ANALYSIS_ASSISTANT_PLAN.md): beside Scan hardware, both find hardware;
+    // it becomes the primary action while no controller is found (refresh()).
     auto* missingDevice=button(hardwareControls,"Missing a device?",[this] { openMissingDeviceAssistant(); });
     missingDevice->setObjectName("missingDevice");
     missingDevice->setToolTip("Check what Windows knows about hardware Lighting Studio does not show, and save a report for us. Sends nothing to your hardware.");
-    hardwareControls->removeWidget(missingDevice); hardwareControls->insertWidget(4,missingDevice,0,Qt::AlignLeft);
+    // One explicit order for the Devices column (owner 2026-12-08 "button chaos": actions in four rows and two places):
+    // title row with the hardware and library actions, help, offline controller, the action bar for the selection, the
+    // list, then the output panel for everything (installOutputPanel) as its footer.
+    for(auto* control:{refreshHardware,missingDevice}) hardwareControls->removeWidget(control);
+    titleRow->insertWidget(1,refreshHardware); titleRow->insertWidget(2,missingDevice);
+    hardwareControls->addLayout(deviceBar);
+    hardwareControls->addWidget(hardwareTree,1);
+    hardwareControls->addWidget(hardwareStatus);
     scan_=std::move(scan);
     rescan_=new QTimer(this); rescan_->setSingleShot(true); rescan_->setInterval(1500);
     connect(rescan_,&QTimer::timeout,this,&LightingWindow::scanHeaders);
@@ -2096,9 +2096,9 @@ void LightingWindow::restoreLegacyHardware(const QString& path)
 {
     try {
         const auto notes=importLegacyHardware(document_,path,detectable(scan_()));
-        findChild<QLabel*>("hardwareStatus")->setText(notes.join("\n"));
+        findChild<QLabel*>("hardwareStatus")->setText(notes.join("\n")); findChild<QLabel*>("hardwareStatus")->setVisible(true);
         statusBar()->showMessage(notes.first(),15000);
-    } catch(const std::exception& error) { findChild<QLabel*>("hardwareStatus")->setText("Restore failed: "+QString::fromUtf8(error.what())); }
+    } catch(const std::exception& error) { findChild<QLabel*>("hardwareStatus")->setText("Restore failed: "+QString::fromUtf8(error.what())); findChild<QLabel*>("hardwareStatus")->setVisible(true); }
 }
 
 void LightingWindow::hardwareChanged()
@@ -2763,7 +2763,7 @@ void LightingWindow::refresh()
 
 void LightingWindow::installOutputPanel(QWidget* panel)
 {
-    deviceOutput_->insertWidget(deviceOutput_->count()-1,panel,0);
+    deviceColumn_->addWidget(panel,0);
 }
 
 namespace {

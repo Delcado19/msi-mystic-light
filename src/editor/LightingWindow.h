@@ -180,6 +180,7 @@ private:
     // draft (owner review 2026-11-26: Undo after a shape did nothing there and undid the project instead).
     QUndoGroup* undoGroup_=nullptr;
     QVBoxLayout* deviceOutput_;
+    QVBoxLayout* deviceColumn_; // Devices list column; the output panel (Resume all / Stop all) is its footer
     QTreeWidget* layers_=nullptr;
     QTreeWidget* components_=nullptr;
     QTabWidget* inspectorTabs_;

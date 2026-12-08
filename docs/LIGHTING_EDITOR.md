@@ -150,7 +150,11 @@ Stored ranges can be larger; older values outside the UI range stay unchanged.
 
 ## Devices
 
-- One list (device > connector > component) with one action bar: **Pause selected**, **Resume selected** (enabled only
+- Layout (owner 2026-12-08): the left column holds the title row (**Scan hardware**, **Missing a device?**, **Component
+  Editor**), the action bar for the selection, the list, and below it the output footer for everything (**Resume all
+  output**, **Stop all output**, **Resolve conflicts...** with the service; the status line in both modes). The right
+  column shows only the chosen connector: its name with **Connector settings...** beside it, details and preview.
+- One list (device > connector > component) with one action bar: **Attach component...**, **Pause selected**, **Resume selected** (enabled only
   for a choice with an output; a component row stands for its connector), **Identify**, **More**
   (component entries, Rename device..., Try again, Assign to another device..., Remove device from project, Import previous hardware
   layout...). A device row acts on all its connectors that have an output. The state column shows the output state with
