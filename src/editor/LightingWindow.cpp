@@ -270,17 +270,24 @@ private:
 // header data at Qt::UserRole+1. connectorData() walks up from a component to its connector.
 constexpr int boardRole=Qt::UserRole+2;
 constexpr int connectorStatusRole=Qt::UserRole+3; // {connector kind or empty, status without an output state}
+constexpr int notConnectedRole=Qt::UserRole+4; // the branch holding unplugged devices (owner 2026-12-08)
 // Output state symbol, drawn rather than a font glyph (those can turn into emoji). Owner colors 2026-11-30; other states
 // keep text only (owner 2026-12-07 did not choose colors for them).
-QIcon outputStateIcon(const QString& state)
+// Connecting is an Ice Cyan dot (DESIGN.md: the accent marks state); phase 0-11 is one step of its 1.2 s pulse, -1 the
+// still dot (impeccable review 2026-12-08: pulse the symbol only, text stays steady, all rows in step).
+QIcon outputStateIcon(const QString& state, int phase=-1)
 {
     static QHash<QString,QIcon> cache;
-    if(const auto found=cache.constFind(state);found!=cache.cend()) return *found;
-    const QHash<QString,QColor> colors{{"Running",QColor("#22C55E")},{"Stopped",QColor("#EF4444")},{"Conflict",QColor("#EAB308")},{"Paused",QColor("#60A5FA")}};
-    if(!colors.contains(state)) return cache[state]=QIcon();
+    const auto cacheKey=state+QString::number(phase);
+    if(const auto found=cache.constFind(cacheKey);found!=cache.cend()) return *found;
+    QHash<QString,QColor> colors{{"Running",QColor("#22C55E")},{"Stopped",QColor("#EF4444")},{"Conflict",QColor("#EAB308")},{"Paused",QColor("#60A5FA")},
+        {"Connecting",studioThemeColor("@accent")}};
+    if(!colors.contains(state)) return cache[cacheKey]=QIcon();
+    if(state=="Connecting" && phase>=0) colors[state].setAlphaF(0.35+0.65*(0.5+0.5*std::cos(2*M_PI*phase/12)));
     QPixmap pixmap(32,32); pixmap.fill(Qt::transparent);
     QPainter painter(&pixmap); painter.setRenderHint(QPainter::Antialiasing); painter.setPen(Qt::NoPen); painter.setBrush(colors[state]);
-    if(state=="Running") painter.drawPolygon(QPolygonF{QPointF(9,6),QPointF(27,16),QPointF(9,26)});
+    if(state=="Connecting") painter.drawEllipse(QRectF(8,8,16,16));
+    else if(state=="Running") painter.drawPolygon(QPolygonF{QPointF(9,6),QPointF(27,16),QPointF(9,26)});
     else if(state=="Stopped") painter.drawRoundedRect(QRectF(7,7,18,18),2,2);
     else if(state=="Paused") { painter.drawRoundedRect(QRectF(8,6,6,20),1.5,1.5); painter.drawRoundedRect(QRectF(18,6,6,20),1.5,1.5); }
     else {
@@ -288,7 +295,7 @@ QIcon outputStateIcon(const QString& state)
         painter.setBrush(QColor(8,14,26)); painter.drawRect(QRectF(14.5,11,3,9)); painter.drawEllipse(QRectF(14.5,22,3,3));
     }
     painter.end();
-    return cache[state]=QIcon(pixmap);
+    return cache[cacheKey]=QIcon(pixmap);
 }
 QVariantMap connectorData(const QTreeWidgetItem* item)
 {
@@ -660,11 +667,12 @@ LightingWindow::LightingWindow(ComponentCatalog catalog,
         connect(b,&QPushButton::clicked,this,action); return b;
     };
     for(const bool pause:{true,false})
-        barButton(pause ? "Pause" : "Resume",pause ? "pauseDevice" : "resumeDevice",
+        barButton(pause ? "Pause selected" : "Resume selected",pause ? "pauseDevice" : "resumeDevice",
             pause ? "Stop sending colors to the chosen device or connector; it keeps its last color and stays with Lighting Studio"
                   : "Send colors to the chosen device or connector again",[this,pause] {
             const auto keys=selectedOutputKeys();
             if(keys.isEmpty()) { statusBar()->showMessage("Choose a device or connector with an output in the list first.",8000); return; }
+            if(!pause) markConnecting(keys);
             emit pauseRequested(keys,pause);
         });
     auto* identify=barButton("Identify","identifyDeviceComponent","Highlight the selected LED addresses. If hardware output is active, those addresses flash.",
@@ -724,6 +732,11 @@ LightingWindow::LightingWindow(ComponentCatalog catalog,
     };
     // Both workspaces share the same inventory model and selection; editing never maintains a second hardware list.
     hardwareTree->setModel(components_->model()); hardwareTree->setSelectionModel(components_->selectionModel()); hardwareControls->insertWidget(2,hardwareTree,1);
+    // Pause/Resume selected are enabled only for a choice with an output (owner 2026-12-08: the bare names were not found).
+    connect(components_->selectionModel(),&QItemSelectionModel::currentChanged,this,&LightingWindow::updateDeviceBar);
+    connect(components_->selectionModel(),&QItemSelectionModel::selectionChanged,this,&LightingWindow::updateDeviceBar);
+    connect(hardwareTree,&QTreeView::expanded,this,[this](const QModelIndex& index) { if(index.data(notConnectedRole).toBool()) notConnectedExpanded_=true; });
+    connect(hardwareTree,&QTreeView::collapsed,this,[this](const QModelIndex& index) { if(index.data(notConnectedRole).toBool()) notConnectedExpanded_=false; });
     hardwareControls->insertLayout(2,deviceBar);
     hardwareTree->header()->setStretchLastSection(false);
     hardwareTree->header()->setSectionResizeMode(0,QHeaderView::Stretch); hardwareTree->header()->setSectionResizeMode(1,QHeaderView::ResizeToContents);
@@ -828,7 +841,8 @@ LightingWindow::LightingWindow(ComponentCatalog catalog,
     headerControls->removeWidget(headerSettings);
     deviceActionRows->addWidget(headerSettings);
     deviceOutput_->insertWidget(0,deviceActions);
-    // Preview and the output endpoint list share the spare height (1:2) instead of a trailing spacer.
+    // Connector details and preview take the spare height; the output panel below keeps its natural height (its endpoint
+    // list moved into the Devices list 2026-12-08, and a 1:2 split then clipped the details, owner screenshot 2026-12-08).
     deviceOutput_->insertWidget(1,headerPanel,1);
     // Component entries stay together above the device entries.
     auto* moveComponentAction = new QAction("Move to connector...",actions);
@@ -2600,6 +2614,29 @@ void LightingWindow::refresh()
         // Board -> connector -> component (plan 2026-11-27 Task 2, owner: the long board name before
         // every connector was noise). Standalone devices (peripherals, auxiliary) stay one row each.
         QHash<QString,QTreeWidgetItem*> boards; QTreeWidgetItem* firstConnector=nullptr;
+        // Unplugged devices (output state Not connected, the same rule as More > Remove device) sit in one closed branch at
+        // the end; an unplugged device is no error (owner concepts 2026-11-30 and 2026-12-08).
+        const auto unplugged=[this](const QString& profile,const QString& endpoint) {
+            const auto prefix=endpoint+'\n'+profile+'\n';
+            for(auto it=outputStates_.cbegin();it!=outputStates_.cend();++it) if(it.value()=="Not connected" && it.key().startsWith(prefix)) return true;
+            return false;
+        };
+        QTreeWidgetItem* absentGroup=nullptr;
+        const auto topItem=[&](const QString& text,bool absent) {
+            if(absent) {
+                if(!absentGroup) {
+                    absentGroup=new QTreeWidgetItem(components_,{"Not connected"}); absentGroup->setData(0,notConnectedRole,true);
+                    absentGroup->setForeground(0,studioThemeColor("@secondary"));
+                    absentGroup->setToolTip(0,"Devices of this project that are unplugged. Their setup is kept; choose one, then More > "
+                        "Assign to another device or Remove device from project.");
+                    absentGroup->setFlags(absentGroup->flags() & ~Qt::ItemIsDragEnabled & ~Qt::ItemIsDropEnabled);
+                }
+                return new QTreeWidgetItem(absentGroup,{text});
+            }
+            auto* item=new QTreeWidgetItem(QStringList{text});
+            components_->insertTopLevelItem(absentGroup ? components_->indexOfTopLevelItem(absentGroup) : components_->topLevelItemCount(),item);
+            return item;
+        };
         for(const auto& data:headers) {
             bool online=false;
             for(const auto& candidate:discovered_) if(candidate.profileId==data["profileId"] && candidate.device.path==data["path"]) online=true;
@@ -2607,11 +2644,12 @@ void LightingWindow::refresh()
             const auto& spec = assignmentChannel(profile, data["channelId"].toString());
             const bool device=profile.driverId=="lighting.peripherals" || profile.driverId=="lighting.auxiliary";
             QTreeWidgetItem* group=nullptr;
-            if(device) group=new QTreeWidgetItem(components_,{deviceName(profile.id,data["path"].toString())+" / "+data["channelId"].toString()});
+            const bool absent=unplugged(profile.id,data["path"].toString());
+            if(device) group=topItem(deviceName(profile.id,data["path"].toString())+" / "+data["channelId"].toString(),absent);
             else {
                 auto*& board=boards[profile.id+"\n"+data["path"].toString()];
                 if(!board) {
-                    board=new QTreeWidgetItem(components_,{deviceName(profile.id,data["path"].toString())}); board->setData(0,boardRole,true); board->setExpanded(true);
+                    board=topItem(deviceName(profile.id,data["path"].toString()),absent); board->setData(0,boardRole,true); board->setExpanded(true);
                     board->setToolTip(0,profile.name+"\n"+data["path"].toString()); board->setText(1,online ? "Connected" : "Offline"); board->setData(1,Qt::UserRole+1,board->text(1));
                 }
                 group=new QTreeWidgetItem(board,{channelDisplayName(spec)});
@@ -2649,9 +2687,10 @@ void LightingWindow::refresh()
                 }
         }
         for(auto* board:std::as_const(boards)) showConnectorState(board);
+        if(absentGroup) absentGroup->setText(0,QString("Not connected (%1)").arg(absentGroup->childCount()));
         QTreeWidgetItem* unassigned=nullptr;
         for(const auto& placement:document_.state().placements) if(!assigned.contains(placement.id)) {
-            if(!unassigned) { unassigned=new QTreeWidgetItem(components_,{"Unassigned components"}); unassigned->setExpanded(true); }
+            if(!unassigned) { unassigned=topItem("Unassigned components",false); unassigned->setExpanded(true); }
             auto* child=new QTreeWidgetItem(unassigned,{document_.componentName(placement)});
             child->setData(0,Qt::UserRole,placement.id);
             child->setFlags(child->flags()|Qt::ItemIsDragEnabled);
@@ -2661,7 +2700,13 @@ void LightingWindow::refresh()
         if(!headers.contains(selectedHeader_)) selectedHeader_.clear();
         if(selectedHeader_.isEmpty() && firstConnector) { selectedHeader_=firstConnector->data(0,Qt::UserRole+1).toMap(); components_->setCurrentItem(firstConnector); }
     }
-    findChild<QTreeView*>("hardwareComponents")->expandAll();
+    {
+        auto* tree=findChild<QTreeView*>("hardwareComponents"); const bool open=notConnectedExpanded_;
+        tree->expandAll(); notConnectedExpanded_=open;
+        for(int i=0;i<components_->topLevelItemCount();++i) if(!open && components_->topLevelItem(i)->data(0,notConnectedRole).toBool())
+            tree->collapse(components_->model()->index(i,0));
+    }
+    updateDeviceBar();
     refreshHeader();
     {
         const QSignalBlocker block(previewChannel_); const auto before=previewChannel_->currentData();
@@ -2718,7 +2763,7 @@ void LightingWindow::refresh()
 
 void LightingWindow::installOutputPanel(QWidget* panel)
 {
-    deviceOutput_->insertWidget(deviceOutput_->count()-1,panel,2);
+    deviceOutput_->insertWidget(deviceOutput_->count()-1,panel,0);
 }
 
 namespace {
@@ -2743,13 +2788,16 @@ void LightingWindow::showConnectorState(QTreeWidgetItem* connector)
     // fallback: Connected/Offline for a connector without an output; a board ignores those (an empty header is no state).
     const auto stateOf=[this](const QTreeWidgetItem* item,bool fallback) {
         const auto data=item->data(0,Qt::UserRole+1).toMap(); const auto text=item->data(0,connectorStatusRole).toStringList();
-        return text.size()!=2 ? QString() : outputStates_.value(data["path"].toString()+"\n"+data["profileId"].toString()+"\n"+data["channelId"].toString(),fallback ? text[1] : QString());
+        const auto key=data["path"].toString()+"\n"+data["profileId"].toString()+"\n"+data["channelId"].toString();
+        if(text.size()!=2) return QString();
+        return connecting_.contains(key) ? QString("Connecting") : outputStates_.value(key,fallback ? text[1] : QString());
     };
     QString status, shown;
     if(connector->data(0,boardRole).toBool()) {
         // A board shows its connectors' state when they agree, otherwise "Mixed" without a symbol (one list, owner 2026-12-07).
+        // Connecting wins, so the device row confirms a Resume at once too.
         for(int i=0;i<connector->childCount();++i) if(const auto state=stateOf(connector->child(i),false);!state.isEmpty())
-            status=status.isEmpty() || status==state ? state : QString("Mixed");
+            status=status=="Connecting" || state=="Connecting" ? QString("Connecting") : status.isEmpty() || status==state ? state : QString("Mixed");
         shown=status.isEmpty() ? connector->data(1,Qt::UserRole+1).toString() : status; // no output: Connected or Offline
     } else {
         status=stateOf(connector,true); if(status.isEmpty()) return;
@@ -2767,8 +2815,58 @@ void LightingWindow::showConnectorState(QTreeWidgetItem* connector)
 void LightingWindow::setOutputStates(const QMap<QString,QString>& states, const QMap<QString,QString>& details)
 {
     if(states==outputStates_ && details==outputDetails_) return;
+    const auto unpluggedDevices=[](const QMap<QString,QString>& map) {
+        QSet<QString> devices; for(auto it=map.cbegin();it!=map.cend();++it) if(it.value()=="Not connected") devices.insert(it.key().section('\n',0,1));
+        return devices;
+    };
+    const bool regroup=unpluggedDevices(states)!=unpluggedDevices(outputStates_);
     outputStates_=states; outputDetails_=details;
+    // A requested start ends with the first report that differs from the state at the click (a channel paused before Stop
+    // all reports Stopped, then Paused again); the report then speaks for itself.
+    for(auto it=connecting_.begin();it!=connecting_.end();) {
+        const auto state=states.value(it.key());
+        if(state.isEmpty() || state!=it.value().second) it=connecting_.erase(it); else ++it;
+    }
+    if(regroup) { refresh(); return; } // a device moved into or out of the Not connected branch
     for(QTreeWidgetItemIterator it(components_);*it;++it) showConnectorState(*it);
+    updateDeviceBar(); pulseConnecting();
+}
+
+void LightingWindow::markConnecting(const QStringList& keys)
+{
+    const auto deadline=QDateTime::currentMSecsSinceEpoch()+10000;
+    // Resume all leaves single pauses in place, so only stopped outputs start; a chosen paused output starts too.
+    for(const auto& key:keys.isEmpty() ? outputStates_.keys() : keys)
+        if(const auto state=outputStates_.value(key);state=="Stopped" || state=="Stopping" || (!keys.isEmpty() && state=="Paused"))
+            connecting_.insert(key,{deadline,state});
+    for(QTreeWidgetItemIterator it(components_);*it;++it) showConnectorState(*it);
+    pulseConnecting();
+}
+
+void LightingWindow::pulseConnecting()
+{
+    const auto now=QDateTime::currentMSecsSinceEpoch(); int late=0;
+    for(auto it=connecting_.begin();it!=connecting_.end();) if(it.value().first<=now) { ++late; it=connecting_.erase(it); } else ++it;
+    if(late) {
+        for(QTreeWidgetItemIterator it(components_);*it;++it) showConnectorState(*it);
+        statusBar()->showMessage(QString("%1 output(s) did not start within 10 s. Point at the state in the Devices list for the reason.").arg(late),10000);
+    }
+    // One shared phase keeps every row in step. Still dot when the desktop turns UI animations off (on Windows Qt takes
+    // this from the system's UI effects setting; inferred from Qt's theme hints, not checked against every setting).
+    const bool animate=QApplication::isEffectEnabled(Qt::UI_General);
+    pulsePhase_=(pulsePhase_+1)%12;
+    bool shown=false;
+    for(QTreeWidgetItemIterator it(components_);*it;++it) if((*it)->data(1,Qt::UserRole).toString()=="Connecting") {
+        shown=true; (*it)->setIcon(1,outputStateIcon("Connecting",animate ? pulsePhase_ : -1));
+    }
+    if(!pulse_) { pulse_=new QTimer(this); pulse_->setInterval(100); connect(pulse_,&QTimer::timeout,this,&LightingWindow::pulseConnecting); }
+    if(!shown && connecting_.isEmpty()) pulse_->stop(); else if(!pulse_->isActive()) pulse_->start();
+}
+
+void LightingWindow::updateDeviceBar()
+{
+    const bool chosen=!selectedOutputKeys().isEmpty();
+    for(const char* name:{"pauseDevice","resumeDevice"}) if(auto* button=findChild<QPushButton*>(name)) button->setEnabled(chosen);
 }
 
 QString LightingWindow::deviceName(const QString& profileId, const QString& endpoint) const

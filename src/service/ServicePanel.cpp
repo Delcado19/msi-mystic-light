@@ -114,7 +114,7 @@ ServicePanel::ServicePanel(LightingWindow& window,Rpc rpc):QWidget(&window),rpc_
     note->setWordWrap(true);layout->addWidget(note);
     auto* buttons=new QHBoxLayout;layout->addLayout(buttons);
     const auto button=[&](const QString& text,const std::function<void()>& action){auto* b=new QPushButton(text);buttons->addWidget(b);connect(b,&QPushButton::clicked,this,action);};
-    button("Resume all output",[this]{auto c=command("output");c["enabled"]=true;send(c);});
+    button("Resume all output",[this]{window_.markConnecting();auto c=command("output");c["enabled"]=true;send(c);});
     button("Stop all output",[this]{stopOutput();});
     // A conflict can appear while the editor is open (another program starts later); the dialog must be
     // reachable then too, not only when the window opens (owner request 2026-11-16).

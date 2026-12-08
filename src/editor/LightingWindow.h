@@ -51,6 +51,10 @@ public:
     // error or hint per key, shown as the state's tooltip (the output lists beside it were removed 2026-12-08).
     void setOutputStates(const QMap<QString,QString>& states, const QMap<QString,QString>& details = {});
     const QMap<QString,QString>& outputStates() const { return outputStates_; }
+    // Shows "Connecting" at once on the given outputs (all stopped ones when empty) instead of waiting 1-3 s for the first
+    // state report, which looked like nothing happened (owner 2026-12-08). Ends with the first report that differs from the
+    // state at the click, or after 10 s with a status bar note.
+    void markConnecting(const QStringList& keys = {});
     // The one name a device carries everywhere: the user's own name, else the profile name with " #n" among identical
     // devices (ordered by endpoint).
     QString deviceName(const QString& profileId, const QString& endpoint) const;
@@ -145,6 +149,12 @@ private:
     void refreshPlacement();
     void showConnectorState(QTreeWidgetItem* connector);
     QMap<QString,QString> outputStates_, outputDetails_;
+    QHash<QString,QPair<qint64,QString>> connecting_; // output key -> {deadline in ms since epoch, state at the click}
+    QTimer* pulse_ = nullptr;
+    int pulsePhase_ = 0;
+    bool notConnectedExpanded_ = false; // the "Not connected" branch stays closed unless the user opened it
+    void pulseConnecting();
+    void updateDeviceBar();
     QStringList selectedOutputKeys() const;
     void fillDeviceMenu(QMenu* menu);
     bool previewFrameNeeded_=true,frameStale_=false;

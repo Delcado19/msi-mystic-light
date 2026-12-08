@@ -157,6 +157,13 @@ void ServiceTest::absentDevicesHaveOwnSection() {
     panel.activate();
     QTRY_COMPARE(window.outputStates().value(outputKey("path-b",profile)),QString("Not connected"));
     QTRY_VERIFY(connectorRow(window,"path-b")->text(1).endsWith("Not connected"));
+    // Owner 2026-12-08: unplugged devices sit in their own branch, closed until opened; connected ones stay outside it.
+    auto* absent=connectorRow(window,"path-b")->parent()->parent();QVERIFY(absent);QCOMPARE(absent->text(0),QString("Not connected (1)"));
+    QVERIFY(!connectorRow(window,"path-a")->parent()->parent());
+    {auto* list=window.findChild<QTreeWidget*>("layoutComponents");auto* view=window.findChild<QTreeView*>("hardwareComponents");
+     const auto index=list->model()->index(list->indexOfTopLevelItem(absent),0);QVERIFY(!view->isExpanded(index));
+     view->expand(index);window.document().addLayer(EffectKind::StaticColor);QTest::qWait(50); // a rebuild keeps it open
+     auto* again=connectorRow(window,"path-b")->parent()->parent();QVERIFY(view->isExpanded(list->model()->index(list->indexOfTopLevelItem(again),0)));}
     QVERIFY(panel.findChildren<QTreeWidget*>().isEmpty()); // one list: the panel keeps none of its own (owner 2026-12-07)
     auto* pill=window.findChild<QLabel*>("toolbarOutputStatus");
     QVERIFY(pill->text().contains("1 not connected"));QVERIFY(pill->text().contains("#f85149\">&#9679;</span> 0"));
@@ -962,11 +969,11 @@ void ServiceTest::pauseFollowsDeviceSelection() {
     auto* shown=window.findChild<QTreeView*>("hardwareComponents");QVERIFY(shown->isVisible());QVERIFY(!devices->isVisible());
     const auto click=[&](QTreeWidgetItem* item){const auto index=devices->indexFromItem(item);shown->scrollTo(index);QTest::mouseClick(shown->viewport(),Qt::LeftButton,Qt::NoModifier,shown->visualRect(index).center());};
     const auto find=[&](const QString& channel){for(QTreeWidgetItemIterator it(devices);*it;++it)if((*it)->data(0,Qt::UserRole+1).toMap().value("channelId")==channel)return *it;return static_cast<QTreeWidgetItem*>(nullptr);};
-    // Nothing chosen: the hint outlasts the one-second refresh.
-    devices->setCurrentItem(nullptr);devices->clearSelection();pause->click();QTest::qWait(1500);
-    QVERIFY2(window.statusBar()->currentMessage().contains("Choose a device or connector"),qPrintable(window.statusBar()->currentMessage()));QVERIFY(sent().isEmpty());
-    // A connector without an output sends nothing either (the service would refuse an unknown channel).
-    click(find("JARGB3"));pause->click();QTest::qWait(100);QVERIFY(sent().isEmpty());
+    // Nothing chosen, or a connector without an output: Pause/Resume selected are disabled and send nothing (the service
+    // would refuse an unknown channel). Owner 2026-12-08: named "... selected" as before.
+    QCOMPARE(pause->text(),QString("Pause selected"));QCOMPARE(resume->text(),QString("Resume selected"));
+    devices->setCurrentItem(nullptr);devices->clearSelection();QTest::qWait(50);QVERIFY(!pause->isEnabled());QVERIFY(!resume->isEnabled());
+    click(find("JARGB3"));QTest::qWait(50);QVERIFY(!pause->isEnabled());QVERIFY(sent().isEmpty());
     QTRY_VERIFY2(find("JARGB2")->text(1).endsWith("Running"),qPrintable(find("JARGB2")->text(1)));
     click(find("JARGB2"));QTest::qWait(1300);QTest::mouseClick(pause,Qt::LeftButton);QTRY_COMPARE(sent().size(),1);
     QCOMPARE(sent().first().value("keys").toArray(),QJsonArray{outputKey(identity().path,profile,"JARGB2")});QVERIFY(sent().first().value("paused").toBool());
@@ -978,7 +985,11 @@ void ServiceTest::pauseFollowsDeviceSelection() {
     // Stopped is its own state, not Paused.
     const auto press=[&](const QString& text){for(auto* b:panel.findChildren<QPushButton*>())if(b->text()==text)QTest::mouseClick(b,Qt::LeftButton);};
     press("Stop all output");QTRY_VERIFY(find("JARGB2")->text(1).endsWith("Stopped"));QVERIFY(find("JARGB1")->text(1).endsWith("Stopped"));
-    press("Resume all output");QTRY_VERIFY(find("JARGB2")->text(1).endsWith("Paused"));
+    // Resume all shows Connecting at once on the stopped outputs, with the accent dot, before the service answers (owner
+    // 2026-12-08: nothing seemed to happen); the single pause stays.
+    press("Resume all output");QVERIFY2(find("JARGB1")->text(1).endsWith("Connecting"),qPrintable(find("JARGB1")->text(1)));
+    QVERIFY(!find("JARGB1")->icon(1).isNull());
+    QTRY_VERIFY(find("JARGB2")->text(1).endsWith("Paused"));QTRY_VERIFY(find("JARGB1")->text(1).endsWith("Running"));
     click(find("JARGB2"));resume->click();QTRY_VERIFY(find("JARGB2")->text(1).endsWith("Running"));
     // A device row stands for all its connectors that have an output.
     click(find("JARGB2")->parent());pause->click();QTRY_VERIFY(find("JARGB1")->text(1).endsWith("Paused"));QVERIFY(find("JARGB2")->text(1).endsWith("Paused"));

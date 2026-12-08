@@ -30,7 +30,7 @@ editor's `OutputPanel` does it directly.
 - Configured, detected endpoints connect automatically after the project loads; offline endpoints are skipped.
   `--scan` and `--inspect` never write.
 - Edits, masks, undo and dragging stream live; topology or native-mode changes rebuild the affected workers.
-- Pause/Resume (Devices action bar) withholds commands for chosen channels; the controller stays open and other channels keep
+- Pause selected / Resume selected (Devices action bar) withholds commands for chosen channels; the controller stays open and other channels keep
   running. Paused native firmware animations keep animating. Pauses are session-local in the portable editor.
 - Portable editor: a faulted endpoint is retried every 2 s; global Stop output disables retries until Resume or the next
   launch. Service retry intervals: `WINDOWS_SERVICE.md`.

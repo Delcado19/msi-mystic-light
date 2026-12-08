@@ -150,11 +150,14 @@ Stored ranges can be larger; older values outside the UI range stay unchanged.
 
 ## Devices
 
-- One list (device > connector > component) with one action bar: **Pause**, **Resume**, **Identify**, **More**
+- One list (device > connector > component) with one action bar: **Pause selected**, **Resume selected** (enabled only
+  for a choice with an output; a component row stands for its connector), **Identify**, **More**
   (component entries, Rename device..., Try again, Assign to another device..., Remove device from project, Import previous hardware
   layout...). A device row acts on all its connectors that have an output. The state column shows the output state with
-  a drawn symbol (Running green, Stopped red, Conflict yellow, Paused blue; other states text only); a device whose
-  connectors differ shows "Mixed". Errors and hints are the state's tooltip. Same list with the service and portable.
+  a drawn symbol (Running green, Stopped red, Conflict yellow, Paused blue, Connecting an Ice Cyan dot; other states
+  text only); a device whose connectors differ shows "Mixed". **Resume selected** and **Resume all output** show
+  **Connecting** at once; the dot pulses (1.2 s, all rows in step, still when the desktop turns UI effects off) until
+  the first report that differs, or 10 s, then a status bar note. Errors and hints are the state's tooltip. Same list with the service and portable.
 - Each device has one name everywhere: **More > Rename device...** sets your own (max. 64 characters, empty restores
   the product name, undoable, saved in the project as `deviceNames`); otherwise the profile name, " #n" among
   identical devices (ordered by endpoint). The name moves with **Assign to another device...**.
@@ -169,8 +172,9 @@ Stored ranges can be larger; older values outside the UI range stay unchanged.
 - Discovery reads descriptors and board identity without opening HID. Hotplug rescans 1.5 s after the last
   `WM_DEVICECHANGE`. One missing plus one new device of the same kind: the setup moves over (undoable).
 - Absent devices: hidden on Layout/Effects by default (File > Settings > Disconnected devices: Dim), listed in Devices.
-  An unplugged device shows **Not connected**; **More > Assign to another device...** (same product) and **Remove
-  device from project** work only then; after 30 days (service) one prompt offers removal.
+  Unplugged devices (state **Not connected**) sit in the closed branch **Not connected (n)** at the end of the list;
+  it stays open once opened. **More > Assign to another device...** (same product) and **Remove device from project**
+  work only for them; after 30 days (service) one prompt offers removal.
 - **Missing a device?**: lists the board and every USB HID device, tells whether a profile exists, is untested, needs a
   Settings opt-in, or is unknown; **Save report...** writes JSON without paths, serials or names. Reads only; no
   hardware writes (`ANALYSIS_ASSISTANT_PLAN.md`).

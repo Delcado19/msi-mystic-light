@@ -121,10 +121,11 @@ Other hardware checks (no profile of their own):
   with one action bar; stopping a single device = Pause (existing, device stays open); name = profile name, renamable,
   a number for identical devices; same list in the portable editor; status symbols drawn as icons, symbol colored,
   text light (Running #22C55E, Stopped #EF4444, Conflict #EAB308, Paused #60A5FA); "In use" becomes "Conflict".
-  Not chosen: yellow Not responding, grey Connecting/Not connected, yellow error dot. Rotate cursor goes in this build.
-  Built in R82 (24/24 CTest green, not seen in the real window): one list with one action bar in both
-  modes, drawn status symbols, "Conflict", one device name with " #n", Rename device..., rotate cursor with a filled
-  arrow head (drawn by math, the real cursor not looked at).
+  Not chosen: yellow Not responding, yellow error dot. Rotate cursor goes in this build.
+  R82 seen by the owner (2026-12-08): details beside the list were clipped, bare Pause/Resume not found, Resume all
+  showed nothing for seconds. Owner decisions then: buttons "Pause selected"/"Resume selected"; Connecting as a
+  pulsing Ice Cyan dot at once on Resume (impeccable review); unplugged devices in their own closed branch.
+  Built in R83 (24/24 CTest green, not seen in the real window): those three plus the clipping fix.
 - SMBus/Super-I/O boards (bus shared with RAM SPD). MSI 112/162/185 families stay out (no read-only way to tell them apart).
 - CodeRabbit review of the commits after 372efed.
 - Downscale the ~19 MB of hardware photos in the repo.
