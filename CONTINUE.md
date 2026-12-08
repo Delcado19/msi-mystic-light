@@ -5,9 +5,9 @@ commit "docs: CONTINUE.md rewritten" of 2026-12-07).
 
 ## State
 
-- Branch: `master` only (owner rule 2026-12-04: no feature branches or worktrees). Last build **R82**
-  (`Downloads\LightingStudio-local-r82.zip`, build ID `GS-06-R82`), pushed up to `0767f21`.
-- Build `build\r36-build.cmd`, tests `build\r36-ctest.cmd`: 24 CTest suites, all green for R82.
+- Branch: `master` only (owner rule 2026-12-04: no feature branches or worktrees). Last build **R83**
+  (`Downloads\LightingStudio-local-r83.zip`, build ID `GS-06-R83`), pushed up to `0767f21`.
+- Build `build\r36-build.cmd`, tests `build\r36-ctest.cmd`: 24 CTest suites, all green for R83.
 - Package: bump `studioBuildId` in `src/editor/LightingWindow.cpp`, then `python -I scripts/package_release.py
   --runtime build/r36/Release --archive <Downloads zip> --folder LightingStudio-rNN --no-checksum`.
 - The owner runs the installed service; the editor streams every edit to it (`ServicePanel`, every 80 ms).
@@ -161,6 +161,7 @@ Other hardware checks (no profile of their own):
 
 | Build | Content |
 |---|---|
+| R83 | Devices page: Connecting at once on Resume (pulsing dot), Pause/Resume selected, Not connected branch, connector details no longer clipped |
 | R82 | Devices page: one list with one action bar (Pause, Resume, Identify, More) in service and portable mode, drawn status symbols, Conflict, Rename device, clearer rotate cursor |
 | R81 | Each picture's PNG encoded once: a save for the service stream took ~350 ms with the owner's photo, now 11 ms (owner: smooth) |
 | R80 | Images stop wrapping; rotation grip on top; AGON artwork smaller; switch `LIGHTING_EVENT_PROFILE=<file>` (`src/EventProfiler.h`) |
