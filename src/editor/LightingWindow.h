@@ -24,6 +24,7 @@ class QListWidget;
 class QLabel;
 class QStackedWidget;
 class QVBoxLayout;
+class QMenu;
 class ColorEditor;
 class ColorListEditor;
 
@@ -46,8 +47,12 @@ public:
     const QVector<ProfileCandidate>& discoveredHardware() const { return discovered_; }
     void setOutputState(const QString& state);
     // Output state per connector (Running, Paused, Stopped, ...), shown in the Devices list where the user chooses the
-    // device (owner report 2026-11-30). Key: endpoint, profile and channel, separated by line breaks.
-    void setOutputStates(const QMap<QString,QString>& states);
+    // device (owner report 2026-11-30). Key: endpoint, profile and channel, separated by line breaks. details: optional
+    // error or hint per key, shown as the state's tooltip (the output lists beside it were removed 2026-12-08).
+    void setOutputStates(const QMap<QString,QString>& states, const QMap<QString,QString>& details = {});
+    const QMap<QString,QString>& outputStates() const { return outputStates_; }
+    // The one name a device carries everywhere: profile name, " #n" among identical devices (ordered by endpoint).
+    QString deviceName(const QString& profileId, const QString& endpoint) const;
     void installOutputPanel(QWidget* panel);
     void restoreLegacyHardware(const QString& path);
     QString projectFile() const { return fileName_; }
@@ -90,6 +95,10 @@ signals:
     void closing();
     void projectLoading();
     void outputRequested();
+    // The Devices action bar (one list, one bar, owner 2026-12-07); the installed output panel carries them out.
+    // keys use the setOutputStates() format.
+    void pauseRequested(const QStringList& keys, bool paused);
+    void retryRequested(const QString& endpoint);
 protected:
     void closeEvent(QCloseEvent*) override;
     void resizeEvent(QResizeEvent*) override;
@@ -132,7 +141,9 @@ private:
     quint64 identifyGeneration_ = 0; // Newest identify flash; older expiry timers do nothing.
     void refreshPlacement();
     void showConnectorState(QTreeWidgetItem* connector);
-    QMap<QString,QString> outputStates_;
+    QMap<QString,QString> outputStates_, outputDetails_;
+    QStringList selectedOutputKeys() const;
+    void fillDeviceMenu(QMenu* menu);
     bool previewFrameNeeded_=true,frameStale_=false;
     void syncSelectionTrees();
     void updateWorkspacePanels();

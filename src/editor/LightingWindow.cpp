@@ -647,15 +647,32 @@ LightingWindow::LightingWindow(ComponentCatalog catalog,
     connect(layoutCanvas_,&LightingCanvas::selectionChanged,this,updateLedActions);
     connect(&document_,&LightingDocument::changed,this,updateLedActions);
     updateLedActions();
-    auto* identify = button(hardwareControls, "Identify", [this] { flashComponent(layoutCanvas_->selection()); });
-    identify->setObjectName("identifyDeviceComponent");
-    identify->setToolTip("Highlight the selected LED addresses. If hardware output is active, those addresses flash.");
-    auto* componentMenu = new QPushButton("Component actions");
+    // One action bar above the one Devices list (owner 2026-12-07). Pause and Resume act on the chosen connectors, or all
+    // connectors of a chosen device; the installed output panel (service or portable) carries them out.
+    auto* deviceBar=new QHBoxLayout; deviceBar->setContentsMargins(0,0,0,0);
+    const auto barButton=[this,deviceBar](const QString& text,const char* name,const QString& tip,const std::function<void()>& action) {
+        auto* b=new QPushButton(text); b->setObjectName(name); b->setToolTip(tip); deviceBar->addWidget(b);
+        connect(b,&QPushButton::clicked,this,action); return b;
+    };
+    for(const bool pause:{true,false})
+        barButton(pause ? "Pause" : "Resume",pause ? "pauseDevice" : "resumeDevice",
+            pause ? "Stop sending colors to the chosen device or connector; it keeps its last color and stays with Lighting Studio"
+                  : "Send colors to the chosen device or connector again",[this,pause] {
+            const auto keys=selectedOutputKeys();
+            if(keys.isEmpty()) { statusBar()->showMessage("Choose a device or connector with an output in the list first.",8000); return; }
+            emit pauseRequested(keys,pause);
+        });
+    auto* identify=barButton("Identify","identifyDeviceComponent","Highlight the selected LED addresses. If hardware output is active, those addresses flash.",
+        [this] { flashComponent(layoutCanvas_->selection()); });
+    auto* componentMenu = new QPushButton("More");
     auto* actions = new QMenu(componentMenu);
-    auto* duplicateComponentAction = actions->addAction("Duplicate");
-    auto* removeComponentAction = actions->addAction("Remove");
+    actions->setToolTipsVisible(true);
+    auto* duplicateComponentAction = actions->addAction("Duplicate component");
+    auto* removeComponentAction = actions->addAction("Remove component");
+    // Device entries depend on the chosen device and are rebuilt each time the menu opens.
+    connect(actions,&QMenu::aboutToShow,this,[this,actions] { fillDeviceMenu(actions); });
     componentMenu->setMenu(actions);
-    hardwareControls->addWidget(componentMenu);
+    deviceBar->addWidget(componentMenu); deviceBar->addStretch();
     connect(duplicateComponentAction,&QAction::triggered,this,[this] {
         try { layoutCanvas_->select(document_.duplicateComponent(layoutCanvas_->selection())); }
         catch (const std::exception& error) { headerSummary_->setText(QString::fromUtf8(error.what())); }
@@ -668,22 +685,19 @@ LightingWindow::LightingWindow(ComponentCatalog catalog,
         }
         removeSelectedComponents();
     });
-    auto* detachHardware = componentMenu;
-    detachHardware->setObjectName("removeHardwareComponent");
-    detachHardware->setEnabled(false);
-    identify->setEnabled(false);
-    connect(layoutCanvas_,&LightingCanvas::selectionChanged,identify,[this,identify] {
-        const auto id=layoutCanvas_->selection();
-        identify->setEnabled(std::any_of(document_.state().placements.cbegin(),document_.state().placements.cend(),
-            [&](const auto& placement) { return placement.id==id; }));
-    });
-    connect(layoutCanvas_,&LightingCanvas::selectionChanged,detachHardware,[this,detachHardware] {
-        bool placed=false; for(const auto& placement:document_.state().placements) if(placement.id==layoutCanvas_->selection()) placed=true;
-        detachHardware->setEnabled(placed);
-    });
-    button(hardwareControls,"Import previous hardware layout...",[this] {
+    componentMenu->setObjectName("removeHardwareComponent");
+    actions->addSeparator()->setObjectName("deviceMenuSection"); // fillDeviceMenu() puts the device entries here.
+    actions->addSeparator();
+    connect(actions->addAction("Import previous hardware layout..."),&QAction::triggered,this,[this] {
         const auto path=QFileDialog::getOpenFileName(this,"Import previous Lighting Studio hardware",qEnvironmentVariable("APPDATA")+"/MsiMysticLightApp/settings.json","Previous settings (*.json)");
         if(!path.isEmpty()) restoreLegacyHardware(path);
+    });
+    identify->setEnabled(false); duplicateComponentAction->setEnabled(false); removeComponentAction->setEnabled(false);
+    connect(layoutCanvas_,&LightingCanvas::selectionChanged,identify,[this,identify,duplicateComponentAction,removeComponentAction] {
+        const auto id=layoutCanvas_->selection();
+        const bool placed=std::any_of(document_.state().placements.cbegin(),document_.state().placements.cend(),
+            [&](const auto& placement) { return placement.id==id; });
+        identify->setEnabled(placed); duplicateComponentAction->setEnabled(placed); removeComponentAction->setEnabled(placed);
     });
     auto* hardwareStatus=new QLabel("Canvas output starts automatically for configured, detected hardware. Attach your fans and strips to their headers.");
     hardwareStatus->setObjectName("hardwareStatus"); hardwareStatus->setWordWrap(true); hardwareControls->addWidget(hardwareStatus);
@@ -705,6 +719,7 @@ LightingWindow::LightingWindow(ComponentCatalog catalog,
     };
     // Both workspaces share the same inventory model and selection; editing never maintains a second hardware list.
     hardwareTree->setModel(components_->model()); hardwareTree->setSelectionModel(components_->selectionModel()); hardwareControls->insertWidget(2,hardwareTree,1);
+    hardwareControls->insertLayout(2,deviceBar);
     hardwareTree->header()->setStretchLastSection(false);
     hardwareTree->header()->setSectionResizeMode(0,QHeaderView::Stretch); hardwareTree->header()->setSectionResizeMode(1,QHeaderView::ResizeToContents);
     hardwareTree->header()->setSectionResizeMode(2,QHeaderView::ResizeToContents);
@@ -803,19 +818,21 @@ LightingWindow::LightingWindow(ComponentCatalog catalog,
     deviceActions->setSizePolicy(QSizePolicy::Preferred,QSizePolicy::Fixed);
     auto* deviceActionRows=new QVBoxLayout(deviceActions);
     deviceActionRows->setContentsMargins(0,0,0,0);
-    auto* componentActions=new QHBoxLayout;
-    for (auto* control:{identify,detachHardware}) {
-        hardwareControls->removeWidget(control);
-        componentActions->addWidget(control);
-    }
-    // Keep actions in a fixed-height panel so changes in the details cannot move the mouse targets.
-    deviceActionRows->addLayout(componentActions);
+    // Keep actions in a fixed-height panel so changes in the details cannot move the mouse targets. Identify and More
+    // live in the action bar above the Devices list since 2026-12-08.
     headerControls->removeWidget(headerSettings);
     deviceActionRows->addWidget(headerSettings);
     deviceOutput_->insertWidget(0,deviceActions);
     // Preview and the output endpoint list share the spare height (1:2) instead of a trailing spacer.
     deviceOutput_->insertWidget(1,headerPanel,1);
-    auto* moveComponentAction = actions->addAction("Move to connector...");
+    // Component entries stay together above the device entries.
+    auto* moveComponentAction = new QAction("Move to connector...",actions);
+    actions->insertAction(actions->actions().value(2),moveComponentAction); moveComponentAction->setEnabled(false);
+    connect(layoutCanvas_,&LightingCanvas::selectionChanged,moveComponentAction,[this,moveComponentAction] {
+        const auto id=layoutCanvas_->selection();
+        moveComponentAction->setEnabled(std::any_of(document_.state().placements.cbegin(),document_.state().placements.cend(),
+            [&](const auto& placement) { return placement.id==id; }));
+    });
     connect(moveComponentAction,&QAction::triggered,this,[this] {
         const auto id = layoutCanvas_->selection();
         QStringList captions;
@@ -2122,7 +2139,7 @@ void LightingWindow::scanHeaders()
             const auto missing=saved-present,added=present-saved;
             if(missing.isEmpty() || added.isEmpty()) continue;
             if(missing.size()>1 || added.size()>1)
-                moved.append(profile.name+" was found at another connection. Choose Device actions > Assign to another device to keep its setup.");
+                moved.append(profile.name+" was found at another connection. Choose it in Devices, then More > Assign to another device to keep its setup.");
             else {
                 if(document_.reassignDevice(*missing.cbegin(),*added.cbegin(),profile.id))
                     moved.append(profile.name+" was found at another USB port; its setup was kept.");
@@ -2585,12 +2602,12 @@ void LightingWindow::refresh()
             const auto& spec = assignmentChannel(profile, data["channelId"].toString());
             const bool device=profile.driverId=="lighting.peripherals" || profile.driverId=="lighting.auxiliary";
             QTreeWidgetItem* group=nullptr;
-            if(device) group=new QTreeWidgetItem(components_,{profile.name+" / "+data["channelId"].toString()});
+            if(device) group=new QTreeWidgetItem(components_,{deviceName(profile.id,data["path"].toString())+" / "+data["channelId"].toString()});
             else {
                 auto*& board=boards[profile.id+"\n"+data["path"].toString()];
                 if(!board) {
-                    board=new QTreeWidgetItem(components_,{profile.name}); board->setData(0,boardRole,true); board->setExpanded(true);
-                    board->setToolTip(0,profile.name+"\n"+data["path"].toString()); board->setText(1,online ? "Connected" : "Offline");
+                    board=new QTreeWidgetItem(components_,{deviceName(profile.id,data["path"].toString())}); board->setData(0,boardRole,true); board->setExpanded(true);
+                    board->setToolTip(0,profile.name+"\n"+data["path"].toString()); board->setText(1,online ? "Connected" : "Offline"); board->setData(1,Qt::UserRole+1,board->text(1));
                 }
                 group=new QTreeWidgetItem(board,{channelDisplayName(spec)});
             }
@@ -2649,7 +2666,7 @@ void LightingWindow::refresh()
         for(const auto& assignment:document_.state().assignments) if(assignment.software) {
             const auto& profile=assignmentProfile(document_.profiles(),assignment.profileId);
             const bool device=profile.driverId=="lighting.peripherals" || profile.driverId=="lighting.auxiliary";
-            auto name=device ? profile.name : channelDisplayName(assignmentChannel(profile,assignment.channelId));
+            auto name=device ? deviceName(profile.id,assignment.endpoint) : channelDisplayName(assignmentChannel(profile,assignment.channelId));
             if(device && assignment.placements.size()==1)
                 for(const auto& placement:document_.state().placements) if(placement.id==assignment.placements[0]) name=document_.componentName(placement);
             previewChannel_->addItem("Preview: "+name,assignment.id);
@@ -2718,31 +2735,106 @@ QString outputTrafficLight(const QString& state)
 
 void LightingWindow::showConnectorState(QTreeWidgetItem* connector)
 {
-    const auto stateOf=[this](const QTreeWidgetItem* item) {
+    // fallback: Connected/Offline for a connector without an output; a board ignores those (an empty header is no state).
+    const auto stateOf=[this](const QTreeWidgetItem* item,bool fallback) {
         const auto data=item->data(0,Qt::UserRole+1).toMap(); const auto text=item->data(0,connectorStatusRole).toStringList();
-        return text.size()!=2 ? QString() : outputStates_.value(data["path"].toString()+"\n"+data["profileId"].toString()+"\n"+data["channelId"].toString(),text[1]);
+        return text.size()!=2 ? QString() : outputStates_.value(data["path"].toString()+"\n"+data["profileId"].toString()+"\n"+data["channelId"].toString(),fallback ? text[1] : QString());
     };
     QString status, shown;
     if(connector->data(0,boardRole).toBool()) {
         // A board shows its connectors' state when they agree, otherwise "Mixed" without a symbol (one list, owner 2026-12-07).
-        for(int i=0;i<connector->childCount();++i) if(const auto state=stateOf(connector->child(i));!state.isEmpty())
+        for(int i=0;i<connector->childCount();++i) if(const auto state=stateOf(connector->child(i),false);!state.isEmpty())
             status=status.isEmpty() || status==state ? state : QString("Mixed");
-        if(status.isEmpty()) return;
-        shown=status;
+        shown=status.isEmpty() ? connector->data(1,Qt::UserRole+1).toString() : status; // no output: Connected or Offline
     } else {
-        status=stateOf(connector); if(status.isEmpty()) return;
+        status=stateOf(connector,true); if(status.isEmpty()) return;
         const auto kind=connector->data(0,connectorStatusRole).toStringList()[0];
         shown=kind.isEmpty() ? status : kind+" · "+status;
     }
     if(connector->text(1)!=shown) connector->setText(1,shown);
+    if(!connector->data(0,boardRole).toBool()) {
+        const auto data=connector->data(0,Qt::UserRole+1).toMap();
+        connector->setToolTip(1,outputDetails_.value(data["path"].toString()+'\n'+data["profileId"].toString()+'\n'+data["channelId"].toString()));
+    }
     if(connector->data(1,Qt::UserRole).toString()!=status) { connector->setData(1,Qt::UserRole,status); connector->setIcon(1,outputStateIcon(status)); }
 }
 
-void LightingWindow::setOutputStates(const QMap<QString,QString>& states)
+void LightingWindow::setOutputStates(const QMap<QString,QString>& states, const QMap<QString,QString>& details)
 {
-    if(states==outputStates_) return;
-    outputStates_=states;
+    if(states==outputStates_ && details==outputDetails_) return;
+    outputStates_=states; outputDetails_=details;
     for(QTreeWidgetItemIterator it(components_);*it;++it) showConnectorState(*it);
+}
+
+QString LightingWindow::deviceName(const QString& profileId, const QString& endpoint) const
+{
+    auto name=profileId;
+    for(const auto& profile:document_.profiles()) if(profile.id==profileId && !profile.name.isEmpty()) name=profile.name;
+    QStringList endpoints;
+    for(const auto& candidate:discovered_) if(candidate.profileId==profileId && !endpoints.contains(candidate.device.path)) endpoints.append(candidate.device.path);
+    for(const auto& assignment:document_.state().assignments)
+        if(assignment.profileId==profileId && !endpoints.contains(assignment.endpoint)) endpoints.append(assignment.endpoint);
+    // Ordered by endpoint so that a number does not move between refreshes (CodeRabbit PR #10).
+    endpoints.sort();
+    if(endpoints.size()>1 && endpoints.contains(endpoint)) name+=QString(" #%1").arg(endpoints.indexOf(endpoint)+1);
+    return name;
+}
+
+QStringList LightingWindow::selectedOutputKeys() const
+{
+    QStringList keys;
+    const auto add=[this,&keys](const QVariantMap& data) {
+        const auto key=data["path"].toString()+"\n"+data["profileId"].toString()+"\n"+data["channelId"].toString();
+        // Only connectors with an output: the service refuses unknown channels ("Unknown channel").
+        if(!data.isEmpty() && !keys.contains(key) && outputStates_.contains(key)) keys.append(key);
+    };
+    // An edit rebuilds the list and restores only the current row, not the selection (seen 2026-12-08); the current row
+    // is the user's choice then, as the portable output list already assumed.
+    auto items=components_->selectedItems();
+    if(items.isEmpty() && components_->currentItem()) items.append(components_->currentItem());
+    for(const auto* item:std::as_const(items)) {
+        // A device row stands for all its connectors.
+        if(item->data(0,boardRole).toBool()) { for(int i=0;i<item->childCount();++i) add(item->child(i)->data(0,Qt::UserRole+1).toMap()); }
+        else add(connectorData(item));
+    }
+    return keys;
+}
+
+void LightingWindow::fillDeviceMenu(QMenu* menu)
+{
+    QAction* section=nullptr;
+    for(auto* action:menu->actions()) {
+        if(action->property("deviceEntry").toBool()) {
+            menu->removeAction(action);
+            if(action->menu()) action->menu()->deleteLater(); else action->deleteLater(); // a submenu owns its action
+        }
+        else if(action->objectName()=="deviceMenuSection") section=action;
+    }
+    const auto keys=selectedOutputKeys();
+    const auto parts=keys.isEmpty() ? QStringList{} : keys.first().split('\n');
+    const auto endpoint=parts.value(0), profileId=parts.value(1), state=keys.isEmpty() ? QString{} : outputStates_.value(keys.first());
+    // Only an unplugged device can be removed or handed on; a connected one would come back with the next scan.
+    const bool absent=state=="Not connected";
+    const auto add=[&](QAction* action) { action->setProperty("deviceEntry",true); menu->insertAction(section,action); return action; };
+    auto* again=add(new QAction("Try again",menu)); again->setObjectName("retryDevice");
+    again->setEnabled(state=="Not responding" || state=="Conflict" || state=="Faulted");
+    connect(again,&QAction::triggered,this,[this,endpoint] { emit retryRequested(endpoint); });
+    auto* assign=new QMenu("Assign to another device...",menu); assign->setToolTipsVisible(true); int targets=0;
+    if(absent) for(const auto& candidate:discovered_) if(candidate.profileId==profileId && candidate.device.path!=endpoint) {
+        const auto path=candidate.device.path;
+        const bool configured=std::any_of(document_.state().assignments.cbegin(),document_.state().assignments.cend(),
+            [&](const auto& assignment) { return assignment.endpoint==path; });
+        auto* target=assign->addAction(QString(deviceName(profileId,path)+(configured ? " (replaces its current setup)" : QString{})).replace('&',"&&"));
+        target->setToolTip(path); ++targets;
+        connect(target,&QAction::triggered,this,[this,endpoint,path,profileId] {
+            statusBar()->showMessage(document_.reassignDevice(endpoint,path,profileId) ?
+                "Setup assigned. Undo reverts it." : "Nothing changed: this device is no longer in the project.",8000); });
+    }
+    add(assign->menuAction())->setEnabled(targets>0);
+    auto* remove=add(new QAction("Remove device from project",menu)); remove->setObjectName("removeDeviceFromProject"); remove->setEnabled(absent);
+    connect(remove,&QAction::triggered,this,[this,endpoint,profileId] {
+        document_.removeDevice(endpoint,profileId); statusBar()->showMessage("Device removed from the project. Undo restores it.",8000); });
+    if(keys.isEmpty()) add(new QAction("Choose a device in the list first",menu))->setEnabled(false);
 }
 
 void LightingWindow::setOutputState(const QString& state)

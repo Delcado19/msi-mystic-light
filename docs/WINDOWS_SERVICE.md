@@ -43,7 +43,7 @@ runs unelevated and only while its window is open.
   own animation clock (wraps after one day). Editor and service must be the same build for schemas 25-28.
 - No project = no writes. Closing the editor keeps the last project running. Reopening the editor restores the
   service snapshot unnamed and never rewrites a user file.
-- Pause selected / Resume selected (per channel) and Stop all output / Resume all output persist in `playback.json`.
+- Pause / Resume in the Devices action bar (per channel) and Stop all output / Resume all output persist in `playback.json`.
   Stops keep the last colors. Suspend releases sessions; resume reopens and re-verifies them.
 - Scan hardware runs through the service without UAC. Header fans and strips still need type, count and order from the
   user; they cannot be detected electrically.

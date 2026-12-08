@@ -73,6 +73,22 @@ public:
     bool sendFeatureReport(const std::uint8_t*,std::size_t)override{++record->writes;return record->present;}
     std::shared_ptr<Recording> record;bool opened=true;
 };
+ComponentCatalog fixtureCatalog(){ComponentDefinition strip;strip.id="fixture-strip";strip.name="Fixture strip";strip.positions={{0,0},{1,0}};strip.mapping={0,1};return {{strip.id,strip}};}
+void assign(LightingWindow& window,const DeviceProfile& profile,const QString& endpoint,const QString& channel="JARGB1"){
+    ChannelAssignment a;a.endpoint=endpoint;a.profileId=profile.id;a.channelId=channel;a.software=true;
+    a.placements={window.document().addComponent("fixture-strip")};window.document().assignChannel(a);
+}
+QString outputKey(const QString& endpoint,const DeviceProfile& profile,const QString& channel="JARGB1"){return endpoint+QChar('\n')+profile.id+QChar('\n')+channel;}
+QTreeWidgetItem* connectorRow(LightingWindow& window,const QString& endpoint,const QString& channel="JARGB1"){
+    for(QTreeWidgetItemIterator it(window.findChild<QTreeWidget*>("layoutComponents"));*it;++it){
+        const auto data=(*it)->data(0,Qt::UserRole+1).toMap();if(data.value("path")==endpoint && data.value("channelId")==channel)return *it;}
+    return nullptr;
+}
+QAction* moreAction(LightingWindow& window,const QString& text){
+    auto* menu=window.findChild<QPushButton*>("removeHardwareComponent")->menu();emit menu->aboutToShow();
+    for(auto* a:menu->actions())if(a->text()==text)return a;
+    return nullptr;
+}
 DeviceIdentity identity(){DeviceIdentity d;d.path="fake-hid-path";d.vendorId=0xdb0;d.productId=0x76;d.boardManufacturer="Micro-Star International Co., Ltd.";d.boardModel="MPG B850 EDGE TI WIFI (MS-7E62)";return d;}
 struct Child {
     QProcess process;
@@ -126,40 +142,42 @@ private:
 };
 // Owner concept 2026-11-30: unplugged devices sit in a closed section, count in words, and only they can be removed.
 void ServiceTest::absentDevicesHaveOwnSection() {
-    const auto profile=DeviceProfile::load(TEST_PROFILE_PATH);LightingWindow window({},[]{return QVector<ProfileCandidate>{};},nullptr,{profile});
+    // Since 2026-12-08 an unplugged device is a row of the one Devices list (state Not connected); its actions are in More.
+    const auto profile=DeviceProfile::load(TEST_PROFILE_PATH);LightingWindow window(fixtureCatalog(),[]{return QVector<ProfileCandidate>{};},nullptr,{profile});
+    assign(window,profile,"path-a");assign(window,profile,"path-b");
     struct State{std::mutex mutex;QStringList retried;QString second="Not connected";};auto state=std::make_shared<State>();
     ServicePanel panel(window,[state,profile](const QJsonObject& request){
         const std::lock_guard<std::mutex> lock(state->mutex);
         if(request.value("op")=="retry")state->retried.append(request.value("endpoint").toString());
-        const auto row=[&](const QString& endpoint,const QString& s){return QJsonObject{{"endpoint",endpoint},{"profileId",profile.id},{"channel","JARGB1"},{"key",endpoint},{"state",s},{"error",s=="Not responding"?"Fixture failure":""}};};
+        const auto row=[&](const QString& endpoint,const QString& s){return QJsonObject{{"endpoint",endpoint},{"profileId",profile.id},{"channel","JARGB1"},{"key",outputKey(endpoint,profile)},{"state",s},{"error",s=="Not responding"?"Fixture failure":""}};};
         return QJsonObject{{"ok",true},{"enabled",true},{"playing",false},{"seconds",0.},{"devices",QJsonArray{}},{"outputs",QJsonArray{row("path-b",state->second),row("path-a","Running")}},{"error",""}};
     });window.installOutputPanel(&panel);window.show();QVERIFY(QTest::qWaitForWindowExposed(&window));
     const auto key="notConnected/"+QString::fromLatin1(QCryptographicHash::hash("path-b",QCryptographicHash::Md5).toHex());
     QSettings().setValue(key,QDateTime::currentSecsSinceEpoch()-31*86400);
-    panel.activate();auto* outputs=window.findChild<QTreeWidget*>("outputEndpoints");
-    QTRY_COMPARE(outputs->topLevelItemCount(),2);
-    auto* group=outputs->topLevelItem(1);QCOMPARE(group->text(0),QString("Not connected (1)"));QVERIFY(!group->isExpanded());QCOMPARE(group->childCount(),1);
+    panel.activate();
+    QTRY_COMPARE(window.outputStates().value(outputKey("path-b",profile)),QString("Not connected"));
+    QTRY_VERIFY(connectorRow(window,"path-b")->text(1).endsWith("Not connected"));
+    QVERIFY(panel.findChildren<QTreeWidget*>().isEmpty()); // one list: the panel keeps none of its own (owner 2026-12-07)
     auto* pill=window.findChild<QLabel*>("toolbarOutputStatus");
     QVERIFY(pill->text().contains("1 not connected"));QVERIFY(pill->text().contains("#f85149\">&#9679;</span> 0"));
     // Offered once after 30 days.
     auto* status=window.findChild<QLabel*>("outputStatus");QVERIFY(status->text().contains("30 days"));QCOMPARE(QSettings().value(key).toLongLong(),0);
-    // Opened by the user, it stays open across the one-second refresh, and the selection survives.
-    group->setExpanded(true);group->child(0)->setSelected(true);QTest::qWait(2300);
-    group=outputs->topLevelItem(1);QVERIFY(group->isExpanded());QVERIFY(group->child(0)->isSelected());
     window.findChild<QAction*>("workspaceHardware")->trigger();window.resize(1440,900);QTest::qWait(50);
     QDir().mkpath(TEST_SERVICE_ARTIFACT_DIR);QVERIFY(window.grab().save(QString(TEST_SERVICE_ARTIFACT_DIR)+"/not-connected-"+QGuiApplication::platformName()+".png"));
-    group=outputs->topLevelItem(1);auto* menu=window.findChild<QPushButton*>("deviceActions")->menu();
-    const auto action=[&](const QString& text){emit menu->aboutToShow();for(auto* a:menu->actions())if(a->text()==text)return a;return static_cast<QAction*>(nullptr);};
-    QVERIFY(action("Remove from project")->isEnabled());QVERIFY(!action("Try again")->isEnabled());QVERIFY(!action("Assign to another device...")->isEnabled());
-    // A failing device: an error of its own, retried on request, not removable.
+    window.findChild<QTreeWidget*>("layoutComponents")->setCurrentItem(connectorRow(window,"path-b"));
+    QVERIFY(moreAction(window,"Remove device from project")->isEnabled());QVERIFY(!moreAction(window,"Try again")->isEnabled());
+    QVERIFY(!moreAction(window,"Assign to another device...")->isEnabled());
+    // A failing device: an error of its own (the state's tooltip), retried on request, not removable.
     {const std::lock_guard<std::mutex> lock(state->mutex);state->second="Not responding";}
-    QTRY_COMPARE_WITH_TIMEOUT(outputs->topLevelItem(0)->text(2),QString("Not responding"),4000);
+    QTRY_COMPARE_WITH_TIMEOUT(window.outputStates().value(outputKey("path-b",profile)),QString("Not responding"),4000);
     QVERIFY(!QSettings().contains(key));QVERIFY(!status->text().contains("30 days"));QVERIFY(status->text().contains("Fixture failure"));
-    QVERIFY(outputs->topLevelItem(0)->isSelected());QVERIFY(!action("Remove from project")->isEnabled());
-    action("Try again")->trigger();
+    QCOMPARE(connectorRow(window,"path-b")->toolTip(1),QString("Fixture failure"));
+    QVERIFY(!moreAction(window,"Remove device from project")->isEnabled());
+    moreAction(window,"Try again")->trigger();
     QTRY_VERIFY([&]{const std::lock_guard<std::mutex> lock(state->mutex);return state->retried==QStringList{"path-b"};}());
-    window.closing();
+    window.document().history()->setClean();window.closing();
 }
+
 void ServiceTest::patternTickSkipsRaster() try {
     QTemporaryDir folder;QVERIFY(folder.isValid());
     const auto profile=DeviceProfile::load(TEST_PROFILE_PATH);auto record=std::make_shared<Recording>();
@@ -846,67 +864,62 @@ void ServiceTest::pauseSelectedReachesService() {
         QJsonObject reply;QMetaObject::invokeMethod(&runtime,[&]{reply=runtime.command(request);},Qt::BlockingQueuedConnection);return reply;});
     const auto drain=qScopeGuard([&]{closing=true;while(inFlight)QCoreApplication::processEvents(QEventLoop::AllEvents,20);window.closing();});
     window.installOutputPanel(&panel);window.show();QVERIFY(QTest::qWaitForWindowExposed(&window));panel.activate();
-    auto* outputs=window.findChild<QTreeWidget*>("outputEndpoints");QTRY_VERIFY(outputs->topLevelItemCount()>0);
-    QPushButton *pause=nullptr,*resume=nullptr;for(auto* b:panel.findChildren<QPushButton*>()){if(b->text()=="Pause selected")pause=b;if(b->text()=="Resume selected")resume=b;}
-    QVERIFY(pause && resume);
-    const auto at=outputs->visualItemRect(outputs->topLevelItem(0)).center();
-    QTest::mouseClick(outputs->viewport(),Qt::LeftButton,Qt::NoModifier,at);QCOMPARE(outputs->selectedItems().size(),1);
-    QTest::qWait(2600); // two status refreshes rebuild the list
-    QCOMPARE(outputs->selectedItems().size(),1);
-    pause->click();
-    QTRY_COMPARE_WITH_TIMEOUT(outputs->topLevelItem(0)->text(2),QString("Paused"),5000);
+    // The editor restores the service's project, so the Devices list shows its connector with the service's state.
+    const auto key=outputKey(identity().path,profile);
+    QTRY_VERIFY_WITH_TIMEOUT(window.outputStates().contains(key),5000);QTRY_VERIFY(connectorRow(window,identity().path));
+    window.findChild<QTreeWidget*>("layoutComponents")->setCurrentItem(connectorRow(window,identity().path));
+    QTest::qWait(2600); // two status refreshes must not lose the choice
+    window.findChild<QPushButton*>("pauseDevice")->click();
+    QTRY_COMPARE_WITH_TIMEOUT(window.outputStates().value(key),QString("Paused"),5000);
     // Edits stream a project; the pause must survive them.
     window.document().addLayer(EffectKind::StaticColor);QTest::qWait(2500);
-    QCOMPARE(outputs->topLevelItem(0)->text(2),QString("Paused"));
-    resume->click();QTRY_VERIFY_WITH_TIMEOUT(outputs->topLevelItem(0)->text(2)!="Paused",5000);
+    QCOMPARE(window.outputStates().value(key),QString("Paused"));
+    window.findChild<QPushButton*>("resumeDevice")->click();QTRY_VERIFY_WITH_TIMEOUT(window.outputStates().value(key)!="Paused",5000);
 }
+
 // CodeRabbit PR #10: two identical controllers gave rows that differed only in a tooltip.
 void ServiceTest::identicalDevicesAreNumbered() {
-    const auto profile=DeviceProfile::load(TEST_PROFILE_PATH);LightingWindow window({},[]{return QVector<ProfileCandidate>{};},nullptr,{profile});
-    const auto twice=std::make_shared<std::atomic_bool>(true);
-    ServicePanel panel(window,[profile,twice](const QJsonObject&){
-        const auto row=[&](const QString& endpoint,const QString& channel){return QJsonObject{{"endpoint",endpoint},{"profileId",profile.id},{"channel",channel},{"key",endpoint+channel},{"state","Running"},{"error",""}};};
-        // Listed in reverse: the number follows the endpoint, not the order of the reply.
-        QJsonArray outputs;if(*twice)outputs.append(row("path-b","JARGB1"));
-        outputs.append(row("path-a","JARGB1"));outputs.append(row("path-a","JARGB2"));
-        return QJsonObject{{"ok",true},{"enabled",true},{"playing",false},{"seconds",0.},{"devices",QJsonArray{}},{"outputs",outputs},{"error",""}};
-    });window.installOutputPanel(&panel);window.show();QVERIFY(QTest::qWaitForWindowExposed(&window));panel.activate();
-    auto* outputs=window.findChild<QTreeWidget*>("outputEndpoints");
-    QTRY_COMPARE(outputs->topLevelItemCount(),3);
-    QCOMPARE(outputs->topLevelItem(0)->text(1),profile.name+" #2");
-    QCOMPARE(outputs->topLevelItem(1)->text(1),profile.name+" #1");
-    QCOMPARE(outputs->topLevelItem(2)->text(1),profile.name+" #1");
-    *twice=false;QTRY_COMPARE(outputs->topLevelItemCount(),2); // a single device needs no number
-    QCOMPARE(outputs->topLevelItem(0)->text(1),profile.name);
-    window.closing();
+    // One name per device (owner 2026-12-07): profile name, " #n" ordered by endpoint, the same in the list and menus.
+    const auto profile=DeviceProfile::load(TEST_PROFILE_PATH);LightingWindow window(fixtureCatalog(),[]{return QVector<ProfileCandidate>{};},nullptr,{profile});
+    assign(window,profile,"path-b");assign(window,profile,"path-a");assign(window,profile,"path-a","JARGB2");
+    QCOMPARE(window.deviceName(profile.id,"path-a"),profile.name+" #1");
+    QCOMPARE(window.deviceName(profile.id,"path-b"),profile.name+" #2");
+    QTreeWidgetItem* board=connectorRow(window,"path-b")->parent();QVERIFY(board);QCOMPARE(board->text(0),profile.name+" #2");
+    window.document().removeDevice("path-b",profile.id);
+    QCOMPARE(window.deviceName(profile.id,"path-a"),profile.name); // a single device needs no number
+    QCOMPARE(connectorRow(window,"path-a")->parent()->text(0),profile.name);
+    window.document().history()->setClean();window.closing();
 }
+
 // CodeRabbit PR #10: "Assign to another device" counted the connected devices only, so "#2" there was not "#2" in the list.
 void ServiceTest::deviceNumbersMatchMenu() {
     const auto profile=DeviceProfile::load(TEST_PROFILE_PATH);
-    const auto candidates=[profile]{QVector<ProfileCandidate> result;for(const QString path:{"path-b","path-c","path-new"}){auto device=identity();device.path=path;result.append({device,profile.id});}return result;};
-    LightingWindow window({},candidates,nullptr,{profile});
+    const auto candidates=[profile]{QVector<ProfileCandidate> result;for(const QString path:{"path-b","path-c","path-new","path-new2"}){auto device=identity();device.path=path;result.append({device,profile.id});}return result;};
+    // Two new devices: with exactly one, discovery would hand it the missing path-a setup by itself (owner 2026-11-30).
+    LightingWindow window(fixtureCatalog(),candidates,nullptr,{profile});
+    for(const QString path:{"path-a","path-b","path-c"})assign(window,profile,path);
     ServicePanel panel(window,[profile](const QJsonObject&){
-        const auto row=[&](const QString& endpoint,const QString& state){return QJsonObject{{"endpoint",endpoint},{"profileId",profile.id},{"channel","JARGB1"},{"key",endpoint},{"state",state},{"error",""}};};
+        const auto row=[&](const QString& endpoint,const QString& state){return QJsonObject{{"endpoint",endpoint},{"profileId",profile.id},{"channel","JARGB1"},{"key",outputKey(endpoint,profile)},{"state",state},{"error",""}};};
         return QJsonObject{{"ok",true},{"enabled",true},{"playing",false},{"seconds",0.},{"devices",QJsonArray{}},{"error",""},
             {"outputs",QJsonArray{row("path-a","Not connected"),row("path-b","Running"),row("path-c","Running")}}};
     });window.installOutputPanel(&panel);window.show();QVERIFY(QTest::qWaitForWindowExposed(&window));panel.activate();
-    auto* outputs=window.findChild<QTreeWidget*>("outputEndpoints");
-    QTRY_COMPARE(outputs->topLevelItemCount(),3);QTRY_COMPARE(window.discoveredHardware().size(),3);
-    QCOMPARE(outputs->topLevelItem(0)->text(1),profile.name+" #2"); // path-b
-    outputs->topLevelItem(2)->child(0)->setSelected(true);
-    auto* menu=window.findChild<QPushButton*>("deviceActions")->menu();emit menu->aboutToShow();
-    QMenu* assign=nullptr;for(auto* a:menu->actions())if(a->text()=="Assign to another device...")assign=a->menu();
-    QVERIFY(assign);QCOMPARE(assign->actions().size(),3);
+    QTRY_COMPARE(window.discoveredHardware().size(),4);QTRY_COMPARE(window.outputStates().value(outputKey("path-a",profile)),QString("Not connected"));
+    QCOMPARE(connectorRow(window,"path-b")->parent()->text(0),profile.name+" #2");
+    window.findChild<QTreeWidget*>("layoutComponents")->setCurrentItem(connectorRow(window,"path-a"));
+    auto* assignAction=moreAction(window,"Assign to another device...");QVERIFY(assignAction && assignAction->isEnabled());
+    QMenu* assign=assignAction->menu();QVERIFY(assign);QCOMPARE(assign->actions().size(),4);
+    // The menu uses the list's names: path-new is in the list too (discovered), so it carries its number.
     for(auto* action:assign->actions()) {
         const auto text=action->text();
-        if(action->toolTip()=="path-b")QVERIFY2(text.contains("#2 "),qPrintable(text));
-        else if(action->toolTip()=="path-c")QVERIFY2(text.contains("#3 "),qPrintable(text));
-        else QVERIFY2(text.contains("path-new") && !text.contains('#'),qPrintable(text)); // not in the list yet
+        if(action->toolTip()=="path-b")QVERIFY2(text==profile.name+" #2 (replaces its current setup)",qPrintable(text));
+        else if(action->toolTip()=="path-c")QVERIFY2(text==profile.name+" #3 (replaces its current setup)",qPrintable(text));
+        else if(action->toolTip()=="path-new")QVERIFY2(text==profile.name+" #4",qPrintable(text));
+        else QVERIFY2(action->toolTip()=="path-new2" && text==profile.name+" #5",qPrintable(text));
     }
-    window.closing();
+    window.document().history()->setClean();window.closing();
 }
 // Owner report 2026-11-30: "Pause selected" did nothing. The mouse was chosen in the Devices list above, the button only
-// read the output list below, and its hint was overwritten within a second.
+// read the output list below, and its hint was overwritten within a second. Since 2026-12-08 there is one list and one bar.
 void ServiceTest::pauseFollowsDeviceSelection() {
     const auto profile=DeviceProfile::load(TEST_PROFILE_PATH);
     LightingWindow window({},[profile]{return QVector<ProfileCandidate>{{identity(),profile.id}};},nullptr,{profile});
@@ -916,54 +929,48 @@ void ServiceTest::pauseFollowsDeviceSelection() {
         if(request.value("op")=="channels"){state->sent.append(request);if(state->reject)throw std::runtime_error("Fixture rejection");
             for(const auto& k:request.value("keys").toArray())if(request.value("paused").toBool())state->paused.insert(k.toString());else state->paused.remove(k.toString());}
         if(request.value("op")=="output")state->enabled=request.value("enabled").toBool();
-        QJsonArray outputs;for(const QString channel:{"JARGB1","JARGB2"})outputs.append(QJsonObject{{"endpoint",identity().path},{"profileId",profile.id},{"channel",channel},{"key","key-"+channel},{"state",!state->enabled?"Stopped":state->paused.contains("key-"+channel)?"Paused":"Running"},{"error",""}});
+        QJsonArray outputs;for(const QString channel:{"JARGB1","JARGB2"}){const auto key=outputKey(identity().path,profile,channel);
+            outputs.append(QJsonObject{{"endpoint",identity().path},{"profileId",profile.id},{"channel",channel},{"key",key},{"state",!state->enabled?"Stopped":state->paused.contains(key)?"Paused":"Running"},{"error",""}});}
         return QJsonObject{{"ok",true},{"enabled",state->enabled},{"playing",false},{"seconds",0.},{"devices",QJsonArray{}},{"error",""},{"outputs",outputs}};
     });window.installOutputPanel(&panel);window.show();QVERIFY(QTest::qWaitForWindowExposed(&window));
     const auto drain=qScopeGuard([&]{window.closing();});
     window.findChild<QAction*>("workspaceHardware")->trigger();panel.activate();
-    auto* outputs=window.findChild<QTreeWidget*>("outputEndpoints");QTRY_COMPARE(outputs->topLevelItemCount(),2);QTRY_COMPARE(window.discoveredHardware().size(),1);
-    QPushButton* pause=nullptr;for(auto* b:panel.findChildren<QPushButton*>())if(b->text()=="Pause selected")pause=b;QVERIFY(pause);
+    QTRY_COMPARE(window.discoveredHardware().size(),1);QTRY_COMPARE(window.outputStates().size(),2);
+    QTest::qWait(200); // the first service reply queues a hardware scan whose result message would replace the hint below
+    auto* pause=window.findChild<QPushButton*>("pauseDevice");auto* resume=window.findChild<QPushButton*>("resumeDevice");QVERIFY(pause && resume);
+    QVERIFY(panel.findChildren<QTreeWidget*>().isEmpty()); // one list: the panel keeps none of its own (owner 2026-12-07)
     const auto sent=[state]{const std::lock_guard<std::mutex> lock(state->mutex);return state->sent;};
-    // Nothing chosen: the hint outlasts the one-second refresh.
-    outputs->clearSelection();pause->click();QTest::qWait(1500);
-    QVERIFY2(window.statusBar()->currentMessage().contains("Select a device first"),qPrintable(window.statusBar()->currentMessage()));QVERIFY(sent().isEmpty());
-    // Chosen in the Devices list: the output below follows.
-    auto* devices=window.findChild<QTreeWidget*>("layoutComponents");QTreeWidgetItem* row=nullptr;
-    for(QTreeWidgetItemIterator it(devices);*it;++it)if((*it)->data(0,Qt::UserRole+1).toMap().value("channelId")=="JARGB2")row=*it;
-    QVERIFY(row);
+    auto* devices=window.findChild<QTreeWidget*>("layoutComponents");
     // The list the user sees on this page is a second view on the Layout list; R57 listened to the hidden one.
     auto* shown=window.findChild<QTreeView*>("hardwareComponents");QVERIFY(shown->isVisible());QVERIFY(!devices->isVisible());
     const auto click=[&](QTreeWidgetItem* item){const auto index=devices->indexFromItem(item);shown->scrollTo(index);QTest::mouseClick(shown->viewport(),Qt::LeftButton,Qt::NoModifier,shown->visualRect(index).center());};
     const auto find=[&](const QString& channel){for(QTreeWidgetItemIterator it(devices);*it;++it)if((*it)->data(0,Qt::UserRole+1).toMap().value("channelId")==channel)return *it;return static_cast<QTreeWidgetItem*>(nullptr);};
+    // Nothing chosen: the hint outlasts the one-second refresh.
+    devices->setCurrentItem(nullptr);devices->clearSelection();pause->click();QTest::qWait(1500);
+    QVERIFY2(window.statusBar()->currentMessage().contains("Choose a device or connector"),qPrintable(window.statusBar()->currentMessage()));QVERIFY(sent().isEmpty());
+    // A connector without an output sends nothing either (the service would refuse an unknown channel).
+    click(find("JARGB3"));pause->click();QTest::qWait(100);QVERIFY(sent().isEmpty());
     QTRY_VERIFY2(find("JARGB2")->text(1).endsWith("Running"),qPrintable(find("JARGB2")->text(1)));
-    click(row);
-    QCOMPARE(outputs->selectedItems().size(),1);QCOMPARE(outputs->selectedItems().first()->text(0),QString("JARGB2"));
-    QTest::qWait(1300);QTest::mouseClick(pause,Qt::LeftButton);QTRY_COMPARE(sent().size(),1);
-    QCOMPARE(sent().first().value("keys").toArray(),QJsonArray{"key-JARGB2"});QVERIFY(sent().first().value("paused").toBool());
-    // Running -> Paused where it was chosen and in the output list; only that one, and it survives edits.
+    click(find("JARGB2"));QTest::qWait(1300);QTest::mouseClick(pause,Qt::LeftButton);QTRY_COMPARE(sent().size(),1);
+    QCOMPARE(sent().first().value("keys").toArray(),QJsonArray{outputKey(identity().path,profile,"JARGB2")});QVERIFY(sent().first().value("paused").toBool());
+    // Running -> Paused where it was chosen, with its drawn symbol; only that one, and it survives edits.
     QTRY_VERIFY2(find("JARGB2")->text(1).endsWith("Paused"),qPrintable(find("JARGB2")->text(1)));
-    QCOMPARE(outputs->topLevelItem(1)->text(2),QString("Paused"));QVERIFY(find("JARGB1")->text(1).endsWith("Running"));
+    QVERIFY(!find("JARGB2")->icon(1).isNull());QVERIFY(find("JARGB1")->text(1).endsWith("Running"));
+    QCOMPARE(find("JARGB2")->parent()->text(1),QString("Mixed"));
     window.document().addLayer(EffectKind::StaticColor);QTest::qWait(50);QVERIFY(find("JARGB2")->text(1).endsWith("Paused"));
     // Stopped is its own state, not Paused.
     const auto press=[&](const QString& text){for(auto* b:panel.findChildren<QPushButton*>())if(b->text()==text)QTest::mouseClick(b,Qt::LeftButton);};
     press("Stop all output");QTRY_VERIFY(find("JARGB2")->text(1).endsWith("Stopped"));QVERIFY(find("JARGB1")->text(1).endsWith("Stopped"));
     press("Resume all output");QTRY_VERIFY(find("JARGB2")->text(1).endsWith("Paused"));
-    press("Resume selected");QTRY_VERIFY(find("JARGB2")->text(1).endsWith("Running"));
-    // A connector without an output leaves nothing chosen, so Pause cannot hit the one chosen before.
-    click(find("JARGB3"));QCOMPARE(outputs->selectedItems().size(),0);
-    click(find("JARGB2"));QCOMPARE(outputs->selectedItems().size(),1);
+    click(find("JARGB2"));resume->click();QTRY_VERIFY(find("JARGB2")->text(1).endsWith("Running"));
+    // A device row stands for all its connectors that have an output.
+    click(find("JARGB2")->parent());pause->click();QTRY_VERIFY(find("JARGB1")->text(1).endsWith("Paused"));QVERIFY(find("JARGB2")->text(1).endsWith("Paused"));
+    QCOMPARE(find("JARGB2")->parent()->text(1),QString("Paused"));
+    resume->click();QTRY_VERIFY(find("JARGB1")->text(1).endsWith("Running"));
     // A refused command stays readable too.
     {const std::lock_guard<std::mutex> lock(state->mutex);state->reject=true;}
-    pause->click();QTRY_VERIFY(window.statusBar()->currentMessage().contains("Fixture rejection"));
+    click(find("JARGB2"));pause->click();QTRY_VERIFY(window.statusBar()->currentMessage().contains("Fixture rejection"));
     QTest::qWait(1500);QVERIFY(window.statusBar()->currentMessage().contains("Fixture rejection"));
-    // Edits rebuild the Devices list; a choice made in the output list survives that.
-    outputs->clearSelection();outputs->topLevelItem(0)->setSelected(true);
-    window.document().addLayer(EffectKind::StaticColor);QTest::qWait(300);
-    QCOMPARE(outputs->selectedItems().size(),1);QCOMPARE(outputs->selectedItems().first()->text(0),QString("JARGB1"));
-    // So does it when the program, not the user, moves the Devices selection.
-    outputs->setFocus();row=nullptr;for(QTreeWidgetItemIterator it(devices);*it;++it)if((*it)->data(0,Qt::UserRole+1).toMap().value("channelId")=="JARGB2")row=*it;
-    QVERIFY(row);devices->setCurrentItem(nullptr);devices->setCurrentItem(row);
-    QCOMPARE(outputs->selectedItems().size(),1);QCOMPARE(outputs->selectedItems().first()->text(0),QString("JARGB1"));
 }
 // A device blocked by the service guard used to stay dark with no visible reason (owner report 2026-11-26).
 void ServiceTest::serviceErrorAnnouncedInStatusBar() {

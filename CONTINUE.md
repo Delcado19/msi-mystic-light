@@ -36,7 +36,7 @@ commit "docs: CONTINUE.md rewritten" of 2026-12-07).
 | Image import frame follows the image ratio (R78) | tested (`imageImportAndCrop`) | not seen |
 | "Missing a device?" lists every USB HID device (R76) | tested (`missingDeviceAssistantReadsOnly`) | not run on real devices |
 | Untested-hardware dialog | tested (`untestedHardwareNeedsOptIn`), offscreen only | not seen |
-| Standby/resume, Device actions, AiO photos, darker Layout artwork, RAM at 15 frames | built | not confirmed |
+| Standby/resume, AiO photos, darker Layout artwork, RAM at 15 frames | built | not confirmed |
 | Effect changes R64-R74 (Frame shape, glow, Starfield spiral, particle spread, GPU overview) | built | not seen in the app |
 | Identify on the redesigned Devices page | built | not qualified on hardware |
 | Synapse running without a false conflict | not checked | |
@@ -122,8 +122,8 @@ Other hardware checks (no profile of their own):
   a number for identical devices; same list in the portable editor; status symbols drawn as icons, symbol colored,
   text light (Running #22C55E, Stopped #EF4444, Conflict #EAB308, Paused #60A5FA); "In use" becomes "Conflict".
   Not chosen: yellow Not responding, grey Connecting/Not connected, yellow error dot. Rotate cursor goes in this build.
-  In progress (local, not in a ZIP): drawn status symbols in the Devices list, "Conflict" state, portable editor
-  publishes its channel states to that list.
+  Built locally (24/24 CTest green, not in a ZIP, not seen in the real window): one list with one action bar in both
+  modes, drawn status symbols, "Conflict", one device name with " #n". Still open in this rebuild: rename, rotate cursor.
 - SMBus/Super-I/O boards (bus shared with RAM SPD). MSI 112/162/185 families stay out (no read-only way to tell them apart).
 - CodeRabbit review of the commits after 372efed.
 - Downscale the ~19 MB of hardware photos in the repo.

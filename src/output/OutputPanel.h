@@ -6,8 +6,6 @@
 #include <QSet>
 class QTimer;
 class QLabel;
-class QPushButton;
-class QTreeWidget;
 struct OutputConnection {
     OutputFrame initial;
     OutputScheduler::SessionFactory factory;
@@ -24,6 +22,10 @@ public:
     // After Windows resumes, devices may have dropped Direct mode (JARGB2 read mode 0, see
     // docs/JARGB2_TOPOLOGY_TEST.md); fresh sessions re-arm them. No-op while output is stopped.
     void reconnectAfterResume();
+    // The Devices action bar (LightingWindow::pauseRequested). Resume with no keys starts output for every channel
+    // that is not paused, like the former Resume button with a whole endpoint chosen.
+    void pauseChannels(const QStringList& keys);
+    void resumeChannels(const QStringList& keys = {});
 signals:
     void outputStateChanged(const QString& state);
 private:
@@ -31,8 +33,6 @@ private:
     void stop(const QString& reason);
     void dispatch(const QImage& frame);
     void refresh();
-    void updateControls();
-    QStringList selectedChannels() const;
     OutputFrame enabledFrame(OutputFrame frame) const;
     QSet<QString> pausedChannels_;
     bool active() const;
@@ -47,8 +47,6 @@ private:
     bool authorizing_ = false, stopping_ = false;
     QTimer* automatic_;
     QVector<OutputFrame> configured_;
-    QPushButton *start_, *stop_;
-    QLabel *status_, *channelDetails_;
-    QTreeWidget* endpoints_;
+    QLabel *status_;
     QString message_ = "Waiting for configured hardware.";
 };

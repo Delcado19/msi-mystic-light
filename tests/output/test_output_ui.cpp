@@ -69,12 +69,18 @@ OutputConnection connection(OutputFrame frame,std::shared_ptr<Record> record,std
         return session;
     },std::move(present)};
 }
-bool state(OutputPanel& panel,const QString& expected,const QString& endpoint=identity().path)
+// Channel states the panel publishes to the one Devices list (2026-12-08): every channel of the endpoint has expected.
+bool state(LightingWindow& window,const QString& expected,const QString& endpoint=identity().path)
 {
-    const auto* tree=panel.findChild<QTreeWidget*>("outputEndpoints");
-    for(int i=0;i<tree->topLevelItemCount();++i)
-        if(tree->topLevelItem(i)->data(0,Qt::UserRole).toString()==endpoint) return tree->topLevelItem(i)->text(2)==expected;
-    return false;
+    bool found=false;
+    for(auto it=window.outputStates().cbegin();it!=window.outputStates().cend();++it)
+        if(it.key().startsWith(endpoint+QChar('\n'))) { if(it.value()!=expected) return false; found=true; }
+    return found;
+}
+QStringList endpointKeys(LightingWindow& window,const QString& endpoint=identity().path)
+{
+    QStringList keys; for(const auto& key:window.outputStates().keys()) if(key.startsWith(endpoint+QChar('\n'))) keys.append(key);
+    return keys;
 }
 }
 class OutputUiTest : public QObject {
@@ -116,7 +122,7 @@ void OutputUiTest::layoutDragOutput()
     window.findChild<QPushButton*>("playPreview")->setChecked(false);
     auto record=std::make_shared<Record>();
     OutputPanel panel(window,[record](QWidget*,const QVector<OutputFrame>& frames) { return QVector<OutputConnection>{connection(frames[0],record)}; });
-    panel.enableAutomaticOutput(); QTRY_VERIFY(state(panel,"Running")); QTRY_COMPARE(record->writes(),2);
+    panel.enableAutomaticOutput(); QTRY_VERIFY(state(window,"Running")); QTRY_COMPARE(record->writes(),2);
     window.resize(1440,900); window.show(); QVERIFY(QTest::qWaitForWindowExposed(&window));
     auto* canvas=window.findChild<LightingCanvas*>("layoutCanvas");
     window.findChild<QAction*>("workspaceLayout")->trigger();
@@ -169,21 +175,18 @@ void OutputUiTest::headerControls()
     window.findChild<QPushButton*>("playPreview")->setChecked(false);
     auto record=std::make_shared<Record>();
     OutputPanel panel(window,[record](QWidget*,const QVector<OutputFrame>& frames) { return QVector<OutputConnection>{connection(frames[0],record)}; });
-    panel.enableAutomaticOutput(); QTRY_VERIFY(state(panel,"Running"));
-    auto* tree=panel.findChild<QTreeWidget*>("outputEndpoints");
-    QCOMPARE(tree->topLevelItemCount(),1); QCOMPARE(tree->topLevelItem(0)->childCount(),0);
-    QCOMPARE(tree->topLevelItem(0)->text(0),identity().path);
-    QCOMPARE(tree->topLevelItem(0)->text(1),profile().id);
-    QVERIFY(tree->maximumHeight()>100);
-    auto* start=panel.findChild<QPushButton*>("startOutput"); auto* stop=panel.findChild<QPushButton*>("stopOutput");
-    QVERIFY(!start->isEnabled()); QVERIFY(!start->property("primary").toBool());
+    panel.enableAutomaticOutput(); QTRY_VERIFY(state(window,"Running"));
     auto* inventory=window.findChild<QTreeWidget*>("layoutComponents");
-    inventory->setCurrentItem(inventory->topLevelItem(0)->child(1));
-    inventory->setCurrentItem(inventory->topLevelItem(0)->child(0)); stop->click();
-    QCOMPARE(tree->topLevelItem(0)->text(2),QString("1 active / 1 paused"));
-    QVERIFY(panel.findChild<QLabel*>("outputChannelDetails")->text().contains("JARGB1: Paused"));
-    QCOMPARE(tree->currentItem()->data(0,Qt::UserRole+2).toString(),QString("JARGB1"));
-    QVERIFY(start->isEnabled()); QVERIFY(!stop->isEnabled());
+    const auto key=[](const QString& channel) { return identity().path+QChar('\n')+profile().id+QChar('\n')+channel; };
+    auto* pause=window.findChild<QPushButton*>("pauseDevice"); auto* resume=window.findChild<QPushButton*>("resumeDevice");
+    QVERIFY(pause); QVERIFY(resume);
+    QVERIFY(panel.findChildren<QTreeWidget*>().isEmpty()); // one list: the panel keeps none of its own (owner 2026-12-07)
+    // The chosen connector only; its peer keeps running.
+    inventory->setCurrentItem(inventory->topLevelItem(0)->child(0)); pause->click();
+    QTRY_COMPARE(window.outputStates().value(key("JARGB1")),QString("Paused")); QCOMPARE(window.outputStates().value(key("JARGB2")),QString("Running"));
+    QTRY_VERIFY(inventory->topLevelItem(0)->child(0)->text(1).endsWith("Paused"));
+    QVERIFY(!inventory->topLevelItem(0)->child(0)->icon(1).isNull()); // drawn state symbol
+    QCOMPARE(inventory->topLevelItem(0)->text(1),QString("Mixed")); QVERIFY(inventory->topLevelItem(0)->icon(1).isNull());
     QTest::qWait(80); const int pausedWrites=record->writes();
     window.document().edit("Peer keeps running",[](auto& state) { state.layers[0].color=Qt::blue; });
     QTRY_VERIFY(record->writes()>pausedWrites);
@@ -193,13 +196,14 @@ void OutputUiTest::headerControls()
         for(int i=pausedWrites;i<record->reports.size();++i)
             QCOMPARE(record->reports[i],std::vector<std::uint8_t>(expected.begin(),expected.end()));
     }
-    start->click(); QTRY_COMPARE(tree->topLevelItem(0)->text(2),QString("Running"));
-    QVERIFY(!start->isEnabled());
-    inventory->setCurrentItem(inventory->topLevelItem(0)->child(2));
-    QVERIFY(!start->isEnabled()); QVERIFY(!stop->isEnabled());
-    auto* member=inventory->topLevelItem(0)->child(1)->child(0); QVERIFY(member); inventory->setCurrentItem(member);
-    QCOMPARE(tree->currentItem()->data(0,Qt::UserRole+2).toString(),QString("JARGB2"));
-    QVERIFY(!start->isEnabled()); QVERIFY(stop->isEnabled());
+    resume->click(); QTRY_VERIFY(state(window,"Running"));
+    // A component row stands for its connector.
+    auto* member=inventory->topLevelItem(0)->child(1)->child(0); QVERIFY(member); inventory->setCurrentItem(member); pause->click();
+    QTRY_COMPARE(window.outputStates().value(key("JARGB2")),QString("Paused")); QCOMPARE(window.outputStates().value(key("JARGB1")),QString("Running"));
+    resume->click(); QTRY_VERIFY(state(window,"Running"));
+    // A device row stands for all its connectors.
+    inventory->setCurrentItem(inventory->topLevelItem(0)); pause->click(); QTRY_VERIFY(state(window,"Paused"));
+    QCOMPARE(inventory->topLevelItem(0)->text(1),QString("Paused")); QVERIFY(!inventory->topLevelItem(0)->icon(1).isNull());
     panel.stopOutput(); window.document().history()->setClean();
 }
 
@@ -219,8 +223,7 @@ void OutputUiTest::auxiliaryInventory()
     }
     LightingWindow offline(components,[] { return QVector<ProfileCandidate>{}; },nullptr,profiles);
     OutputPanel panel(offline,{});
-    auto* table=panel.findChild<QTreeWidget*>("outputEndpoints"); QCOMPARE(table->topLevelItemCount(),3);
-    for(int i=0;i<3;++i) { QCOMPARE(table->topLevelItem(i)->childCount(),0); QCOMPARE(table->topLevelItem(i)->text(2),QString("Not detected")); }
+    QVERIFY(offline.outputStates().isEmpty()); // nothing configured offline: no output state claims a device
     LightingWindow detected(components,[candidates] { return candidates; },nullptr,profiles);
     detected.document().edit("Older embedded catalog",[](auto& state) { state.components.clear(); });
     QTRY_COMPARE(detected.document().state().assignments.size(),4);
@@ -266,13 +269,13 @@ void OutputUiTest::independentConnections()
         return result;
     });
     panel.enableAutomaticOutput(); QTRY_COMPARE(firstRecord->writes(),2); QTRY_COMPARE(secondRecord->writes(),2);
-    present->store(false); OutputScheduler::deviceChanged(); QTRY_VERIFY(state(panel,"Faulted"));
-    rejectResume=true; panel.findChild<QPushButton*>("startOutput")->click();
+    present->store(false); OutputScheduler::deviceChanged(); QTRY_VERIFY(state(window,"Faulted"));
+    rejectResume=true; panel.resumeChannels();
     QVERIFY(panel.findChild<QLabel*>("outputStatus")->text().contains("rejected"));
     const int before=secondRecord->writes();
     window.document().edit("Healthy peer stays connected",[](auto& state) { state.layers[0].color=Qt::blue; });
     QTRY_VERIFY(secondRecord->writes()>before);
-    QCOMPARE(panel.findChild<QTreeWidget*>("outputEndpoints")->topLevelItem(1)->text(2),QString("Running"));
+    QVERIFY(state(window,"Running","second-endpoint"));
     panel.stopOutput(); window.document().history()->setClean();
 }
 
@@ -311,22 +314,21 @@ void OutputUiTest::automaticMixedRecovery() try {
         return result;
     });
     auto* retry=panel.findChild<QTimer*>();QVERIFY(retry);QCOMPARE(retry->interval(),2000);
-    panel.enableAutomaticOutput();QTRY_VERIFY(state(panel,"Running"));QTRY_VERIFY(state(panel,"Running",peer.endpoint));
-    present->store(false);OutputScheduler::deviceChanged();QTRY_VERIFY(state(panel,"Faulted"));
-    QCOMPARE(authorizations.value(identity().path),1);QVERIFY(state(panel,"Running",peer.endpoint));
-    present->store(true);QTRY_VERIFY_WITH_TIMEOUT(state(panel,"Running"),4000);
+    panel.enableAutomaticOutput();QTRY_VERIFY(state(window,"Running"));QTRY_VERIFY(state(window,"Running",peer.endpoint));
+    present->store(false);OutputScheduler::deviceChanged();QTRY_VERIFY(state(window,"Faulted"));
+    QCOMPARE(authorizations.value(identity().path),1);QVERIFY(state(window,"Running",peer.endpoint));
+    present->store(true);QTRY_VERIFY_WITH_TIMEOUT(state(window,"Running"),4000);
     QCOMPARE(authorizations.value(identity().path),2);QCOMPARE(authorizations.value(peer.endpoint),1);QCOMPARE(closes(healthy),0);
     QCOMPARE(authorizations.value(unavailable.endpoint),1); // Recovery does not broaden to a saved endpoint that never connected.
     const int before=healthy->writes();window.findChild<QDoubleSpinBox*>("previewTime")->setValue(1);QTRY_VERIFY(healthy->writes()>before);
 
-    auto* endpoints=panel.findChild<QTreeWidget*>("outputEndpoints");
-    for(int i=0;i<endpoints->topLevelItemCount();++i)if(endpoints->topLevelItem(i)->data(0,Qt::UserRole).toString()==identity().path)endpoints->setCurrentItem(endpoints->topLevelItem(i));
-    panel.findChild<QPushButton*>("stopOutput")->click();QVERIFY(state(panel,"Stopped"));
+    const auto paused=endpointKeys(window);QVERIFY(!paused.isEmpty());
+    panel.pauseChannels(paused);QVERIFY(state(window,"Paused"));
     present->store(false);OutputScheduler::deviceChanged();QTRY_VERIFY(closes(ram)>=2);present->store(true);
     // A later hardware fault must not turn an explicit channel pause into a background resume.
-    QTest::qWait(retry->interval()+100);QCOMPARE(authorizations.value(identity().path),2);QVERIFY(state(panel,"Stopped"));
-    QVERIFY(state(panel,"Running",peer.endpoint));QCOMPARE(closes(healthy),0);
-    panel.findChild<QPushButton*>("startOutput")->click();QTRY_VERIFY(state(panel,"Running"));QCOMPARE(authorizations.value(identity().path),3);
+    QTest::qWait(retry->interval()+100);QCOMPARE(authorizations.value(identity().path),2);QVERIFY(state(window,"Paused"));
+    QVERIFY(state(window,"Running",peer.endpoint));QCOMPARE(closes(healthy),0);
+    panel.resumeChannels(paused);QTRY_VERIFY(state(window,"Running"));QCOMPARE(authorizations.value(identity().path),3);
     panel.stopOutput();QVERIFY(!retry->isActive());window.document().history()->setClean();
 } catch(const std::exception& error) { QFAIL(error.what()); }
 
@@ -348,10 +350,10 @@ void OutputUiTest::delayedDiscoveryStartsMissingOutput()
         }
         return result;
     });
-    panel.enableAutomaticOutput();QTRY_VERIFY(state(panel,"Running",peer.endpoint));QVERIFY(state(panel,"Stopped"));
+    panel.enableAutomaticOutput();QTRY_VERIFY(state(window,"Running",peer.endpoint));QVERIFY(state(window,"Stopped"));
     // Startup probes finish after automatic output has already connected a healthy HID peer.
     window.findChild<QPushButton*>("refreshHeaders")->click();
-    QTRY_VERIFY(state(panel,"Running"));QCOMPARE(authorizations.value(peer.endpoint),1);
+    QTRY_VERIFY(state(window,"Running"));QCOMPARE(authorizations.value(peer.endpoint),1);
     QCOMPARE(authorizations.value(identity().path),2);
     panel.stopOutput();const auto before=authorizations;
     window.findChild<QPushButton*>("refreshHeaders")->click();QCoreApplication::processEvents();
@@ -376,14 +378,14 @@ void OutputUiTest::applicationDevicePage()
     QVERIFY(!window.findChild<QAction*>("showLayoutEffect")->isVisible());
     QVERIFY(!window.findChild<QDockWidget*>("hardwareOutputDock")); QVERIFY(!window.findChild<LightingCanvas*>("effectsCanvas")->isVisible());
     QVERIFY(window.grab().save(QString(TEST_ARTIFACT_DIR)+"/application-devices.png"));
-    panel->findChild<QPushButton*>("startOutput")->click(); QTRY_VERIFY(state(*panel,"Running")); QTRY_COMPARE(record->writes(),2);
+    panel->resumeChannels(); QTRY_VERIFY(state(window,"Running")); QTRY_COMPARE(record->writes(),2);
     window.findChild<QAction*>("workspaceLayout")->trigger();
     auto* layout=window.findChild<LightingCanvas*>("layoutCanvas"); QVERIFY(layout->isVisible());
     QCOMPARE(layout->grab().toImage().pixelColor(layout->viewportPoint({320,200}).toPoint()),QColor(1,2,3));
     window.findChild<QAction*>("snapToGrid")->setChecked(true);
     QCOMPARE(window.previewFrame().pixelColor(320,200),QColor(1,2,3)); // Grid is UI-only and must never reach hardware colors.
     window.findChild<QAction*>("workspaceEffects")->trigger(); QVERIFY(window.findChild<LightingCanvas*>("effectsCanvas")->isVisible());
-    panel->stopOutput(); QTRY_VERIFY(state(*panel,"Stopped")); window.document().history()->setClean();
+    panel->stopOutput(); QTRY_VERIFY(state(window,"Stopped")); window.document().history()->setClean();
 }
 void OutputUiTest::automaticOutput()
 {
@@ -391,12 +393,12 @@ void OutputUiTest::automaticOutput()
     window.findChild<QPushButton*>("playPreview")->setChecked(false);
     auto record=std::make_shared<Record>(); int connections=0;
     OutputPanel panel(window,[&](QWidget*,const QVector<OutputFrame>& frames) { ++connections; return QVector<OutputConnection>{connection(frames[0],record)}; });
-    panel.enableAutomaticOutput(); QTRY_VERIFY(state(panel,"Running")); QTRY_COMPARE(record->writes(),2);
+    panel.enableAutomaticOutput(); QTRY_VERIFY(state(window,"Running")); QTRY_COMPARE(record->writes(),2);
     auto assignment=window.document().state().assignments[0]; assignment.native.brightness=3;
     assignment.software=false; window.document().assignChannel(assignment);
-    QTRY_VERIFY(connections>=2); QTRY_VERIFY(state(panel,"Running"));
+    QTRY_VERIFY(connections>=2); QTRY_VERIFY(state(window,"Running"));
     auto offline=assignment; offline.id=QUuid::createUuid(); offline.endpoint="offline"; offline.placements.clear();
-    window.document().assignChannel(offline); QTRY_VERIFY(connections>=3); QTRY_VERIFY(state(panel,"Running"));
+    window.document().assignChannel(offline); QTRY_VERIFY(connections>=3); QTRY_VERIFY(state(window,"Running"));
     const auto before=record->writes(); window.document().edit("Live color",[](auto& state) { state.layers[0].color=Qt::green; });
     QTest::qWait(50); QCOMPARE(connections,3); // Missing saved endpoints do not cause a reconnect loop.
     window.document().history()->undo(); // Queue a configuration reconnect, then stop before it runs.
@@ -414,7 +416,7 @@ void OutputUiTest::pausedMovingEffectsPlay()
         window.findChild<QPushButton*>("playPreview")->setChecked(false);
         auto record=std::make_shared<Record>();
         OutputPanel panel(window,[record](QWidget*,const QVector<OutputFrame>& frames) { return QVector<OutputConnection>{connection(frames[0],record)}; });
-        panel.findChild<QPushButton*>("startOutput")->click();
+        panel.resumeChannels();
         const bool playing=window.findChild<QPushButton*>("playPreview")->isChecked();
         panel.stopOutput(); window.document().history()->setClean();
         return playing;
@@ -440,9 +442,9 @@ void OutputUiTest::pausedGradientPlayback()
     window.findChild<QPushButton*>("playPreview")->setChecked(false);
     auto record=std::make_shared<Record>();
     OutputPanel panel(window,[record](QWidget*,const QVector<OutputFrame>& frames) { return QVector<OutputConnection>{connection(frames[0],record)}; });
-    panel.findChild<QPushButton*>("startOutput")->click();
+    panel.resumeChannels();
     QVERIFY(window.findChild<QPushButton*>("playPreview")->isChecked());
-    QTRY_VERIFY(state(panel,"Running"));
+    QTRY_VERIFY(state(window,"Running"));
     const auto bothMoving=[&] {
         const std::lock_guard<std::mutex> lock(record->mutex);
         QMap<int,std::vector<std::uint8_t>> first;
@@ -497,34 +499,33 @@ void OutputUiTest::liveEditsAndConfigurationStop()
     });
     QObject::connect(&panel,&OutputPanel::outputStateChanged,&window,&LightingWindow::setOutputState);
     auto* outputAction=window.findChild<QAction*>("reviewOutput"); QVERIFY(outputAction);
-    auto* start=panel.findChild<QPushButton*>("startOutput"); auto* stop=panel.findChild<QPushButton*>("stopOutput");
-    start->click(); QTRY_COMPARE(record->writes(),2); QTRY_VERIFY(state(panel,"Running"));
+    panel.resumeChannels(); QTRY_COMPARE(record->writes(),2); QTRY_VERIFY(state(window,"Running"));
     QCOMPARE(authorizations,1); QTRY_COMPARE(outputAction->text(),QString("Output: 1 active"));
     window.findChild<QDoubleSpinBox*>("previewTime")->setValue(1);
     QTRY_COMPARE(record->writes(),3);
     window.document().edit("Blue",[](LightingState& data) { data.layers[0].color=Qt::blue; });
-    QTRY_COMPARE(record->writes(),4); QVERIFY(state(panel,"Running")); QCOMPARE(authorizations,1);
+    QTRY_COMPARE(record->writes(),4); QVERIFY(state(window,"Running")); QCOMPARE(authorizations,1);
     {
         const std::lock_guard<std::mutex> lock(record->mutex);
         const auto blue=BuildReport0x51(MsiGen1AdvArea::JARGB1,{{0,0,255}});
         QVERIFY(record->reports.back()==std::vector<std::uint8_t>(blue.begin(),blue.end()));
     }
-    window.document().history()->undo(); QTRY_COMPARE(record->writes(),5); QVERIFY(state(panel,"Running"));
+    window.document().history()->undo(); QTRY_COMPARE(record->writes(),5); QVERIFY(state(window,"Running"));
     auto changed=window.document().state().assignments[0]; changed.software=false;
-    window.document().assignChannel(changed); QTRY_VERIFY(state(panel,"Running")); QTRY_VERIFY(record->writes()>5);
+    window.document().assignChannel(changed); QTRY_VERIFY(state(window,"Running")); QTRY_VERIFY(record->writes()>5);
     panel.stopOutput(); const int stoppedWrites=record->writes();
-    QVERIFY(start->isEnabled()); QVERIFY(!stop->isEnabled()); QCOMPARE(outputAction->text(),QString("Output: 0 active / 1 stopped"));
+    QCOMPARE(outputAction->text(),QString("Output: 0 active / 1 stopped"));
     window.document().history()->undo(); QTest::qWait(50); QCOMPARE(record->writes(),stoppedWrites); // Explicit Stop survives subsequent document changes.
-    start->click(); QTRY_VERIFY(record->writes()>stoppedWrites); QVERIFY(authorizations>=3);
+    panel.resumeChannels(); QTRY_VERIFY(record->writes()>stoppedWrites); QVERIFY(authorizations>=3);
     QTemporaryDir dir; const auto file=dir.filePath("project.lighting.json"); window.document().save(file);
-    window.loadProject(file); QTRY_VERIFY(state(panel,"Running"));
+    window.loadProject(file); QTRY_VERIFY(state(window,"Running"));
     window.document().history()->setClean();
 }
 void OutputUiTest::cancelAndChangedReview()
 {
     LightingWindow window({},[] { return QVector<ProfileCandidate>{}; },nullptr,{profile()}); configure(window.document()); window.findChild<QPushButton*>("playPreview")->setChecked(false);
     OutputPanel cancelled(window,[](QWidget*,const QVector<OutputFrame>&) { return QVector<OutputConnection>{}; });
-    cancelled.findChild<QPushButton*>("startOutput")->click();
+    cancelled.resumeChannels();
     QVERIFY(cancelled.findChild<QLabel*>("outputStatus")->text().contains("Waiting"));
     auto called=std::make_shared<std::atomic_int>(0);
     OutputPanel stale(window,[&](QWidget*,const QVector<OutputFrame>& frames) {
@@ -534,7 +535,7 @@ void OutputUiTest::cancelAndChangedReview()
         };
         return QVector<OutputConnection>{request};
     });
-    stale.findChild<QPushButton*>("startOutput")->click();
+    stale.resumeChannels();
     QCOMPARE(called->load(),0); QVERIFY(stale.findChild<QLabel*>("outputStatus")->text().contains("changed"));
     window.document().history()->setClean();
 }
@@ -547,14 +548,18 @@ void OutputUiTest::unplugAndRestart()
     OutputPanel panel(window,[&](QWidget*,const QVector<OutputFrame>& frames) {
         ++reviews; return QVector<OutputConnection>{connection(frames[0],record,[present] { return present->load(); })};
     });
-    auto* start=panel.findChild<QPushButton*>("startOutput"); start->click(); QTRY_COMPARE(record->writes(),2);
+    panel.resumeChannels(); QTRY_COMPARE(record->writes(),2);
     QSignalSpy summaries(&panel,&OutputPanel::outputStateChanged);
-    present->store(false); OutputScheduler::deviceChanged(); QTRY_VERIFY(state(panel,"Faulted")); QCOMPARE(reviews,1);
+    present->store(false); OutputScheduler::deviceChanged(); QTRY_VERIFY(state(window,"Faulted")); QCOMPARE(reviews,1);
     QVERIFY(!summaries.isEmpty());QVERIFY(summaries.last()[0].toString().contains("1 errors"));
-    QVERIFY(panel.findChild<QLabel*>("outputChannelDetails")->text().contains("Faulted"));
+    {   // The error is the state's tooltip in the Devices list.
+        QString tip; auto* inventory=window.findChild<QTreeWidget*>("layoutComponents");
+        for(QTreeWidgetItemIterator it(inventory);*it;++it) if(!(*it)->toolTip(1).isEmpty()) tip=(*it)->toolTip(1);
+        QVERIFY2(!tip.isEmpty(),"no error tooltip in the Devices list");
+    }
     QVERIFY(panel.findChild<QLabel*>("outputStatus")->text().contains("disappeared"));
-    present->store(true); record=std::make_shared<Record>(); start->click(); QTRY_COMPARE(record->writes(),2);
-    QCOMPARE(reviews,2); panel.findChild<QPushButton*>("stopOutput")->click(); QTRY_VERIFY(state(panel,"Stopped"));
+    present->store(true); record=std::make_shared<Record>(); panel.resumeChannels(); QTRY_COMPARE(record->writes(),2);
+    QCOMPARE(reviews,2); panel.pauseChannels(endpointKeys(window)); QTRY_VERIFY(state(window,"Paused"));
     panel.resize(900,320); panel.show(); QVERIFY(QTest::qWaitForWindowExposed(&panel));
     QVERIFY(panel.grab().save(QString(TEST_ARTIFACT_DIR)+"/output-panel.png"));
     window.document().history()->setClean();
