@@ -203,7 +203,7 @@ void ServicePanel::fillDeviceMenu() {
     const auto state=row ? row->data(0,Qt::UserRole+3).toString() : QString{};
     const auto endpoint=row ? row->data(0,Qt::UserRole+1).toString() : QString{},profileId=row ? row->data(0,Qt::UserRole+2).toString() : QString{};
     const bool absent=state=="Not connected";
-    auto* again=menu->addAction("Try again");again->setEnabled(state=="Not responding" || state=="In use");
+    auto* again=menu->addAction("Try again");again->setEnabled(state=="Not responding" || state=="Conflict");
     connect(again,&QAction::triggered,this,[this,endpoint]{auto c=command("retry");c["endpoint"]=endpoint;send(c);});
     // A connected device would come back with the next scan, so only an absent one can be removed or handed on.
     auto* assign=menu->addMenu("Assign to another device...");int targets=0;

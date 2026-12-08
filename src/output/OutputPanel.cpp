@@ -282,7 +282,7 @@ void OutputPanel::refresh()
     for(const auto& assignment:window_.document().state().assignments) append(assignment.endpoint,assignment.profileId);
     for(const auto& profile:window_.document().profiles()) if(profile.match.contains("endpoint")) append(profile.match.value("endpoint").toString(),profile.id);
     int activeCount=0,pausedCount=0,errorCount=0,connectingCount=0,stoppedCount=0;
-    QTreeWidgetItem* restore=nullptr;
+    QTreeWidgetItem* restore=nullptr; QMap<QString,QString> channelStates;
     for(const auto& device:devices) {
         const auto& profile=assignmentProfile(window_.document().profiles(),device.second);
         bool detected=false;
@@ -303,6 +303,8 @@ void OutputPanel::refresh()
             else if(state=="Faulted"){++errorCount;++deviceErrors;}
             else if(state=="Connecting")++connectingCount;
             else {++stoppedCount;++deviceStopped;}
+            // Same per-channel states as the service publishes, so the one Devices list shows them in both modes (2026-12-08).
+            channelStates.insert(channelKey(device.first,device.second,assignment.channelId),paused ? QString("Paused") : detected || state!="Stopped" ? state : QString("Not connected"));
             channelDetails.append(assignment.channelId+": "+(paused ? "Paused" : state)+(state=="Faulted" && !error.isEmpty() ? " - "+error : QString{}));
         }
         const bool ram=profile.match.value("transport")=="pawnio";
@@ -324,6 +326,7 @@ void OutputPanel::refresh()
         row->setToolTip(2,channelDetails.join("\n")+(error.isEmpty() ? QString{} : "\n"+error));
         if(device.first==selectedEndpoint && device.second==selectedProfile) { row->setData(0,Qt::UserRole+2,selectedChannel); restore=row; }
     }
+    window_.setOutputStates(channelStates);
     if(restore) endpoints_->setCurrentItem(restore);
     else if(endpoints_->topLevelItemCount()) endpoints_->setCurrentItem(endpoints_->topLevelItem(0));
     updateControls();

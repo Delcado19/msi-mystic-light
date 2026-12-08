@@ -56,6 +56,7 @@
 #include <QMenuBar>
 #include <QMessageBox>
 #include <QPainter>
+#include <QIcon>
 #include <QPushButton>
 #include <QScopeGuard>
 #include <QSignalBlocker>
@@ -269,6 +270,26 @@ private:
 // header data at Qt::UserRole+1. connectorData() walks up from a component to its connector.
 constexpr int boardRole=Qt::UserRole+2;
 constexpr int connectorStatusRole=Qt::UserRole+3; // {connector kind or empty, status without an output state}
+// Output state symbol, drawn rather than a font glyph (those can turn into emoji). Owner colors 2026-11-30; other states
+// keep text only (owner 2026-12-07 did not choose colors for them).
+QIcon outputStateIcon(const QString& state)
+{
+    static QHash<QString,QIcon> cache;
+    if(const auto found=cache.constFind(state);found!=cache.cend()) return *found;
+    const QHash<QString,QColor> colors{{"Running",QColor("#22C55E")},{"Stopped",QColor("#EF4444")},{"Conflict",QColor("#EAB308")},{"Paused",QColor("#60A5FA")}};
+    if(!colors.contains(state)) return cache[state]=QIcon();
+    QPixmap pixmap(32,32); pixmap.fill(Qt::transparent);
+    QPainter painter(&pixmap); painter.setRenderHint(QPainter::Antialiasing); painter.setPen(Qt::NoPen); painter.setBrush(colors[state]);
+    if(state=="Running") painter.drawPolygon(QPolygonF{QPointF(9,6),QPointF(27,16),QPointF(9,26)});
+    else if(state=="Stopped") painter.drawRoundedRect(QRectF(7,7,18,18),2,2);
+    else if(state=="Paused") { painter.drawRoundedRect(QRectF(8,6,6,20),1.5,1.5); painter.drawRoundedRect(QRectF(18,6,6,20),1.5,1.5); }
+    else {
+        painter.drawPolygon(QPolygonF{QPointF(16,3),QPointF(30,28),QPointF(2,28)});
+        painter.setBrush(QColor(8,14,26)); painter.drawRect(QRectF(14.5,11,3,9)); painter.drawEllipse(QRectF(14.5,22,3,3));
+    }
+    painter.end();
+    return cache[state]=QIcon(pixmap);
+}
 QVariantMap connectorData(const QTreeWidgetItem* item)
 {
     for(;item;item=item->parent()) if(!item->data(0,Qt::UserRole+1).toMap().isEmpty()) return item->data(0,Qt::UserRole+1).toMap();
@@ -2596,7 +2617,8 @@ void LightingWindow::refresh()
                             auto* child=standalone ? group : new QTreeWidgetItem(group);
                             child->setText(0,document_.componentName(placement));
                             child->setData(0,Qt::UserRole,placement.id);
-                            child->setText(1,standalone ? (online ? "Connected" : "Offline") : hardwareManufacturer(document_.catalog()[placement.componentId]));
+                            // A standalone device row is its connector row; its status column keeps the output state.
+                            if(!standalone) child->setText(1,hardwareManufacturer(document_.catalog()[placement.componentId]));
                             if (!standalone) child->setFlags(child->flags()|Qt::ItemIsDragEnabled);
                             const int count=document_.catalog()[placement.componentId].addresses(), start=ledOffsets.value(placement.id,-1);
                             child->setText(2,standalone || start<0 ? QString::number(count) : QString("%1-%2").arg(start+1).arg(start+count));
@@ -2604,6 +2626,7 @@ void LightingWindow::refresh()
                         }
                 }
         }
+        for(auto* board:std::as_const(boards)) showConnectorState(board);
         QTreeWidgetItem* unassigned=nullptr;
         for(const auto& placement:document_.state().placements) if(!assigned.contains(placement.id)) {
             if(!unassigned) { unassigned=new QTreeWidgetItem(components_,{"Unassigned components"}); unassigned->setExpanded(true); }
@@ -2695,11 +2718,24 @@ QString outputTrafficLight(const QString& state)
 
 void LightingWindow::showConnectorState(QTreeWidgetItem* connector)
 {
-    const auto data=connector->data(0,Qt::UserRole+1).toMap(); const auto text=connector->data(0,connectorStatusRole).toStringList();
-    if(text.size()!=2) return;
-    const auto status=outputStates_.value(data["path"].toString()+"\n"+data["profileId"].toString()+"\n"+data["channelId"].toString(),text[1]);
-    const auto shown=text[0].isEmpty() ? status : text[0]+" · "+status;
+    const auto stateOf=[this](const QTreeWidgetItem* item) {
+        const auto data=item->data(0,Qt::UserRole+1).toMap(); const auto text=item->data(0,connectorStatusRole).toStringList();
+        return text.size()!=2 ? QString() : outputStates_.value(data["path"].toString()+"\n"+data["profileId"].toString()+"\n"+data["channelId"].toString(),text[1]);
+    };
+    QString status, shown;
+    if(connector->data(0,boardRole).toBool()) {
+        // A board shows its connectors' state when they agree, otherwise "Mixed" without a symbol (one list, owner 2026-12-07).
+        for(int i=0;i<connector->childCount();++i) if(const auto state=stateOf(connector->child(i));!state.isEmpty())
+            status=status.isEmpty() || status==state ? state : QString("Mixed");
+        if(status.isEmpty()) return;
+        shown=status;
+    } else {
+        status=stateOf(connector); if(status.isEmpty()) return;
+        const auto kind=connector->data(0,connectorStatusRole).toStringList()[0];
+        shown=kind.isEmpty() ? status : kind+" · "+status;
+    }
     if(connector->text(1)!=shown) connector->setText(1,shown);
+    if(connector->data(1,Qt::UserRole).toString()!=status) { connector->setData(1,Qt::UserRole,status); connector->setIcon(1,outputStateIcon(status)); }
 }
 
 void LightingWindow::setOutputStates(const QMap<QString,QString>& states)

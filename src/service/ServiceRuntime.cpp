@@ -428,7 +428,7 @@ QJsonObject ServiceRuntime::status() const {
             state=s.state==OutputScheduler::State::Running?"Running":s.state==OutputScheduler::State::Starting?"Connecting":s.state==OutputScheduler::State::Faulted?"Not responding":"Stopped";
         }
         if(enabled_ && missing(frame.endpoint)) {state="Not connected";error.clear();}
-        else if(enabled_ && inUse_.contains(frame.endpoint)) {state="In use";error=inUse_[frame.endpoint];}
+        else if(enabled_ && inUse_.contains(frame.endpoint)) {state="Conflict";error=inUse_[frame.endpoint];}
         for(const auto& channel:frame.channels)outputs.append(QJsonObject{{"endpoint",frame.endpoint},{"profileId",frame.profileId},{"channel",channel.channelId},{"key",key(frame,channel)},{"state",paused_.contains(key(frame,channel))?"Paused":state},{"error",error}});
     }
     QStringList errors;

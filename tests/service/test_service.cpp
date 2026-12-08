@@ -279,7 +279,7 @@ void ServiceTest::fakeOutputPauseAndResume() try {
     auto on=cmd("output");on["enabled"]=true;const auto blocked=runtime.command(on);
     QVERIFY(blocked.value("error").toString().contains("(Fixture: Other.exe)"));
     // The device itself names the program too (owner concept 2026-11-30).
-    QCOMPARE(blocked.value("outputs").toArray()[0].toObject().value("state").toString(),QString("In use"));
+    QCOMPARE(blocked.value("outputs").toArray()[0].toObject().value("state").toString(),QString("Conflict"));
     QCOMPARE(blocked.value("outputs").toArray()[0].toObject().value("error").toString(),QString("Fixture: Other.exe"));
     const int blockedWrites=record->writes;QTest::qWait(100);QCOMPARE(record->writes.load(),blockedWrites);
     runtime.setOutputGuard({});runtime.command(cmd("scan"));QTRY_VERIFY(record->writes>blockedWrites);
@@ -722,7 +722,7 @@ void ServiceTest::usedDeviceIsCheckedOncePerMinute() try {
     rig.runtime->setOutputGuard([&probes](const QStringList& targets,QString&){
         QMap<QString,QString> used;if(targets.contains("second-hid-path")){++probes;used["second-hid-path"]="Fixture: Other.exe";}return used;});
     QVERIFY(rig.runtime->command(project(rig.profile,true)).value("ok").toBool());
-    QTRY_COMPARE(rig.state(0),QString("Running"));QCOMPARE(rig.state(1),QString("In use"));
+    QTRY_COMPARE(rig.state(0),QString("Running"));QCOMPARE(rig.state(1),QString("Conflict"));
     QVERIFY(rig.runtime->status().value("error").toString().contains("Fixture: Other.exe"));
     const int before=probes,scans=rig.scans;QTest::qWait(8000);QCOMPARE(probes,before);QCOMPARE(rig.scans,scans);
     QCOMPARE(rig.count("second-hid-path"),0);
