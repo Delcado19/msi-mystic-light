@@ -1,4 +1,4 @@
-# Continue here - state 2026-12-08
+# Continue here - state 2026-12-15
 
 Current state, rules and open points only. The full build diary is in git (`git log -p -- CONTINUE.md`, before the
 commit "docs: CONTINUE.md rewritten" of 2026-12-07).
@@ -14,10 +14,9 @@ commit "docs: CONTINUE.md rewritten" of 2026-12-07).
 
 ## Next
 
-1. Owner checks R84 in the real window (Devices page, see the first row of "Open checks"); fix what the owner reports.
-2. Planned A, first step: a read-only board candidate table (board, OpenRGB/SignalRGB source, protocol, save/flash
+1. Planned A, first step: a read-only board candidate table (board, OpenRGB/SignalRGB source, protocol, save/flash
    command present or not). Nothing is built or sent to hardware from it; start only with the owner.
-3. Then the owner picks from "Waiting for a GO or a decision".
+2. Then the owner picks from "Waiting for a GO or a decision".
 
 ## Rules (owner)
 
@@ -36,7 +35,7 @@ commit "docs: CONTINUE.md rewritten" of 2026-12-07).
 
 | Item | Status | Evidence |
 |---|---|---|
-| Devices page R82-R84: one list, action bar for the selection, output footer under the list, status symbols, Connecting pulse on Resume, Not connected branch, Rename device | tested (`pauseFollowsDeviceSelection`, `absentDevicesHaveOwnSection`); R84 rendered offscreen and with the Windows platform at 1600x900 | not seen in the real window; pulse animation not seen |
+| Devices page R82-R84: one list, action bar for the selection, output footer under the list, status symbols, Connecting pulse on Resume, Not connected branch, Rename device | owner-confirmed | seen in the real window on R84, 2026-12-15 |
 | Rotation grip always on top, also in the header band (R80) | tested (`rotationGripReachableOnTop`) | not seen in the real window |
 | Images end at the canvas edge, drifting images still wrap (R80) | tested (`limitToFrameForParticles`) | not seen |
 | AGON artwork 3x2.5 (R80) | tested (`productPhotosByCategory`) | not seen |
