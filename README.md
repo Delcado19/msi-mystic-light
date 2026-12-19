@@ -39,6 +39,7 @@ Status per device profile (generated from the `hardwareStatus` field of each pro
 |---|---|---|---|
 | ADATA XPG RAM / module 1 (`xpg-ram-71`) | `lighting.auxiliary` | owner-confirmed | colors, R59 |
 | ADATA XPG RAM / module 2 (`xpg-ram-73`) | `lighting.auxiliary` | owner-confirmed | colors, R59 |
+| Gigabyte RTX 5080 AERO OC (`gigabyte-aero-5080`) | `lighting.auxiliary` | owner-confirmed | lights correctly with our output, 2026-12-19 |
 | AOC AGON3 AG276QZD2 / rear light (`aoc-agon3-ag276qzd2`, opt-in) | `lighting.auxiliary` | owner-confirmed | one color over USB with G-Menu closed, R78; opt-in kept |
 | RazerBasiliskV3 (`basilisk-0099`) | `lighting.peripherals` | owner-confirmed | R39, R58 |
 | RoccatVulcan (`vulcan-307a`) | `lighting.peripherals` | owner-confirmed | dynamic effects seen 2026-12-07 on the installed build (PID 307A); also R58 |
@@ -46,7 +47,6 @@ Status per device profile (generated from the `hardwareStatus` field of each pro
 | RoccatKone (`kone-2e27`) | `lighting.peripherals` | owner-confirmed | live canvas seen 2026-12-07 on the installed build (after a reboot with the mouse plugged in) |
 | AJAZZ AK35I V4 (`ajazz-ak35i-v4`) | `lighting.peripherals` | owner-confirmed | over the cable, R44 and 2026-12-07 |
 | MSI MPG B850 EDGE TI WIFI (MS-7E62) (`msi-mpg-b850-edge-ti-wifi`) | `msi.gen1` | owner-confirmed | JARGB headers and IO shield, daily use |
-| Gigabyte RTX 5080 AERO OC (`gigabyte-aero-5080`) | `lighting.auxiliary` | unknown | records disagreed on 2026-12-07 (README yes, CONTINUE not checked); owner to confirm |
 | 4 profiles, e.g. B860I AORUS PRO ICE (hardware unverified) (`gigabyte-b860i-aorus-pro-ice`, opt-in) | `gigabyte.fusion2-usb` | not-tested | opt-in |
 | HP Omen 30L (hardware unverified) (`hp-omen-30l`) | `hp.omen30l` | not-tested | no owner of the PC |
 | RoccatKone (`kone-2e2c`) | `lighting.peripherals` | not-tested |  |

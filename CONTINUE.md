@@ -1,4 +1,4 @@
-# Continue here - state 2026-12-15
+# Continue here - state 2026-12-19
 
 Current state, rules and open points only. The full build diary is in git (`git log -p -- CONTINUE.md`, before the
 commit "docs: CONTINUE.md rewritten" of 2026-12-07).
@@ -33,20 +33,12 @@ commit "docs: CONTINUE.md rewritten" of 2026-12-07).
 
 ## Open checks by the owner
 
+None open. Last confirmations:
+
 | Item | Status | Evidence |
 |---|---|---|
 | Devices page R82-R84: one list, action bar for the selection, output footer under the list, status symbols, Connecting pulse on Resume, Not connected branch, Rename device | owner-confirmed | seen in the real window on R84, 2026-12-15 |
-| Rotation grip always on top, also in the header band (R80) | tested (`rotationGripReachableOnTop`) | not seen in the real window |
-| Images end at the canvas edge, drifting images still wrap (R80) | tested (`limitToFrameForParticles`) | not seen |
-| AGON artwork 3x2.5 (R80) | tested (`productPhotosByCategory`) | not seen |
-| Preview scope dims foreign LEDs (R78) | tested (`scopedPreviewDimsForeignLeds`) | not seen |
-| Image import frame follows the image ratio (R78) | tested (`imageImportAndCrop`) | not seen |
-| "Missing a device?" lists every USB HID device (R76) | tested (`missingDeviceAssistantReadsOnly`) | not run on real devices |
-| Untested-hardware dialog | tested (`untestedHardwareNeedsOptIn`), offscreen only | not seen |
-| Standby/resume, AiO photos, darker Layout artwork, RAM at 15 frames | built | not confirmed |
-| Effect changes R64-R74 (Frame shape, glow, Starfield spiral, particle spread, GPU overview) | built | not seen in the app |
-| Identify on the redesigned Devices page | built | not qualified on hardware |
-| Synapse running without a false conflict | not checked | |
+| Rotation grip on top, images end at the canvas edge, AGON artwork (R80); scoped preview dimming, image import frame (R78); effect changes R64-R74; Identify on the Devices page; "Missing a device?" on real devices (R76); standby/resume; untested-hardware dialog; AiO photos, darker Layout artwork, RAM at 15 frames; Synapse running without a false conflict | owner-confirmed | 2026-12-19 |
 
 ## Hardware status
 
@@ -58,6 +50,7 @@ change the profile, never this table):
 |---|---|---|---|
 | ADATA XPG RAM / module 1 (`xpg-ram-71`) | `lighting.auxiliary` | owner-confirmed | colors, R59 |
 | ADATA XPG RAM / module 2 (`xpg-ram-73`) | `lighting.auxiliary` | owner-confirmed | colors, R59 |
+| Gigabyte RTX 5080 AERO OC (`gigabyte-aero-5080`) | `lighting.auxiliary` | owner-confirmed | lights correctly with our output, 2026-12-19 |
 | AOC AGON3 AG276QZD2 / rear light (`aoc-agon3-ag276qzd2`, opt-in) | `lighting.auxiliary` | owner-confirmed | one color over USB with G-Menu closed, R78; opt-in kept |
 | RazerBasiliskV3 (`basilisk-0099`) | `lighting.peripherals` | owner-confirmed | R39, R58 |
 | RoccatVulcan (`vulcan-307a`) | `lighting.peripherals` | owner-confirmed | dynamic effects seen 2026-12-07 on the installed build (PID 307A); also R58 |
@@ -65,7 +58,6 @@ change the profile, never this table):
 | RoccatKone (`kone-2e27`) | `lighting.peripherals` | owner-confirmed | live canvas seen 2026-12-07 on the installed build (after a reboot with the mouse plugged in) |
 | AJAZZ AK35I V4 (`ajazz-ak35i-v4`) | `lighting.peripherals` | owner-confirmed | over the cable, R44 and 2026-12-07 |
 | MSI MPG B850 EDGE TI WIFI (MS-7E62) (`msi-mpg-b850-edge-ti-wifi`) | `msi.gen1` | owner-confirmed | JARGB headers and IO shield, daily use |
-| Gigabyte RTX 5080 AERO OC (`gigabyte-aero-5080`) | `lighting.auxiliary` | unknown | records disagreed on 2026-12-07 (README yes, CONTINUE not checked); owner to confirm |
 | 4 profiles, e.g. B860I AORUS PRO ICE (hardware unverified) (`gigabyte-b860i-aorus-pro-ice`, opt-in) | `gigabyte.fusion2-usb` | not-tested | opt-in |
 | HP Omen 30L (hardware unverified) (`hp-omen-30l`) | `hp.omen30l` | not-tested | no owner of the PC |
 | RoccatKone (`kone-2e2c`) | `lighting.peripherals` | not-tested |  |

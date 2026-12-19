@@ -11,7 +11,7 @@ runs unelevated and only while its window is open.
 | Hotplug: unplug/replug, Not connected section | owner-confirmed (R55, R58) |
 | Conflict trace names SignalRGB as writer | verified on the owner's PC (2026-11-16) |
 | Synapse with brightness off: no conflict dialog | owner-confirmed (R39/R40) |
-| Standby/resume with the current build | not confirmed |
+| Standby/resume | owner-confirmed (2026-12-19) |
 | One-UAC-prompt install on a clean Windows; bundled PawnIO install there | not tested |
 | Uninstaller with the current behavior (box naming the kept folder) | not tested on a real installation |
 | UAC stop of an elevated process (`--stop-process`) | fake tests only |

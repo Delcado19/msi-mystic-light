@@ -7,7 +7,7 @@ Reference for the editor's behavior. Current state and open checks: `CONTINUE.md
 | Item | Status |
 |---|---|
 | Editor, effects, Layout, Component Editor | in daily use by the owner |
-| Identify flash on real fans | owner-confirmed (2026-11-15) |
+| Identify flash on real fans | owner-confirmed (2026-11-15); from the redesigned Devices page 2026-12-19 |
 | Live drag output, MSI configuration-first packet order | owner-confirmed (2026-10-25, R28) |
 | GPU preview: RTX 5080, AMD, WARP | tested (picture tests) |
 | GPU preview: Intel, OpenGL, Metal | not tested |

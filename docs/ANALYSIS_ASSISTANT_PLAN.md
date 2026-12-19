@@ -7,7 +7,7 @@ they send us; we build and test the driver.
 
 | Stage | Status |
 |---|---|
-| 0 Check (board/BIOS, HID list, report descriptor of the chosen device, classification, JSON report) | built 2026-12-06 (R76); tests `missingDeviceAssistantReadsOnly`, `reportDescriptor`; not seen by the owner on real devices |
+| 0 Check (board/BIOS, HID list, report descriptor of the chosen device, classification, JSON report) | built 2026-12-06 (R76); tests `missingDeviceAssistantReadsOnly`, `reportDescriptor`; owner-confirmed on real devices (2026-12-19) |
 | 1 Tools (USBPcap install with consent) | not built |
 | 2 Recording (static green/red/blue, off, brightness, optional area and music/screen mode) | not built |
 | 3 Report as ZIP, prefilled GitHub issue | not built |
