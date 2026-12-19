@@ -94,7 +94,7 @@ def priority(name, categories, transports):
 IMPLEMENTED = {
     "MSIMotherboardController": "msi.gen1: 0x50/0x51 boards (MS-7E62 owner-confirmed, 75 opt-in untested); msi.mystic185: 69 product IDs, ARGB direct, hardware unverified",
     "AsusAuraUSBController": "asus.aura-usb: five motherboard controllers, ARGB headers, hardware unverified",
-    "ASRockPolychromeUSBController": "asrock.polychrome-usb: native zones only, hardware unverified",
+    "ASRockPolychromeUSBController": "asrock.polychrome-usb: live zones, opt-in, hardware unverified",
     "LenovoMotherboardController": "lenovo.motherboard: removed 2026-12-02 (native zones only, out of scope)",
     "HPOmen30LController": "hp.omen30l: seven zones, hardware unverified",
     "GigabyteRGBFusion2USBController": "gigabyte.fusion2-usb: 459 boards, ARGB direct, hardware unverified",

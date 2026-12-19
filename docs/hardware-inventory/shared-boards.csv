@@ -1,5 +1,5 @@
 vendor,board,usb id,controller family,status,evidence
-ASRock,any board with this controller,26CE:01A2,Polychrome USB,excluded,no live output; writes persist
+ASRock,any board with this controller,26CE:01A2,Polychrome USB,implemented,live colors as in ASRock's software; opt-in
 ASUS,any board with this controller,0B05:1867,Aura addressable,undecided,no board named by both; sources apply a frame differently
 ASUS,any board with this controller,0B05:1872,Aura addressable,undecided,no board named by both; sources apply a frame differently
 ASUS,any board with this controller,0B05:18A3,Aura addressable,undecided,no board named by both; sources apply a frame differently

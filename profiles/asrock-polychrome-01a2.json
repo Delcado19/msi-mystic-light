@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "id": "asrock.polychrome-usb",
+  "driverId": "asrock.polychrome-usb",
+  "name": "ASRock motherboards with Polychrome USB controller 01A2",
+  "hardwareStatus": {"status": "not-tested", "evidence": "opt-in"},
+  "untested": true,
+  "match": {
+    "vendorId": 9934,
+    "productId": 418
+  },
+  "channels": [
+    {"id": "RGB1", "label": "RGB header 1", "kind": "rgb-12v", "maxLeds": 1, "fixedLeds": 1, "direct": true, "nativeModes": [], "address": {"zone": 0}},
+    {"id": "RGB2", "label": "RGB header 2", "kind": "rgb-12v", "maxLeds": 1, "fixedLeds": 1, "direct": true, "nativeModes": [], "address": {"zone": 1}},
+    {"id": "ARGB1", "label": "ARGB header 1", "kind": "argb-5v", "maxLeds": 120, "direct": true, "nativeModes": [], "address": {"zone": 2}},
+    {"id": "ARGB2", "label": "ARGB header 2", "kind": "argb-5v", "maxLeds": 120, "direct": true, "nativeModes": [], "address": {"zone": 3}},
+    {"id": "PCH", "label": "Onboard: chipset", "maxLeds": 120, "direct": true, "nativeModes": [], "address": {"zone": 4}},
+    {"id": "IOCover", "label": "Onboard: I/O cover", "maxLeds": 120, "direct": true, "nativeModes": [], "address": {"zone": 5}},
+    {"id": "PCB", "label": "Onboard: PCB", "maxLeds": 120, "direct": true, "nativeModes": [], "address": {"zone": 6}},
+    {"id": "ARGB3", "label": "ARGB header 3 or onboard audio", "maxLeds": 120, "direct": true, "nativeModes": [], "address": {"zone": 7}}
+  ]
+}

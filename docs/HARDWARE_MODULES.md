@@ -13,7 +13,7 @@ Driver plugins, device profiles and component definitions. Per-device test statu
 | `asus.aura-usb` | `asus_aura_usb_module.dll` | ASUS boards with five Aura USB controllers, ARGB headers (opt-in) | `ASUS_AURA_USB_PROTOCOL.md` |
 | `msi.mystic185` | `msi_mystic185_module.dll` | Older MSI boards, 69 USB product IDs (opt-in) | `MSI_MYSTIC_185_PROTOCOL.md` |
 | `hp.omen30l` | `hp_omen_module.dll` | HP Omen 30L, HID `103C:84FD`, 7 single-color zones | `HP_OMEN_MIGRATION.md` |
-| `asrock.polychrome-usb` | `asrock_polychrome_module.dll` | ASRock Polychrome USB `26CE:01A2`, native modes only | profile not shipped (in `modules/asrock-polychrome/`) until a live path exists |
+| `asrock.polychrome-usb` | `asrock_polychrome_module.dll` | ASRock boards with Polychrome USB `26CE:01A2`, headers and onboard zones (opt-in) | `ASROCK_POLYCHROME_USB_PROTOCOL.md` |
 
 Scope (owner 2026-12-02): only devices that play our effects live. `lenovo.motherboard` was removed (USB zones not
 addressable, OpenRGB #2999). Loading modules, validating profiles and creating drivers never opens or writes a device.

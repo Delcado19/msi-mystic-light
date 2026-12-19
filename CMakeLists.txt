@@ -57,7 +57,7 @@ set_target_properties(auxiliary_module PROPERTIES
 add_library(asrock_polychrome_module MODULE modules/asrock-polychrome/AsrockPolychromeModule.cpp
     src/protocol/AsrockPolychromeProtocol.cpp)
 target_include_directories(asrock_polychrome_module PRIVATE src)
-target_link_libraries(asrock_polychrome_module PRIVATE Qt6::Core msi_protocol)
+target_link_libraries(asrock_polychrome_module PRIVATE Qt6::Core)
 set_target_properties(asrock_polychrome_module PROPERTIES
     LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/$<CONFIG>/modules"
     RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/$<CONFIG>/modules")

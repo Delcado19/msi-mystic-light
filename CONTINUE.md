@@ -23,6 +23,8 @@ commit "docs: CONTINUE.md rewritten" of 2026-12-07).
    warnings, never run on hardware, not in a package yet. Also with a GO: `asus.aura-usb`, every ASUS board with one of
    five Aura USB controllers (`docs/ASUS_AURA_USB_PROTOCOL.md`), ARGB headers only, same limits. It switches only
    the channel ASUS's own lookup names, otherwise all channels. Open there: Gen2-off command (persistence unknown).
+   `asrock.polychrome-usb`, every ASRock board with `26CE:01A2` (`docs/ASROCK_POLYCHROME_USB_PROTOCOL.md`), opt-in, never
+   run on hardware, not in a package yet; a frame covers the whole board, so unassigned zones go dark.
 3. Then the owner picks from "Waiting for a GO or a decision".
 
 ## Rules (owner)
@@ -65,6 +67,7 @@ change the profile, never this table):
 | RoccatKone (`kone-2e27`) | `lighting.peripherals` | owner-confirmed | live canvas seen 2026-12-07 on the installed build (after a reboot with the mouse plugged in) |
 | AJAZZ AK35I V4 (`ajazz-ak35i-v4`) | `lighting.peripherals` | owner-confirmed | over the cable, R44 and 2026-12-07 |
 | MSI MPG B850 EDGE TI WIFI (MS-7E62) (`msi-mpg-b850-edge-ti-wifi`) | `msi.gen1` | owner-confirmed | JARGB headers and IO shield, daily use |
+| ASRock motherboards with Polychrome USB controller 01A2 (`asrock-polychrome-01a2`, opt-in) | `asrock.polychrome-usb` | not-tested | opt-in |
 | 5 profiles, e.g. ASUS motherboards with Aura USB controller 18F3 (`asus-aura-18f3`, opt-in) | `asus.aura-usb` | not-tested | opt-in |
 | 459 profiles, e.g. Gigabyte A520 AORUS ELITE (`gigabyte-a520-aorus-elite`, opt-in) | `gigabyte.fusion2-usb` | not-tested | opt-in |
 | HP Omen 30L (hardware unverified) (`hp-omen-30l`) | `hp.omen30l` | not-tested | no owner of the PC |
@@ -85,7 +88,7 @@ Other hardware checks (no profile of their own):
 | AK35I V4 live RGB over Bluetooth | not analysed | `docs/AJAZZ_AK35I_V4_PROTOCOL.md` |
 | AK35I V4 full key map on firmware 0109; long cable sessions | not checked | |
 | AGON3 over DDC/CI | not built (firmware effects and two colors only) | `docs/AOC_AGON_LIGHTFX_PROTOCOL.md` |
-| ASRock Polychrome | profile not shipped (no direct path) | 2026-12-02 |
+| `asrock.polychrome-usb`: any real board, live frames not saved by the controller (inferred), red/green order, colors after standby or next to ASRock's software | not tested | `docs/ASROCK_POLYCHROME_USB_PROTOCOL.md` |
 | `asus.aura-usb`: any real board, channel lookup (no real answers known), onboard LEDs stay lit, Gen2 strips, colors after standby or next to Armoury Crate | not tested |  |
 | PawnIO 2.0.1 -> 2.2.0 upgrade; bundled PawnIO installer on a clean Windows | built, not tested | |
 | GPU preview on Intel, OpenGL, Metal, Linux | not tested | RTX 5080, AMD and WARP tested |

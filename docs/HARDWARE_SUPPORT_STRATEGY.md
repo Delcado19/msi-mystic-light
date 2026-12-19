@@ -11,6 +11,7 @@ Owner policy (2026-10-30, extended 2026-12-02/03). Inventory and candidates: `ha
 - Only devices that play our effects live (2026-12-02). Built-in-effects-only hardware is out of scope.
 - A new board needs the exact board in OpenRGB or SignalRGB and the protocol (commands, packet layout, color order) in
   both, no save/flash command (2026-12-03). Exception with a GO (2026-12-19): ASUS Aura USB by controller ID.
+  ASRock Polychrome USB also goes by its controller ID, as ASRock's own software does.
   Boards nobody here can test ship behind the untested-hardware opt-in with two warnings and no-liability text.
 - The maker's official software is first-hand (owner 2026-12-19): it ranks above OpenRGB and SignalRGB and decides when
   they differ. This covers what the software states; what we infer from compiled code, and links taken from another
@@ -18,6 +19,7 @@ Owner policy (2026-10-30, extended 2026-12-02/03). Inventory and candidates: `ha
 - Never a trial write to identify a controller family (OpenRGB/SignalRGB do that for unknown MSI controllers and warn it
   can brick them). The MSI 185-byte family is told apart by its product ID and one read (`MSI_MYSTIC_185_PROTOCOL.md`).
   ASUS Aura USB answers only to a request: five known product IDs, after the opt-in (`ASUS_AURA_USB_PROTOCOL.md`).
+  ASRock Polychrome USB likewise: one product ID (`ASROCK_POLYCHROME_USB_PROTOCOL.md`).
 - SMBus/Super-I/O boards: candidates only; building them needs a GO (bus shared with RAM SPD).
 - For a model in both references: compare detection, init, packets, checksums, read-back, topology, color order, limits,
   timing, persistence and shutdown; record which behavior we use and why. One source only: say so.

@@ -48,7 +48,7 @@ target_include_directories(test_asrock_polychrome PRIVATE .)
 target_link_libraries(test_asrock_polychrome PRIVATE lighting_modules Qt6::Test)
 target_compile_definitions(test_asrock_polychrome PRIVATE
     TEST_MODULE_PATH="$<TARGET_FILE:asrock_polychrome_module>"
-    TEST_PROFILE_PATH="${PROJECT_SOURCE_DIR}/modules/asrock-polychrome/asrock-polychrome-usb.json")
+    TEST_PROFILE_PATH="${PROJECT_SOURCE_DIR}/profiles/asrock-polychrome-01a2.json")
 add_dependencies(test_asrock_polychrome asrock_polychrome_module)
 add_test(NAME asrock_polychrome COMMAND test_asrock_polychrome)
 

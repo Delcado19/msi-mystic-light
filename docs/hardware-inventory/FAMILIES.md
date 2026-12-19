@@ -9,7 +9,7 @@ A directory may contain several protocols; exact model comparison can change gro
 | P0 | RazerController | ACCESSORY, COOLER, GPU, HEADSET, HEADSET_STAND, KEYBOARD, KEYPAD, LAPTOP, LEDSTRIP, LIGHT, MICROPHONE, MOUSE, MOUSEMAT, SPEAKER | HID | lighting.peripherals: Basilisk V3 only | 199 |
 | P0 | RoccatController | HEADSET, KEYBOARD, MOUSE, MOUSEMAT | HID | lighting.peripherals: selected Vulcan/Kone models only | 28 |
 | P0 | SteelSeriesController | HEADSET, KEYBOARD, MOUSE, MOUSEMAT | HID | lighting.peripherals: Apex 3 only | 73 |
-| P1 | ASRockPolychromeUSBController | MOTHERBOARD | HID | asrock.polychrome-usb: native zones only, hardware unverified | 2 |
+| P1 | ASRockPolychromeUSBController | MOTHERBOARD | HID | asrock.polychrome-usb: live zones, opt-in, hardware unverified | 2 |
 | P1 | AlienwareMonitorController | MONITOR | HID | not implemented | 2 |
 | P1 | AsusAuraUSBController | COOLER, GAMEPAD, HEADSET_STAND, KEYBOARD, MONITOR, MOTHERBOARD, MOUSE, MOUSEMAT | HID | asus.aura-usb: five motherboard controllers, ARGB headers, hardware unverified | 93 |
 | P1 | AsusMonitorController | MONITOR | HID | not implemented | 7 |

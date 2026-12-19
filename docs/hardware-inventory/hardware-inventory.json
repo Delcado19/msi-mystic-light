@@ -371,7 +371,7 @@
       ],
       "priority": "P1",
       "reason": "Next motherboard HID protocol comparison",
-      "coverage": "asrock.polychrome-usb: native zones only, hardware unverified",
+      "coverage": "asrock.polychrome-usb: live zones, opt-in, hardware unverified",
       "sources": [
         "Controllers/ASRockPolychromeUSBController/ASRockPolychromeUSBController.cpp",
         "Controllers/ASRockPolychromeUSBController/ASRockPolychromeUSBController.h",

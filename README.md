@@ -47,6 +47,7 @@ Status per device profile (generated from the `hardwareStatus` field of each pro
 | RoccatKone (`kone-2e27`) | `lighting.peripherals` | owner-confirmed | live canvas seen 2026-12-07 on the installed build (after a reboot with the mouse plugged in) |
 | AJAZZ AK35I V4 (`ajazz-ak35i-v4`) | `lighting.peripherals` | owner-confirmed | over the cable, R44 and 2026-12-07 |
 | MSI MPG B850 EDGE TI WIFI (MS-7E62) (`msi-mpg-b850-edge-ti-wifi`) | `msi.gen1` | owner-confirmed | JARGB headers and IO shield, daily use |
+| ASRock motherboards with Polychrome USB controller 01A2 (`asrock-polychrome-01a2`, opt-in) | `asrock.polychrome-usb` | not-tested | opt-in |
 | 5 profiles, e.g. ASUS motherboards with Aura USB controller 18F3 (`asus-aura-18f3`, opt-in) | `asus.aura-usb` | not-tested | opt-in |
 | 459 profiles, e.g. Gigabyte A520 AORUS ELITE (`gigabyte-a520-aorus-elite`, opt-in) | `gigabyte.fusion2-usb` | not-tested | opt-in |
 | HP Omen 30L (hardware unverified) (`hp-omen-30l`) | `hp.omen30l` | not-tested | no owner of the PC |
@@ -56,13 +57,9 @@ Status per device profile (generated from the `hardwareStatus` field of each pro
 | 69 profiles, e.g. MSI MS-7C71 boards, e.g. MEG Z490 ACE (`mystic185-7c71`, opt-in) | `msi.mystic185` | not-tested | opt-in |
 <!-- hardware-status:end -->
 
-The ASRock Polychrome module exists, but its profile is not shipped (see below).
-
 Lighting Studio only supports devices that can play its effects live. Boards that only offer
 a fixed set of built-in effects are out of scope: their vendor software already covers that
-(owner decision 2026-12-02). The Lenovo motherboard module was removed for this reason; the
-ASRock Polychrome module stays in the source tree, but its profile is no longer shipped until a
-live (Direct) output path exists.
+(owner decision 2026-12-02). The Lenovo motherboard module was removed for this reason.
 
 "owner-confirmed" means the owner has observed real output on that device; "not-tested" devices are
 implemented and covered by software tests only.
@@ -156,6 +153,7 @@ Current state and open checks: [`CONTINUE.md`](CONTINUE.md). Every file in `docs
   [`AOC_AGON_LIGHTFX_PROTOCOL`](docs/AOC_AGON_LIGHTFX_PROTOCOL.md), [`GIGABYTE_FUSION2_USB`](docs/GIGABYTE_FUSION2_USB.md),
   [`MSI_MYSTIC_185_PROTOCOL`](docs/MSI_MYSTIC_185_PROTOCOL.md),
   [`ASUS_AURA_USB_PROTOCOL`](docs/ASUS_AURA_USB_PROTOCOL.md),
+  [`ASROCK_POLYCHROME_USB_PROTOCOL`](docs/ASROCK_POLYCHROME_USB_PROTOCOL.md),
   [`HP_OMEN_MIGRATION`](docs/HP_OMEN_MIGRATION.md).
 - [`docs/hardware-inventory/README.md`](docs/hardware-inventory/README.md) — generated OpenRGB/SignalRGB inventory (reference data).
 

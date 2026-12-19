@@ -45,13 +45,11 @@ No OpenRGB executable, PawnIO driver/library or RAM helper is distributed.
 
 The ASRock Polychrome USB motherboard module (`modules/asrock-polychrome`,
 `src/protocol/AsrockPolychromeProtocol.*`) is a from-scratch reimplementation
-of OpenRGB's GPL-2.0-or-later `PolychromeUSBController`/
-`RGBController_ASRockPolychromeUSB` whole-zone write protocol, written by
-reading OpenRGB's source (not copied from it) and cross-checked against
-SignalRGB's `Asrock_Motherboard_Controller.js` plugin; see
-docs/archive/OPENRGB_HARDWARE_PORT_PLAN.md for the comparison and the deliberately
-narrowed scope (no RGSwap color-order config, no combined-buffer per-LED
-Direct/Chroma streaming). Source comments retain provenance.
+of the live color reports in OpenRGB's GPL-2.0-or-later
+ASRockPolychromeUSBController, written by reading OpenRGB's source (not copied
+from it), compared with SignalRGB's plugin and ASRock's own software; see
+docs/ASROCK_POLYCHROME_USB_PROTOCOL.md. No ASRock file or data is included.
+Source comments retain provenance.
 
 RAM support directly calls the installed official PawnIOLib ABI. ENE register
 encoding and AMD SMBus transfer layout follow OpenRGB's GPL-2.0-or-later
