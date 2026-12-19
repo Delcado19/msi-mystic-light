@@ -5,8 +5,11 @@ commit "docs: CONTINUE.md rewritten" of 2026-12-07).
 
 ## State
 
-- Branch: `master` only (owner rule 2026-12-04: no feature branches or worktrees). Last build **R84**
-  (`Downloads\LightingStudio-local-r84.zip`, build ID `GS-06-R84`); all commits pushed 2026-12-08.
+- Branch: `master` only (owner rule 2026-12-04: no feature branches or worktrees). Last package **R84**
+  of 2026-12-08 (`Downloads\LightingStudio-local-r84.zip`, build ID `GS-06-R84`).
+- Not in any package yet: everything built 2026-12-19 (455 Gigabyte profiles, `msi.mystic185`,
+  `asus.aura-usb`, `asrock.polychrome-usb`; see "Next"). The last code commit is
+  `49d1c00` (ASRock), pushed, CI green. The build ID in the source is still R84; bump it before packaging.
 - Build `build\r36-build.cmd`, tests `build\r36-ctest.cmd`: 26 CTest suites.
 - Package: bump `studioBuildId` in `src/editor/LightingWindow.cpp`, then `python -I scripts/package_release.py
   --runtime build/r36/Release --archive <Downloads zip> --folder LightingStudio-rNN --no-checksum`.
@@ -16,15 +19,16 @@ commit "docs: CONTINUE.md rewritten" of 2026-12-07).
 
 1. Planned A: 455 more Gigabyte Fusion2 profiles built 2026-12-19, 459 in total (source SignalRGB or, first-hand, Gigabyte
    Control Center; opt-in, never run on hardware; not in a package yet). Third/fourth
-   ARGB header built on 131 IT5711 boards, 10 boards with two controllers included. Open: 3 such boards and others
-   that Gigabyte's table does not list.
+   ARGB header built on 131 IT5711 boards, 10 boards with two controllers included. Open: TRX40 AORUS
+   XTREME, Z490 AORUS XTREME and its WATERFORCE version (two controllers), and others that Gigabyte's table does not list.
 2. Boards common to both sources (owner request 2026-12-19): `docs/hardware-inventory/shared-boards.csv`. Built with
    the owner's GO: `msi.mystic185`, 69 older MSI product IDs (`docs/MSI_MYSTIC_185_PROTOCOL.md`), opt-in with two
    warnings, never run on hardware, not in a package yet. Also with a GO: `asus.aura-usb`, every ASUS board with one of
    five Aura USB controllers (`docs/ASUS_AURA_USB_PROTOCOL.md`), ARGB headers only, same limits. It switches only
    the channel ASUS's own lookup names, otherwise all channels. Open there: Gen2-off command (persistence unknown).
    `asrock.polychrome-usb`, every ASRock board with `26CE:01A2` (`docs/ASROCK_POLYCHROME_USB_PROTOCOL.md`), opt-in, never
-   run on hardware, not in a package yet; a frame covers the whole board, so unassigned zones go dark.
+   run on hardware, not in a package yet; a frame covers the whole board, so unassigned zones go dark. Not built there:
+   older ASRock boards on SMBus (B450, X570, Z390) and the Deskmini strip `26CE:01A6`.
 3. Then the owner picks from "Waiting for a GO or a decision".
 
 ## Rules (owner)
@@ -37,6 +41,8 @@ commit "docs: CONTINUE.md rewritten" of 2026-12-07).
 - No firmware flash, no hardware writes and no trial writes to identify a controller without a GO.
 - Only boards that play our effects live are in scope (2026-12-02). Untested hardware ships behind
   File > Untested hardware... with two separate warnings and a no-liability text (2026-12-03, second warning 2026-12-19).
+- Official vendor software is first-hand: it outranks OpenRGB and SignalRGB (2026-12-19). It is analysed statically
+  only; no vendor file, data, key or decompiled code goes into the repository.
 - Platform-specific code goes behind interfaces (CLAUDE.md, AGENTS.md; 2026-12-07).
 - After code changes: `graphify update .`.
 
@@ -110,6 +116,7 @@ Other hardware checks (no profile of their own):
 | AiO fans chained vs mirrored (NZXT Kraken Core, Corsair Nautilus); Galahad II layout | guess |
 | GPU preview: 2 window updates per mouse move, 30 fps while dragging | measured in a test harness, not fixed |
 | `previewRunsAtThirtyFrames` | flaky under load |
+| Service test `failingDeviceIsRetriedAlone` | intermittent in CI: failed twice (run 47831921661 and 2026-12-19) with "The device was not found by the last check" instead of the driver's error; 5 local repeats passed; not fixed |
 | Editor test SEGFAULT of 2026-11-27 | not reproduced |
 | GPU preview setting | applies only after a restart; live switch not built |
 | Fitted Effects view: a full-canvas-height image has its grip in the header band (it works there) | fit to source frames not built |
@@ -129,7 +136,9 @@ Other hardware checks (no profile of their own):
 ## Waiting for a GO or a decision
 
 - GPU setting without restart; fitted view including source frames; service stream without the temp-file round trip.
-- SMBus/Super-I/O boards (bus shared with RAM SPD). MSI 112/162 families stay out (no live
+- New package with the boards of 2026-12-19.
+- HP Omen 30L: never run on hardware, but not behind the untested-hardware opt-in like the other untested boards.
+- SMBus/Super-I/O boards, older ASRock boards included (bus shared with RAM SPD). MSI 112/162 families stay out (no live
   per-LED output).
 - CodeRabbit review of the commits after 372efed.
 - Downscale the ~19 MB of hardware photos in the repo.

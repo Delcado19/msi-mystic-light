@@ -51,22 +51,8 @@ was run for this analysis.
 
 ## Existing implementation coverage
 
-These are static source findings; the tests below were read, not run.
-
-| Module | Current boundary | Remaining gap |
-| --- | --- | --- |
-| `msi.gen1` | `modules/msi-gen1/MsiModule.cpp`: only `0DB0:0076`, explicit board model, 18 setup records, at most 120 samples/channel; direct areas `0400..0402`, `0800`; IOShield whole-zone average at setup index 4 | Not the 112/162/185 protocols. More profiles still require exact SMBIOS identity and reconciled channel facts. Native/ARGB writes are not deduplicated inside this driver; failed-write invalidation is narrower than the new task contract. |
-| `asrock.polychrome-usb` | `modules/asrock-polychrome/AsrockPolychromeModule.cpp`: `26CE:01A2`, zones 0..7, native modes only, unchanged native state suppressed, input ACK drained | Direct output returns false. Automatic persistence conflicts with the owner's prohibition. Failed native writes leave the previous cached state. Existing generic profile lacks board selectors. |
-| `hp.omen30l` | `modules/hp-omen/HpOmenModule.cpp`: `103C:84FD`, zones 1..7, one shared color each, powered-on bank only | No frame deduplication in module; generic profile lacks board selectors; exact board identity Unknown. |
-| `lenovo.motherboard` | `modules/lenovo-motherboard/LenovoMotherboardModule.cpp`: `17EF:C955`, CpuFan `12`, RearFan `11`, native modes only | No direct output or module deduplication; generic profile lacks board selectors; exact board identity Unknown. |
-| `lighting.auxiliary` | Two fixed eight-LED RAM endpoints (`71`, `73`) and one GPU endpoint only | Not a motherboard SMBus broker. `AuxiliaryModule.cpp` explicitly rejects other identities. |
-| `lighting.peripherals` | Selected keyboard/mouse protocols only | No motherboard support. |
-
-`tests/modules/test_modules.cpp`, `test_asrock_polychrome.cpp`,
-`test_hp_omen.cpp` and `test_lenovo_motherboard.cpp` contain fake-transport
-checks. They cannot establish physical output, flash behavior or Linux runtime
-support. Existing generic profiles and all other profiles were left unchanged.
-The newer task contract is stricter than those existing generic profiles.
+Not kept here: the modules are listed in [HARDWARE_MODULES.md](../HARDWARE_MODULES.md), the test status of every profile in
+[CONTINUE.md](../../CONTINUE.md).
 
 ### Current source versus historical documents
 
