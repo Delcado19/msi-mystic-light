@@ -142,7 +142,7 @@ private slots:
     {
         // Counts as qualified on 2026-12-19 (docs/GIGABYTE_FUSION2_USB.md): controller -> header count -> boards.
         const QMap<int, QMap<int, int>> expected{{0x5702, {{1, 73}, {2, 208}}}, {0x5711, {{1, 1}, {2, 23}, {3, 125}, {4, 6}}},
-            {0x8297, {{1, 1}, {2, 8}}}, {0x8950, {{1, 1}, {2, 13}}}};
+            {0x8297, {{1, 3}, {2, 6}}}, {0x8950, {{1, 1}, {2, 13}}}};
         QMap<int, QMap<int, int>> counts; QSet<QString> ids, matches;
         for (const auto& file : QDir(PROFILE_DIRECTORY).entryInfoList({"gigabyte-*.json"})) {
             const auto data = DeviceProfile::load(file.filePath());
@@ -159,7 +159,9 @@ private slots:
             ++counts[pid][int(data.channels.size())];
         }
         QCOMPARE(counts, expected);
-        for (const auto* file : {"gigabyte-b550i-aorus-pro-ax.json", "gigabyte-b760i-aorus-pro.json", "gigabyte-b760i-aorus-pro-ddr4.json"})
+        for (const auto* file : {"gigabyte-b550i-aorus-pro-ax.json", "gigabyte-b760i-aorus-pro.json", "gigabyte-b760i-aorus-pro-ddr4.json",
+                 // Command 59 is the IO cover there; both ARGB headers share command 58 (Gigabyte's zone map and OpenRGB).
+                 "gigabyte-x570-aorus-master.json", "gigabyte-x570-aorus-xtreme.json"})
             QCOMPARE(DeviceProfile::load(QDir(PROFILE_DIRECTORY).filePath(file)).channels.size(), 1);
         // Three headers in OpenRGB, two in Gigabyte's own table, which decides.
         for (const auto* file : {"gigabyte-b840m-h.json", "gigabyte-b650e-aorus-stealth-ice.json"})

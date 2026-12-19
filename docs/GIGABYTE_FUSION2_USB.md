@@ -101,8 +101,12 @@ Conditions per board name and product ID: every OpenRGB entry has the same numbe
 Gigabyte could load (normal, Windows 11 Dynamic Lighting, overrides by board name), header numbers agree where Gigabyte
 states them, and all entries agree with each other. B840M H and B650E AORUS STEALTH ICE have
 two headers by Gigabyte's table, three in OpenRGB; two are built. X570 AORUS
-MASTER and X570 AORUS XTREME have two separate headers there, one shared zone (command 58) in OpenRGB; two are built.
-Gigabyte's code numbers headers without a stated number in table order, first 58, then 59. Limits: the pair name/LED ID comes from
+MASTER and X570 AORUS XTREME show two headers there, but both share command 58; command 59 is the IO cover. One channel
+is built.
+Decisive check of all 459 profiles (2026-12-19): Gigabyte's zone map (`divsmap.xml` inside `RgbMotherboard.dll`, keyed by
+chipset number, LED ID bits 20..23 and bits 27 up) names zone, controller number and, for most boards, LED type 4 (strip header). Every
+built header is there on controller 0 with the built zone; no header there is missing in a profile.
+39 of the 461 entries carry no LED type; there only the zone numbers match. Limits: the pair name/LED ID comes from
 OpenRGB alone, and OpenRGB may have taken its layouts from Gigabyte's table, so the two may not be independent.
 
 Headers 3 and 4 (2026-12-19): built on the 131 IT5711 boards where OpenRGB and every layout Gigabyte could load have
@@ -112,8 +116,8 @@ packing in the DLL metadata). SignalRGB uses 62 and mask 0B for three headers (S
 
 Two controllers with the same USB IDs: Z790 AORUS MASTER, MASTER X, XTREME and XTREME X, Z690 AORUS XTREME and its
 WATERFORCE version, Z590 AORUS XTREME WATERFORCE, X670E AORUS XTREME, X870E AORUS XTREME X3D AI TOP, Z890 AORUS XTREME
-AI TOP. OpenRGB lists all ARGB headers on device_num 0. Gigabyte's `Collection_8297` sorts the controllers by the same
-CC60 byte and sends header effects to the first. Discovery shows both as "#1" and "#2" and does not ask them, because
+AI TOP. OpenRGB lists all ARGB headers on device_num 0. Gigabyte's zone map states controller 0 for every header of these
+ten boards, and its `Collection_8297` numbers the controllers by the same CC60 byte. Discovery shows both as "#1" and "#2" and does not ask them, because
 that would be a write; the driver reads the number at first output and refuses number 1 before any switch. Header labels
 of these ten follow Gigabyte where it names them.
 
@@ -292,7 +296,7 @@ nor CC5E, CC33 or CC34, is emitted by the approved implementation.
 | Z890 GAMING X WIFI7 | Devices.cpp:7010-7054 game-on 20, chipset22, LED_C24, IO91 | S11:118-132 similar whole-zone selectors | Independent LED10 per-LED count unresolved; profile has ARGB headers only |
 | B550M AORUS PRO | Devices.cpp:4810-4855 LED_CPU zone2 | S:160-172 exposes PCIe23, omits CPU22 | Onboard zones conflict; profile has ARGB headers only |
 | B760I AORUS PRO | Devices.cpp:4289-4341 single shared D_LED | S:189-218 exposes two independent ARGB commands | Topology conflict, no profile |
-| Z790 AORUS MASTER | Devices.cpp:3423-3430,5183-5200 device0 headers, device1 IO | S:655-716 description IT5702-Z790MA selects 12 LEDs at58 | Headers on device_num 0 only; S's 58 there reaches the IO panel on device_num 1, which the driver refuses |
+| Z790 AORUS MASTER | Devices.cpp:3423-3430,5183-5200 device0 headers, device1 IO | S:655-716 description IT5702-Z790MA selects 12 LEDs at58 | Headers on device_num 0 only; S treats the Z790MA controller as IO panel only, without headers; inferred: that is device_num 1, which the driver refuses |
 | Brightness | RGBController.cpp:421-438 max255; pulse max100 | S:673, S11:422 fixed5A | Effective analog brightness range Unknown; no analog output in initial scope |
 | Commit | Controller.cpp:798-805 changed-zone mask | S:685-690 FF; S11:433-435 FF07 after every zone | Native modes excluded; direct needs no commit |
 | Initialization | Controller.cpp:81-103 reset/beat/LampArray | S:347-380 no reset; S11:192-208 resets 20..27,90..92 | Only calibration reads and channel-specific CC32; other initialization excluded by owner |
