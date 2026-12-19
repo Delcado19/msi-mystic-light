@@ -11,8 +11,10 @@ Owner policy (2026-10-30, extended 2026-12-02/03). Inventory and candidates: `ha
 - Only devices that play our effects live (2026-12-02). Built-in-effects-only hardware is out of scope.
 - A new board needs the exact board in OpenRGB or SignalRGB and the protocol (commands, packet layout, color order) in
   both, no save/flash command (2026-12-03). Exception with a GO (2026-12-19): ASUS Aura USB by controller ID.
-  The maker's own software counts as second source (owner 2026-12-19). Boards nobody here can test ship behind the untested-hardware opt-in with
-  two warnings and no-liability text.
+  Boards nobody here can test ship behind the untested-hardware opt-in with two warnings and no-liability text.
+- The maker's official software is first-hand (owner 2026-12-19): it ranks above OpenRGB and SignalRGB and decides when
+  they differ. This covers what the software states; what we infer from compiled code, and links taken from another
+  source (board name to ID), are marked as such. It does not replace a hardware test.
 - Never a trial write to identify a controller family (OpenRGB/SignalRGB do that for unknown MSI controllers and warn it
   can brick them). The MSI 185-byte family is told apart by its product ID and one read (`MSI_MYSTIC_185_PROTOCOL.md`).
   ASUS Aura USB answers only to a request: five known product IDs, after the opt-in (`ASUS_AURA_USB_PROTOCOL.md`).

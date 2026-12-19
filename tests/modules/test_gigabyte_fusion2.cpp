@@ -139,7 +139,7 @@ private slots:
     void everyShippedBoard()
     {
         // Counts as qualified on 2026-12-19 (docs/GIGABYTE_FUSION2_USB.md): controller -> boards with one and two headers.
-        const QMap<int, std::pair<int, int>> expected{{0x5702, {73, 200}}, {0x5711, {1, 150}}, {0x8297, {1, 6}}, {0x8950, {1, 13}}};
+        const QMap<int, std::pair<int, int>> expected{{0x5702, {73, 200}}, {0x5711, {1, 152}}, {0x8297, {1, 8}}, {0x8950, {1, 13}}};
         QMap<int, std::pair<int, int>> counts; QSet<QString> ids, matches;
         for (const auto& file : QDir(PROFILE_DIRECTORY).entryInfoList({"gigabyte-*.json"})) {
             const auto data = DeviceProfile::load(file.filePath());
