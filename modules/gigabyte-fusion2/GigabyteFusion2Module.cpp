@@ -22,6 +22,12 @@ bool numberEquals(const QJsonValue& value, int expected)
 {
     return value.isDouble() && value.toDouble() == expected;
 }
+int headerIndex(const QJsonValue& command)
+{
+    for (std::size_t header = 0; header < HeaderCommands.size(); ++header)
+        if (numberEquals(command, HeaderCommands[header])) return int(header);
+    return -1;
+}
 
 class GigabyteFusion2Driver final : public IDriver {
 public:
@@ -40,20 +46,20 @@ public:
         if (!transport_.isOpen()) return invalidate();
         auto channel = channels_.find(id);
         if (channel == channels_.end() || colors.isEmpty() || colors.size() > channel->profile.maxLeds) return false;
-        const int header = channel->profile.address.value("command").toInt() - 0x58;
+        const int header = headerIndex(channel->profile.address.value("command"));
         try {
             if (!channel->calibration) {
                 Report info{};
                 if (!readCalibration(false, info) || info[2] != 0) return invalidate();
-                const auto calibration = HeaderCalibration(info, header);
-                // IT5711's CC61 is required by the approved initialization contract, even though
-                // these two external headers use CC60. Unused extended slots may be OFF (zero).
-                if (productId_ == 0x5711 && !readCalibration(true, info)) return invalidate();
-                channel->calibration = calibration;
+                // IT5711's CC61 is required by the approved initialization contract, also for headers 1 and 2,
+                // whose calibration is in CC60. Slots of headers not driven here may be OFF (zero).
+                Report extra{};
+                if (productId_ == 0x5711 && !readCalibration(true, extra)) return invalidate();
+                channel->calibration = HeaderCalibration(header < 2 ? info : extra, header);
             }
             // Session intent is monotonic. A failed transfer invalidates applied state, but must
             // not let a retry clear another explicitly driven header's already requested bit.
-            sessionMask_ |= 1 << header;
+            sessionMask_ |= HeaderBits[std::size_t(header)];
             if (appliedMask_ != sessionMask_) {
                 if (!send(DirectModeReport(std::uint8_t(sessionMask_)))) return false;
                 appliedMask_ = sessionMask_;
@@ -68,7 +74,7 @@ public:
             next.reserve(std::size_t(colors.size()));
             for (const auto& color : colors) next.push_back({color.r, color.g, color.b});
             if (next == channel->colors) return true;
-            const auto reports = StripReports(std::uint8_t(0x58 + header), next, *channel->calibration);
+            const auto reports = StripReports(HeaderCommands[std::size_t(header)], next, *channel->calibration);
             for (const auto& report : reports) if (!send(report)) return false;
             channel->colors = std::move(next);
             return true;
@@ -134,16 +140,16 @@ public:
         const auto productId = profile.match.value("productId");
         const int pid = productId.isDouble() && productId.toDouble() == productId.toInt() ? productId.toInt() : 0;
         if (!QSet<int>{0x8297, 0x5702, 0x5711, 0x8950}.contains(pid) || !profile.match.value("boardModel").isString() ||
-            profile.match.value("boardModel").toString().trimmed().isEmpty() || profile.channels.isEmpty() || profile.channels.size() > 2)
-            return reject("Gigabyte Fusion2 requires an exact board model, a documented controller and 1 to 2 ARGB headers");
+            profile.match.value("boardModel").toString().trimmed().isEmpty() || profile.channels.isEmpty())
+            return reject("Gigabyte Fusion2 requires an exact board model, a documented controller and an ARGB header");
         QSet<QString> ids;
         QSet<int> headers;
         for (const auto& channel : profile.channels) {
             if (channel.address.size() != 2 || !channel.address.contains("zone") || !channel.address.contains("command"))
                 return reject("Gigabyte ARGB addresses require only zone and command");
-            const auto command = channel.address.value("command");
-            const int header = numberEquals(command, 0x58) ? 0 : numberEquals(command, 0x59) ? 1 : -1;
-            if (header < 0 || !numberEquals(channel.address.value("zone"), (pid == 0x8950 ? 2 : 5) + header) ||
+            const int header = headerIndex(channel.address.value("command"));
+            // Headers 3 and 4 exist on IT5711 only.
+            if (header < 0 || (header > 1 && pid != 0x5711) || !numberEquals(channel.address.value("zone"), (pid == 0x8950 ? 2 : 5) + header) ||
                 headers.contains(header) || channel.id.trimmed().isEmpty() || ids.contains(channel.id) ||
                 channel.maxLeds < 1 || channel.maxLeds > GigabyteFusion2::MaxLeds || channel.fixedLeds != 0 ||
                 !channel.direct || !channel.nativeModes.isEmpty() || (!channel.kind.isEmpty() && channel.kind != "argb-5v"))

@@ -28,15 +28,15 @@ Report CalibrationRequest(bool extra)
 
 Report DirectModeReport(std::uint8_t mask)
 {
-    if (mask == 0 || mask > 3) throw std::invalid_argument("Unknown Gigabyte direct-mode bits");
+    if (mask == 0 || (mask & ~0x1b) != 0) throw std::invalid_argument("Unknown Gigabyte direct-mode bits");
     Report report{}; report[0] = 0xcc; report[1] = 0x32; report[2] = mask; return report;
 }
 
 std::uint32_t HeaderCalibration(const Report& info, int header)
 {
-    if (info[0] != 0xcc || header < 0 || header > 1)
+    if (info[0] != 0xcc || header < 0 || header > 3)
         throw std::invalid_argument("Invalid Gigabyte calibration response/header");
-    const int offset = 44 + header * 4;
+    const int offset = header < 2 ? 44 + header * 4 : 4 + (header - 2) * 4;
     std::uint32_t calibration = 0;
     for (int byte = 0; byte < 4; ++byte) calibration |= std::uint32_t(info[offset + byte]) << (8 * byte);
     colorOffsets(calibration);
@@ -46,7 +46,7 @@ std::uint32_t HeaderCalibration(const Report& info, int header)
 std::vector<Report> StripReports(std::uint8_t command, const std::vector<Color>& colors,
     std::uint32_t calibration)
 {
-    if ((command != 0x58 && command != 0x59) || colors.empty() || colors.size() > MaxLeds)
+    if (std::find(HeaderCommands.begin(), HeaderCommands.end(), command) == HeaderCommands.end() || colors.empty() || colors.size() > MaxLeds)
         throw std::invalid_argument("Invalid Gigabyte strip command/count");
     const auto offsets = colorOffsets(calibration);
     std::vector<Report> reports;

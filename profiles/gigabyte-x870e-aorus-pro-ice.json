@@ -35,6 +35,17 @@
         "zone": 6,
         "command": 89
       }
+    },
+    {
+      "id": "Header3",
+      "kind": "argb-5v",
+      "maxLeds": 120,
+      "direct": true,
+      "nativeModes": [],
+      "address": {
+        "zone": 7,
+        "command": 98
+      }
     }
   ]
 }

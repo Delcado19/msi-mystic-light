@@ -15,7 +15,8 @@ commit "docs: CONTINUE.md rewritten" of 2026-12-07).
 ## Next
 
 1. Planned A: 445 more Gigabyte Fusion2 profiles built 2026-12-19, 449 in total (source SignalRGB or, first-hand, Gigabyte
-   Control Center; opt-in, never run on hardware; not in a package yet). Open: third/fourth ARGB header.
+   Control Center; opt-in, never run on hardware; not in a package yet). Third/fourth
+   ARGB header built on 129 IT5711 boards. Open: boards with two controllers.
 2. Boards common to both sources (owner request 2026-12-19): `docs/hardware-inventory/shared-boards.csv`. Built with
    the owner's GO: `msi.mystic185`, 69 older MSI product IDs (`docs/MSI_MYSTIC_185_PROTOCOL.md`), opt-in with two
    warnings, never run on hardware, not in a package yet. Also with a GO: `asus.aura-usb`, every ASUS board with one of

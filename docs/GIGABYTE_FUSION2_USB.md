@@ -5,7 +5,7 @@ Module `gigabyte.fusion2-usb` built and merged (2026-12-04), shipped behind the 
 | Item | Status |
 |---|---|
 | 449 board/controller pairs (`profiles/gigabyte-*.json`), ARGB direct, 120 LEDs per channel | built, never run on hardware |
-| Third and fourth ARGB header of the 129 IT5711 boards that have them | not built (commands 62/63, calibration from CC61) |
+| Third ARGB header (129 IT5711 boards) and fourth (4 of them), commands 62/63 | built 2026-12-19, never run on hardware |
 | Color order follows OpenRGB `SetStripColors` (its lookup labels BRG/GBR are swapped) | tested in software only |
 | Interface number; whether firmware capacity covers 120 LEDs; analog brightness | unknown |
 | Native modes, onboard/12 V zones, Gen2 count discovery, persistence | excluded (owner) |
@@ -85,8 +85,8 @@ means the board is never matched. Line = O/Devices.cpp:
 | 8297 | X570 AORUS ELITE WIFI | 1331 | 5, 6 |
 | 8297 | X570 AORUS PRO WIFI | 1347 | 5, 6 |
 | 8297 | X570 AORUS ULTRA | 1355 | 5, 6 |
-| 5711 | X870E AORUS PRO ICE | 6721 | 5, 6 (header 3 omitted) |
-| 5711 | Z890 GAMING X WIFI7 | 7052 | 5, 6 (header 3 omitted) |
+| 5711 | X870E AORUS PRO ICE | 6721 | 5, 6, 7 |
+| 5711 | Z890 GAMING X WIFI7 | 7052 | 5, 6, 7 |
 
 ### Boards from Gigabyte's own software (first-hand source, owner decision 2026-12-19)
 
@@ -103,6 +103,11 @@ two headers by Gigabyte's table, three in OpenRGB; two are built. X570 AORUS
 MASTER and X570 AORUS XTREME have two separate headers there, one shared zone (command 58) in OpenRGB; two are built.
 Gigabyte's code numbers headers without a stated number in table order, first 58, then 59. Limits: the pair name/LED ID comes from
 OpenRGB alone, and OpenRGB may have taken its layouts from Gigabyte's table, so the two may not be independent.
+
+Headers 3 and 4 (2026-12-19): built on the 129 IT5711 boards where OpenRGB and every layout Gigabyte could load have
+the same header numbers. Gigabyte's `MCU_8297` uses the same commands 62/63, direct-mode bits 08/10 and CC61
+calibration at offsets 4 and 8 as OpenRGB (offsets inferred from the default alignment of its `CMD0x61_TABLE`, no
+packing in the DLL metadata). SignalRGB uses 62 and mask 0B for three headers (S11:76-112,297). Both tables call them ARGB_V2_3 and ARGB_V2_4.
 
 Left out:
 
@@ -144,9 +149,9 @@ CC47 (either value), CC5E or CC33. No commit/apply or destructor writes.
 On each channel's first explicit pushColors, request CC60 + feature GET;
 IT5711 also requests CC61 + feature GET. Require complete 64-byte responses
 with report ID CC and primary controller device_num 0 (the selected layouts).
-Decode only the selected header's calibration from CC60; unused calibration
-slots may legitimately be zero and are not used. CC61 is read for IT5711
-but its extra slots are not exposed by these profiles. Short responses,
+Decode only the selected header's calibration, headers 1 and 2 from CC60,
+headers 3 and 4 from CC61; unused calibration slots may legitimately be zero
+and are not used. Short responses,
 wrong report IDs, and zero/invalid selected calibration fail closed.
 
 Then add only that header's bit to the session's CC32 mask. Keep previously

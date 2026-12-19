@@ -25,9 +25,11 @@ const std::array<Board, 16> boards{{
     {0x8297, "X570 AORUS ELITE WIFI", "gigabyte-x570-aorus-elite-wifi.json", 5},
     {0x8297, "X570 AORUS PRO WIFI", "gigabyte-x570-aorus-pro-wifi.json", 5},
     {0x8297, "X570 AORUS ULTRA", "gigabyte-x570-aorus-ultra.json", 5},
-    {0x5711, "X870E AORUS PRO ICE", "gigabyte-x870e-aorus-pro-ice.json", 5},
-    {0x5711, "Z890 GAMING X WIFI7", "gigabyte-z890-gaming-x-wifi7.json", 5}
+    {0x5711, "X870E AORUS PRO ICE", "gigabyte-x870e-aorus-pro-ice.json", 5, 3},
+    {0x5711, "Z890 GAMING X WIFI7", "gigabyte-z890-gaming-x-wifi7.json", 5, 3}
 }};
+
+const std::array<int, 4> commands{{0x58, 0x59, 0x62, 0x63}};
 
 DeviceProfile profile(const Board& board = boards[0])
 {
@@ -38,7 +40,7 @@ DeviceProfile profile(const Board& board = boards[0])
     for (int slot = 0; slot < board.headers; ++slot) {
         ChannelProfile channel;
         channel.id = QString("Header%1").arg(slot + 1); channel.maxLeds = 120; channel.direct = true;
-        channel.address = {{"zone", board.firstZone + slot}, {"command", 0x58 + slot}};
+        channel.address = {{"zone", board.firstZone + slot}, {"command", commands[std::size_t(slot)]}};
         result.channels.append(channel);
     }
     return result;
@@ -94,7 +96,7 @@ bool onlyApprovedCommands(const ScriptedHid& hid)
     for (const auto& packet : hid.sentReports)
         if (packet.size() != 64 || packet[0] != 0xcc ||
             (packet[1] != 0x60 && packet[1] != 0x61 && packet[1] != 0x32 &&
-             packet[1] != 0x58 && packet[1] != 0x59)) return false;
+             packet[1] != 0x58 && packet[1] != 0x59 && packet[1] != 0x62 && packet[1] != 0x63)) return false;
     return hid.outputWrites == 0 && hid.readInputReportCalls == 0;
 }
 }
@@ -138,9 +140,10 @@ private slots:
     }
     void everyShippedBoard()
     {
-        // Counts as qualified on 2026-12-19 (docs/GIGABYTE_FUSION2_USB.md): controller -> boards with one and two headers.
-        const QMap<int, std::pair<int, int>> expected{{0x5702, {73, 200}}, {0x5711, {1, 152}}, {0x8297, {1, 8}}, {0x8950, {1, 13}}};
-        QMap<int, std::pair<int, int>> counts; QSet<QString> ids, matches;
+        // Counts as qualified on 2026-12-19 (docs/GIGABYTE_FUSION2_USB.md): controller -> header count -> boards.
+        const QMap<int, QMap<int, int>> expected{{0x5702, {{1, 73}, {2, 200}}}, {0x5711, {{1, 1}, {2, 23}, {3, 125}, {4, 4}}},
+            {0x8297, {{1, 1}, {2, 8}}}, {0x8950, {{1, 1}, {2, 13}}}};
+        QMap<int, QMap<int, int>> counts; QSet<QString> ids, matches;
         for (const auto& file : QDir(PROFILE_DIRECTORY).entryInfoList({"gigabyte-*.json"})) {
             const auto data = DeviceProfile::load(file.filePath());
             if (data.driverId != "gigabyte.fusion2-usb") continue;
@@ -151,8 +154,9 @@ private slots:
             // Two profiles for one board and controller would make the assignment ambiguous.
             const auto key = model.toLower() + QString::number(pid);
             QVERIFY2(!ids.contains(data.id) && !matches.contains(key), qPrintable(name)); ids.insert(data.id); matches.insert(key);
-            QCOMPARE(data.channels[0].address["command"].toInt(), 0x58); // A single header is always the first one.
-            ++(data.channels.size() == 1 ? counts[pid].first : counts[pid].second);
+            for (int slot = 0; slot < data.channels.size(); ++slot) // No gaps: a single header is always the first one.
+                QCOMPARE(data.channels[slot].address["command"].toInt(), commands[std::size_t(slot)]);
+            ++counts[pid][int(data.channels.size())];
             // Boards with two controllers need the controller number first; these names must not slip in.
             for (const auto* two : {"Z790 AORUS MASTER", "Z790 AORUS MASTER X", "Z690 AORUS XTREME", "X670E AORUS XTREME"})
                 QVERIFY2(model != two, qPrintable(name));
@@ -160,6 +164,9 @@ private slots:
         QCOMPARE(counts, expected);
         for (const auto* file : {"gigabyte-b550i-aorus-pro-ax.json", "gigabyte-b760i-aorus-pro.json", "gigabyte-b760i-aorus-pro-ddr4.json"})
             QCOMPARE(DeviceProfile::load(QDir(PROFILE_DIRECTORY).filePath(file)).channels.size(), 1);
+        // Three headers in OpenRGB, two in Gigabyte's own table, which decides.
+        for (const auto* file : {"gigabyte-b840m-h.json", "gigabyte-b650e-aorus-stealth-ice.json"})
+            QCOMPARE(DeviceProfile::load(QDir(PROFILE_DIRECTORY).filePath(file)).channels.size(), 2);
     }
     void strictProfileValidation()
     {
@@ -201,6 +208,13 @@ private slots:
         bad = good; bad.channels[0].address["command"] = 0x59; QVERIFY(reject(bad));
         bad = good; bad.channels[0].address["save"] = true; QVERIFY(reject(bad));
         bad = good; bad.channels[0].kind = "rgb-12v"; QVERIFY(reject(bad));
+        // Headers 3 and 4 exist on IT5711 only, each with its own zone.
+        const auto four = profile({0x5711, "X870E AORUS MASTER", "", 5, 4}); QVERIFY(modules_.acceptsProfile(four, &error));
+        for (int pid : {0x8297, 0x5702}) { bad = four; bad.match["productId"] = pid; QVERIFY(reject(bad)); }
+        bad = profile({0x8950, "H810M H", "", 2, 3}); QVERIFY(reject(bad));
+        bad = four; bad.channels[2].address["zone"] = 8; QVERIFY(reject(bad));
+        bad = four; bad.channels[2].address["command"] = 0x5a; QVERIFY(reject(bad));
+        bad = four; bad.channels[3].address["command"] = 0x64; QVERIFY(reject(bad)); // Onboard strip, not a header.
     }
     void descriptorSelection()
     {
@@ -355,6 +369,42 @@ private slots:
             QVERIFY(complete(instance->driver(), "Header1", {{1,2,3}}));
             QVERIFY(onlyApprovedCommands(hid));
         }
+    }
+    void it5711ThirdAndFourthHeader()
+    {
+        // Command, direct-mode bit and CC61 slot as OpenRGB and Gigabyte's own software state them. Each header gets a
+        // different order, so a swapped slot shows up in the payload.
+        Bytes extra(64, 0); extra[0] = 0xcc; extra[4] = 1; extra[6] = 2; extra[9] = 1; extra[10] = 2; // 00020001, 00020100
+        ScriptedHid hid; QVERIFY(hid.open(1,2));
+        const auto data = profile({0x5711, "X870E AORUS MASTER", "", 5, 4});
+        auto instance = modules_.create(identity(data), data, hid, nullptr); QVERIFY(instance);
+        auto& driver = instance->driver();
+        const std::array<int, 4> masks{{0x01, 0x03, 0x0b, 0x1b}};
+        const std::array<std::array<std::uint8_t, 3>, 4> payload{{{{0x34,0x12,0x56}}, {{0x56,0x34,0x12}}, {{0x34,0x56,0x12}}, {{0x56,0x34,0x12}}}};
+        for (std::size_t header = 0; header < 4; ++header) {
+            hid.featureReportQueue.push_back(info()); hid.featureReportQueue.push_back(extra);
+            const auto before = hid.sentReports.size();
+            QVERIFY(complete(driver, data.channels[int(header)].id, {{0x12,0x34,0x56}}));
+            QCOMPARE(hid.sentReports.size(), before + 4);
+            QVERIFY(hid.sentReports[before] == command(0x60)); QVERIFY(hid.sentReports[before + 1] == command(0x61));
+            QVERIFY(hid.sentReports[before + 2] == command(0x32, masks[header])); // Peers keep their bits.
+            auto expected = command(commands[header]); expected[4] = 3;
+            std::copy(payload[header].begin(), payload[header].end(), expected.begin() + 5);
+            QVERIFY(hid.sentReports.back() == expected);
+        }
+        QVERIFY(onlyApprovedCommands(hid));
+
+        // Header 3 alone switches only its own bit; an OFF slot fails before any switch and does not affect header 1.
+        ScriptedHid single; QVERIFY(single.open(1,2));
+        auto other = modules_.create(identity(data), data, single, nullptr); QVERIFY(other);
+        replies(single, 0x5711);
+        QVERIFY(!other->driver().pushColors("Header3", {{1,2,3}})); QCOMPARE(single.sentReports.size(), std::size_t{2});
+        replies(single, 0x5711); QVERIFY(complete(other->driver(), "Header1", {{1,2,3}}));
+        QVERIFY(single.sentReports[4] == command(0x32, 0x01));
+        ScriptedHid third; QVERIFY(third.open(1,2)); third.featureReportQueue.push_back(info(0, 0)); third.featureReportQueue.push_back(extra);
+        auto alone = modules_.create(identity(data), data, third, nullptr); QVERIFY(alone);
+        QVERIFY(complete(alone->driver(), "Header3", {{1,2,3}})); QVERIFY(third.sentReports[2] == command(0x32, 0x08));
+        QVERIFY(onlyApprovedCommands(single)); QVERIFY(onlyApprovedCommands(third));
     }
     void outputSessionRetainsStaticFrame()
     {

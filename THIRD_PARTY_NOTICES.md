@@ -96,8 +96,8 @@ under GPL-2.0-or-later. The adapted module and protocol retain that SPDX license
 See docs/GIGABYTE_FUSION2_USB.md for provenance, behavior and qualification limits.
 
 Board names, product IDs, ARGB header zones and header labels in 433 of the
-profiles/gigabyte-*.json files are generated from GigabyteFusion2USB_Devices.cpp
-of the same revision, by chrism and megadjc, under GPL-2.0-only, and compared with
+profiles/gigabyte-*.json files, and the third header in two more, are generated
+from GigabyteFusion2USB_Devices.cpp of the same revision, by chrism and megadjc, under GPL-2.0-only, and compared with
 Gigabyte's own software. No Gigabyte file or data table is included.
 
 ## ASUS Aura USB module
