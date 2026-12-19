@@ -7,7 +7,7 @@ commit "docs: CONTINUE.md rewritten" of 2026-12-07).
 
 - Branch: `master` only (owner rule 2026-12-04: no feature branches or worktrees). Last build **R84**
   (`Downloads\LightingStudio-local-r84.zip`, build ID `GS-06-R84`); all commits pushed 2026-12-08.
-- Build `build\r36-build.cmd`, tests `build\r36-ctest.cmd`: 25 CTest suites.
+- Build `build\r36-build.cmd`, tests `build\r36-ctest.cmd`: 26 CTest suites.
 - Package: bump `studioBuildId` in `src/editor/LightingWindow.cpp`, then `python -I scripts/package_release.py
   --runtime build/r36/Release --archive <Downloads zip> --folder LightingStudio-rNN --no-checksum`.
 - The owner runs the installed service; the editor streams every edit to it (`ServicePanel`, every 80 ms).
@@ -18,8 +18,9 @@ commit "docs: CONTINUE.md rewritten" of 2026-12-07).
    on hardware; not in a package yet). About 350 further Gigabyte boards are named by OpenRGB only: owner to decide.
 2. Boards common to both sources (owner request 2026-12-19): `docs/hardware-inventory/shared-boards.csv`. Built with
    the owner's GO: `msi.mystic185`, 69 older MSI product IDs (`docs/MSI_MYSTIC_185_PROTOCOL.md`), opt-in with two
-   warnings, never run on hardware, not in a package yet. ASUS: no board named by both sources; Armoury Crate's hardware
-   package is encrypted. Gigabyte Control Center's `rgbcfg.xml` lists boards by numeric ID only, not mapped yet.
+   warnings, never run on hardware, not in a package yet. Also with a GO: `asus.aura-usb`, every ASUS board with one of
+   five Aura USB controllers (`docs/ASUS_AURA_USB_PROTOCOL.md`), ARGB headers only, same limits. Open there: Gen2-off
+   command (persistence unknown). Gigabyte Control Center's `rgbcfg.xml` lists boards by numeric ID only, not mapped yet.
 3. Then the owner picks from "Waiting for a GO or a decision".
 
 ## Rules (owner)
@@ -62,6 +63,7 @@ change the profile, never this table):
 | RoccatKone (`kone-2e27`) | `lighting.peripherals` | owner-confirmed | live canvas seen 2026-12-07 on the installed build (after a reboot with the mouse plugged in) |
 | AJAZZ AK35I V4 (`ajazz-ak35i-v4`) | `lighting.peripherals` | owner-confirmed | over the cable, R44 and 2026-12-07 |
 | MSI MPG B850 EDGE TI WIFI (MS-7E62) (`msi-mpg-b850-edge-ti-wifi`) | `msi.gen1` | owner-confirmed | JARGB headers and IO shield, daily use |
+| 5 profiles, e.g. ASUS motherboards with Aura USB controller 18F3 (`asus-aura-18f3`, opt-in) | `asus.aura-usb` | not-tested | opt-in |
 | 16 profiles, e.g. B550 AORUS ELITE (hardware unverified) (`gigabyte-b550-aorus-elite`, opt-in) | `gigabyte.fusion2-usb` | not-tested | opt-in |
 | HP Omen 30L (hardware unverified) (`hp-omen-30l`) | `hp.omen30l` | not-tested | no owner of the PC |
 | RoccatKone (`kone-2e2c`) | `lighting.peripherals` | not-tested |  |
@@ -82,7 +84,7 @@ Other hardware checks (no profile of their own):
 | AK35I V4 full key map on firmware 0109; long cable sessions | not checked | |
 | AGON3 over DDC/CI | not built (firmware effects and two colors only) | `docs/AOC_AGON_LIGHTFX_PROTOCOL.md` |
 | ASRock Polychrome | profile not shipped (no direct path) | 2026-12-02 |
-| ASUS Aura USB (profile per controller, approved in principle) | not built | needs own module, plan and GO |
+| `asus.aura-usb`: any real board, Gen2 strips, colors after standby or next to Armoury Crate | not tested |  |
 | PawnIO 2.0.1 -> 2.2.0 upgrade; bundled PawnIO installer on a clean Windows | built, not tested | |
 | GPU preview on Intel, OpenGL, Metal, Linux | not tested | RTX 5080, AMD and WARP tested |
 

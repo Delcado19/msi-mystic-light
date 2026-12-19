@@ -47,6 +47,7 @@ Status per device profile (generated from the `hardwareStatus` field of each pro
 | RoccatKone (`kone-2e27`) | `lighting.peripherals` | owner-confirmed | live canvas seen 2026-12-07 on the installed build (after a reboot with the mouse plugged in) |
 | AJAZZ AK35I V4 (`ajazz-ak35i-v4`) | `lighting.peripherals` | owner-confirmed | over the cable, R44 and 2026-12-07 |
 | MSI MPG B850 EDGE TI WIFI (MS-7E62) (`msi-mpg-b850-edge-ti-wifi`) | `msi.gen1` | owner-confirmed | JARGB headers and IO shield, daily use |
+| 5 profiles, e.g. ASUS motherboards with Aura USB controller 18F3 (`asus-aura-18f3`, opt-in) | `asus.aura-usb` | not-tested | opt-in |
 | 16 profiles, e.g. B550 AORUS ELITE (hardware unverified) (`gigabyte-b550-aorus-elite`, opt-in) | `gigabyte.fusion2-usb` | not-tested | opt-in |
 | HP Omen 30L (hardware unverified) (`hp-omen-30l`) | `hp.omen30l` | not-tested | no owner of the PC |
 | RoccatKone (`kone-2e2c`) | `lighting.peripherals` | not-tested |  |
@@ -154,6 +155,7 @@ Current state and open checks: [`CONTINUE.md`](CONTINUE.md). Every file in `docs
   [`JARGB2_TOPOLOGY_TEST`](docs/JARGB2_TOPOLOGY_TEST.md), [`AJAZZ_AK35I_V4_PROTOCOL`](docs/AJAZZ_AK35I_V4_PROTOCOL.md),
   [`AOC_AGON_LIGHTFX_PROTOCOL`](docs/AOC_AGON_LIGHTFX_PROTOCOL.md), [`GIGABYTE_FUSION2_USB`](docs/GIGABYTE_FUSION2_USB.md),
   [`MSI_MYSTIC_185_PROTOCOL`](docs/MSI_MYSTIC_185_PROTOCOL.md),
+  [`ASUS_AURA_USB_PROTOCOL`](docs/ASUS_AURA_USB_PROTOCOL.md),
   [`HP_OMEN_MIGRATION`](docs/HP_OMEN_MIGRATION.md).
 - [`docs/hardware-inventory/README.md`](docs/hardware-inventory/README.md) — generated OpenRGB/SignalRGB inventory (reference data).
 

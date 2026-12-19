@@ -4,11 +4,11 @@ ASUS,any board with this controller,0B05:1867,Aura addressable,undecided,no boar
 ASUS,any board with this controller,0B05:1872,Aura addressable,undecided,no board named by both; sources apply a frame differently
 ASUS,any board with this controller,0B05:18A3,Aura addressable,undecided,no board named by both; sources apply a frame differently
 ASUS,any board with this controller,0B05:18A5,Aura addressable,undecided,no board named by both; sources apply a frame differently
-ASUS,any board with this controller,0B05:18F3,Aura mainboard,undecided,board names only in SignalRGB; header count needs a read query
-ASUS,any board with this controller,0B05:1939,Aura mainboard,undecided,board names only in SignalRGB; header count needs a read query
-ASUS,any board with this controller,0B05:19AF,Aura mainboard,undecided,board names only in SignalRGB; header count needs a read query
-ASUS,any board with this controller,0B05:1AA6,Aura mainboard,undecided,board names only in SignalRGB; header count needs a read query
-ASUS,any board with this controller,0B05:1BED,Aura mainboard,undecided,board names only in SignalRGB; header count needs a read query
+ASUS,any board with this controller,0B05:18F3,Aura mainboard,implemented,asus.aura-usb: ARGB headers; boards reporting 4 or more ARGB channels are refused
+ASUS,any board with this controller,0B05:1939,Aura mainboard,implemented,asus.aura-usb: ARGB headers; boards reporting 4 or more ARGB channels are refused
+ASUS,any board with this controller,0B05:19AF,Aura mainboard,implemented,asus.aura-usb: ARGB headers; boards reporting 4 or more ARGB channels are refused
+ASUS,any board with this controller,0B05:1AA6,Aura mainboard,implemented,asus.aura-usb: ARGB headers; boards reporting 4 or more ARGB channels are refused
+ASUS,any board with this controller,0B05:1BED,Aura mainboard,implemented,asus.aura-usb: ARGB headers; boards reporting 4 or more ARGB channels are refused
 Gigabyte,B760I AORUS PRO,048D:5702,Fusion2 USB,excluded,"one shared ARGB header in OpenRGB, two in SignalRGB"
 Gigabyte,B760I AORUS PRO DDR4,048D:5702,Fusion2 USB,excluded,"one shared ARGB header in OpenRGB, two in SignalRGB"
 Gigabyte,Z790 AORUS MASTER,048D:5702,Fusion2 USB,excluded,two controllers on one board

@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "asus.aura-1bed",
+  "driverId": "asus.aura-usb",
+  "name": "ASUS motherboards with Aura USB controller 1BED",
+  "hardwareStatus": {"status": "not-tested", "evidence": "opt-in"},
+  "untested": true,
+  "match": {
+    "vendorId": 2821,
+    "productId": 7149,
+    "interfaceNumber": 2,
+    "boardManufacturer": "ASUSTeK COMPUTER INC."
+  },
+  "channels": [
+    {"id": "ARGB1", "label": "ARGB header 1", "kind": "argb-5v", "maxLeds": 120, "direct": true, "nativeModes": [], "address": {"header": 0}},
+    {"id": "ARGB2", "label": "ARGB header 2", "kind": "argb-5v", "maxLeds": 120, "direct": true, "nativeModes": [], "address": {"header": 1}},
+    {"id": "ARGB3", "label": "ARGB header 3", "kind": "argb-5v", "maxLeds": 120, "direct": true, "nativeModes": [], "address": {"header": 2}}
+  ]
+}

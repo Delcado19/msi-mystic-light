@@ -50,8 +50,8 @@ motherboard coverage for the same family.
 | Priority | Work | First deliverable / completion evidence |
 | --- | --- | --- |
 | P0 | Roccat, Razer, SteelSeries families already in use | Exact owned-model comparison against both sources, installed-module capabilities and a settings matrix; preserve current RGB support |
-| P0 | Packaging and qualification of existing seven modules | Keep profile/module/installer/service lists aligned; distinguish tests from real-device results |
-| P1 | Asus Aura USB, JGINYUE V1/V2 (Gigabyte Fusion2 USB built 2026-12-04, MSI 185-byte boards 2026-12-19) | Exact model/transport comparison, bounded own module/profile and packet fixtures; no automatic hardware writes |
+| P0 | Packaging and qualification of existing eight modules | Keep profile/module/installer/service lists aligned; distinguish tests from real-device results |
+| P1 | JGINYUE V1/V2 (ASUS Aura USB boards built 2026-12-19, Gigabyte Fusion2 USB built 2026-12-04, MSI 185-byte boards 2026-12-19) | Exact model/transport comparison, bounded own module/profile and packet fixtures; no automatic hardware writes |
 | P1 | Existing ASRock/HP implementations (Lenovo removed 2026-12-02) | Resolve missing reference behaviors and recruit device-owner verification; do not mark native-zone support as per-LED support |
 | P1 | Owner AGON monitor / G-Menu | Done: WinUSB one-color driver, owner-confirmed (R78) |
 | P2 | Remaining HID/USB, serial and network device families | Select one bounded protocol at a time, reconcile overlaps and add independent modules with exact profile scope |

@@ -10,6 +10,7 @@ Driver plugins, device profiles and component definitions. Per-device test statu
 | `lighting.peripherals` (API 3) | `peripherals_module.dll` | Roccat Vulcan 100/120, Kone Aimo; Razer Basilisk V3; SteelSeries Apex 3; AJAZZ AK35I V4 (experimental setting) | |
 | `lighting.auxiliary` | `auxiliary_module.dll` | MSI I/O shield, RTX 5080 AERO OC (NVAPI), XPG RAM (PawnIO), AOC AGON3 (WinUSB) | AGON3: one color over USB (R78) |
 | `gigabyte.fusion2-usb` | `gigabyte_fusion2_module.dll` | 16 Gigabyte Fusion2 USB boards (opt-in) | `GIGABYTE_FUSION2_USB.md` |
+| `asus.aura-usb` | `asus_aura_usb_module.dll` | ASUS boards with five Aura USB controllers, ARGB headers (opt-in) | `ASUS_AURA_USB_PROTOCOL.md` |
 | `msi.mystic185` | `msi_mystic185_module.dll` | Older MSI boards, 69 USB product IDs (opt-in) | `MSI_MYSTIC_185_PROTOCOL.md` |
 | `hp.omen30l` | `hp_omen_module.dll` | HP Omen 30L, HID `103C:84FD`, 7 single-color zones | `HP_OMEN_MIGRATION.md` |
 | `asrock.polychrome-usb` | `asrock_polychrome_module.dll` | ASRock Polychrome USB `26CE:01A2`, native modes only | profile not shipped (in `modules/asrock-polychrome/`) until a live path exists |
@@ -46,8 +47,8 @@ MSVC and SDK. No remote module installation.
 - Required: `schemaVersion: 1`, `id`, `driverId`, `name`, `match`, nonempty `channels`. Max 1 MiB.
 - `match`: `vendorId`, `productId` (1..65535); optional `usagePage`, `usage`, `interfaceNumber`, `boardManufacturer`,
   `boardModel`, `transport` (`hid` default, `nvapi`, `pawnio`, `winusb`), `endpoint`. Unknown selectors are rejected.
-  Strings match trimmed and case-insensitive; a missing identity field never matches. Board fields are optional (an
-  ASUS profile per controller would rely on that).
+  Strings match trimmed and case-insensitive; a missing identity field never matches. Board fields are optional (the
+  ASUS profiles name only the manufacturer).
 - Channel: unique `id`, `maxLeds` (1..65535), `direct`, `nativeModes`, `address`; optional `fixedLeds`, `label`
   (printed name), `kind` (`argb-5v`, `rgb-12v`). An address with `componentId` marks a built-in device: exactly one
   placement, fixed in the channel editor.

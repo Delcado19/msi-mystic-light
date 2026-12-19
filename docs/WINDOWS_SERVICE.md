@@ -26,9 +26,9 @@ runs unelevated and only while its window is open.
   `Lighting Studio Editor` task.
 - PawnIO missing: the bundled official 2.2.0 installer (`third_party/pawnio/PawnIO_setup.exe`, SHA-256
   `1f519a22e47187f70a1379a48ca604981c4fcf694f4e65b734aaa74a9fba3032`) runs `-install -silent`. Offline, no download.
-- The installer replaces the whole `modules` folder. The seven module DLLs (`msi_gen1`, `peripherals`, `auxiliary`,
-  `asrock_polychrome`, `hp_omen`, `gigabyte_fusion2`, `msi_mystic185`, each `_module.dll`) are hashed in the protected `service.json` and
-  verified before loading; unknown DLLs fail closed.
+- The installer replaces the whole `modules` folder. The eight module DLLs (`msi_gen1`, `peripherals`, `auxiliary`,
+  `asrock_polychrome`, `hp_omen`, `gigabyte_fusion2`, `msi_mystic185`, `asus_aura_usb`, each `_module.dll`) are hashed in the protected
+  `service.json` and verified before loading; unknown DLLs fail closed.
 - Remove via Settings > Apps or `installer/Uninstall.cmd`: service, files, `%ProgramData%/LightingStudio`, Apps entry and
   the editor registry settings (`HKCU/Software/Lighting Studio/Editor`). `%LOCALAPPDATA%/Lighting Studio` and projects are
   never deleted; a box names the kept folder. The only question: also remove PawnIO (`-RemovePawnIO`; shared with

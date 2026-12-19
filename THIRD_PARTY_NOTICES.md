@@ -95,6 +95,13 @@ OpenRGB GigabyteRGBFusion2USBController, revision c1274327, by jackun and megadj
 under GPL-2.0-or-later. The adapted module and protocol retain that SPDX license.
 See docs/GIGABYTE_FUSION2_USB.md for provenance, behavior and qualification limits.
 
+## ASUS Aura USB module
+
+modules/asus-aura-usb and src/protocol/AsusAuraUsbProtocol.* adapt OpenRGB
+AsusAuraUSBController, revision c1274327, by Martin Hartl (inlart), under
+GPL-2.0-or-later. The adapted module and protocol retain that SPDX license.
+See docs/ASUS_AURA_USB_PROTOCOL.md for provenance, behavior and qualification limits.
+
 ## MSI Mystic Light 185-byte module
 
 modules/msi-mystic185 and src/protocol/MsiMystic185Protocol.* adapt OpenRGB
