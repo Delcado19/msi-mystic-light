@@ -1,6 +1,7 @@
 # HP Omen 30L module
 
 First independent module (2026-10-30). Status: built and tested with fake transports; never run on an HP Omen.
+Behind the untested-hardware opt-in with two warnings (owner decision 2026-12-19).
 
 ## Sources
 

@@ -50,7 +50,7 @@ Status per device profile (generated from the `hardwareStatus` field of each pro
 | ASRock motherboards with Polychrome USB controller 01A2 (`asrock-polychrome-01a2`, opt-in) | `asrock.polychrome-usb` | not-tested | opt-in |
 | 5 profiles, e.g. ASUS motherboards with Aura USB controller 18F3 (`asus-aura-18f3`, opt-in) | `asus.aura-usb` | not-tested | opt-in |
 | 459 profiles, e.g. Gigabyte A520 AORUS ELITE (`gigabyte-a520-aorus-elite`, opt-in) | `gigabyte.fusion2-usb` | not-tested | opt-in |
-| HP Omen 30L (hardware unverified) (`hp-omen-30l`) | `hp.omen30l` | not-tested | no owner of the PC |
+| HP Omen 30L (hardware unverified) (`hp-omen-30l`, opt-in) | `hp.omen30l` | not-tested | opt-in; no owner of the PC |
 | RoccatKone (`kone-2e2c`) | `lighting.peripherals` | not-tested |  |
 | RoccatVulcan (`vulcan-3098`) | `lighting.peripherals` | not-tested | other Vulcan PID; owner has 307A |
 | 75 profiles, e.g. MSI B840 GAMING PLUS WIFI (MS-7E57) (`msi-b840-gaming-plus-wifi`, opt-in) | `msi.gen1` | not-tested | opt-in, same protocol as MS-7E62 |

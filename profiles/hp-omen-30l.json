@@ -3,7 +3,8 @@
   "id": "hp.omen30l",
   "driverId": "hp.omen30l",
   "name": "HP Omen 30L (hardware unverified)",
-  "hardwareStatus": {"status": "not-tested", "evidence": "no owner of the PC"},
+  "hardwareStatus": {"status": "not-tested", "evidence": "opt-in; no owner of the PC"},
+  "untested": true,
   "match": {
     "vendorId": 4156,
     "productId": 34045

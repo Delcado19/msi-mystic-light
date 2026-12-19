@@ -41,6 +41,7 @@ commit "docs: CONTINUE.md rewritten" of 2026-12-07).
 - No firmware flash, no hardware writes and no trial writes to identify a controller without a GO.
 - Only boards that play our effects live are in scope (2026-12-02). Untested hardware ships behind
   File > Untested hardware... with two separate warnings and a no-liability text (2026-12-03, second warning 2026-12-19).
+  Exception (2026-12-19): the untested Roccat variants Vulcan `3098` and Kone `2E2C` stay without the warning.
 - Official vendor software is first-hand: it outranks OpenRGB and SignalRGB (2026-12-19). It is analysed statically
   only; no vendor file, data, key or decompiled code goes into the repository.
 - Platform-specific code goes behind interfaces (CLAUDE.md, AGENTS.md; 2026-12-07).
@@ -76,7 +77,7 @@ change the profile, never this table):
 | ASRock motherboards with Polychrome USB controller 01A2 (`asrock-polychrome-01a2`, opt-in) | `asrock.polychrome-usb` | not-tested | opt-in |
 | 5 profiles, e.g. ASUS motherboards with Aura USB controller 18F3 (`asus-aura-18f3`, opt-in) | `asus.aura-usb` | not-tested | opt-in |
 | 459 profiles, e.g. Gigabyte A520 AORUS ELITE (`gigabyte-a520-aorus-elite`, opt-in) | `gigabyte.fusion2-usb` | not-tested | opt-in |
-| HP Omen 30L (hardware unverified) (`hp-omen-30l`) | `hp.omen30l` | not-tested | no owner of the PC |
+| HP Omen 30L (hardware unverified) (`hp-omen-30l`, opt-in) | `hp.omen30l` | not-tested | opt-in; no owner of the PC |
 | RoccatKone (`kone-2e2c`) | `lighting.peripherals` | not-tested |  |
 | RoccatVulcan (`vulcan-3098`) | `lighting.peripherals` | not-tested | other Vulcan PID; owner has 307A |
 | 75 profiles, e.g. MSI B840 GAMING PLUS WIFI (MS-7E57) (`msi-b840-gaming-plus-wifi`, opt-in) | `msi.gen1` | not-tested | opt-in, same protocol as MS-7E62 |
@@ -137,7 +138,6 @@ Other hardware checks (no profile of their own):
 
 - GPU setting without restart; fitted view including source frames; service stream without the temp-file round trip.
 - New package with the boards of 2026-12-19.
-- HP Omen 30L: never run on hardware, but not behind the untested-hardware opt-in like the other untested boards.
 - SMBus/Super-I/O boards, older ASRock boards included (bus shared with RAM SPD). MSI 112/162 families stay out (no live
   per-LED output).
 - CodeRabbit review of the commits after 372efed.
