@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "gigabyte.x570-aorus-ultra",
   "driverId": "gigabyte.fusion2-usb",
-  "name": "X570 AORUS ULTRA (hardware unverified)",
+  "name": "Gigabyte X570 AORUS ULTRA",
   "hardwareStatus": {"status": "not-tested", "evidence": "opt-in"},
   "untested": true,
   "match": {

@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "id": "gigabyte.b650m-c-v2",
+  "driverId": "gigabyte.fusion2-usb",
+  "name": "Gigabyte B650M C V2",
+  "hardwareStatus": {
+    "status": "not-tested",
+    "evidence": "opt-in"
+  },
+  "untested": true,
+  "match": {
+    "vendorId": 1165,
+    "productId": 22274,
+    "usagePage": 65417,
+    "usage": 204,
+    "boardManufacturer": "Gigabyte Technology Co., Ltd.",
+    "boardModel": "B650M C V2"
+  },
+  "channels": [
+    {
+      "id": "Header1",
+      "label": "D_LED",
+      "kind": "argb-5v",
+      "maxLeds": 120,
+      "direct": true,
+      "nativeModes": [],
+      "address": {
+        "zone": 5,
+        "command": 88
+      }
+    }
+  ]
+}

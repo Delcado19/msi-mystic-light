@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "gigabyte.x870e-aorus-pro-ice",
   "driverId": "gigabyte.fusion2-usb",
-  "name": "X870E AORUS PRO ICE (hardware unverified)",
+  "name": "Gigabyte X870E AORUS PRO ICE",
   "hardwareStatus": {"status": "not-tested", "evidence": "opt-in"},
   "untested": true,
   "match": {

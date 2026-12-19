@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "id": "gigabyte.z590i-vision-d",
+  "driverId": "gigabyte.fusion2-usb",
+  "name": "Gigabyte Z590I VISION D",
+  "hardwareStatus": {
+    "status": "not-tested",
+    "evidence": "opt-in"
+  },
+  "untested": true,
+  "match": {
+    "vendorId": 1165,
+    "productId": 22274,
+    "usagePage": 65417,
+    "usage": 204,
+    "boardManufacturer": "Gigabyte Technology Co., Ltd.",
+    "boardModel": "Z590I VISION D"
+  },
+  "channels": [
+    {
+      "id": "Header1",
+      "label": "D_LED",
+      "kind": "argb-5v",
+      "maxLeds": 120,
+      "direct": true,
+      "nativeModes": [],
+      "address": {
+        "zone": 5,
+        "command": 88
+      }
+    }
+  ]
+}

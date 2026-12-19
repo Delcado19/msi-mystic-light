@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "id": "gigabyte.a620i-ax-5711",
+  "driverId": "gigabyte.fusion2-usb",
+  "name": "Gigabyte A620I AX (5711)",
+  "hardwareStatus": {
+    "status": "not-tested",
+    "evidence": "opt-in"
+  },
+  "untested": true,
+  "match": {
+    "vendorId": 1165,
+    "productId": 22289,
+    "usagePage": 65417,
+    "usage": 204,
+    "boardManufacturer": "Gigabyte Technology Co., Ltd.",
+    "boardModel": "A620I AX"
+  },
+  "channels": [
+    {
+      "id": "Header1",
+      "label": "ARGB_V2_1",
+      "kind": "argb-5v",
+      "maxLeds": 120,
+      "direct": true,
+      "nativeModes": [],
+      "address": {
+        "zone": 5,
+        "command": 88
+      }
+    }
+  ]
+}

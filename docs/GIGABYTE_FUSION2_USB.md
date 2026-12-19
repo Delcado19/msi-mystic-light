@@ -4,8 +4,8 @@ Module `gigabyte.fusion2-usb` built and merged (2026-12-04), shipped behind the 
 
 | Item | Status |
 |---|---|
-| 16 boards (table below), ARGB direct, 120 LEDs per channel | built, never run on hardware |
-| Third ARGB header of X870E AORUS PRO ICE and Z890 GAMING X WIFI7 | not built (command 62, calibration from CC61) |
+| 445 board/controller pairs (`profiles/gigabyte-*.json`), ARGB direct, 120 LEDs per channel | built, never run on hardware |
+| Third and fourth ARGB header of the 129 IT5711 boards that have them | not built (commands 62/63, calibration from CC61) |
 | Color order follows OpenRGB `SetStripColors` (its lookup labels BRG/GBR are swapped) | tested in software only |
 | Interface number; whether firmware capacity covers 120 LEDs; analog brightness | unknown |
 | Native modes, onboard/12 V zones, Gen2 count discovery, persistence | excluded (owner) |
@@ -25,9 +25,9 @@ Read-only local sources, without executing plugins or opening devices:
   Lenovo/ASRock/HP/MSI modules, tests and profiles.
 
 OpenRGB controller logic is GPL-2.0-or-later (jackun, megadjc); its device
-table is GPL-2.0-only (chrism, megadjc). Profile data is independently written
-from the factual board names, zone indexes and command IDs cited below; no
-device-table code is copied. SignalRGB has no established redistribution license.
+table is GPL-2.0-only (chrism, megadjc). The 16 profiles in the
+two tables below are written by hand from the cited facts; the other 429 (names, product IDs,
+zones, labels) are generated from that device table (`THIRD_PARTY_NOTICES.md`). SignalRGB has no established redistribution license.
 
 ## Identity and topology
 
@@ -88,10 +88,27 @@ means the board is never matched. Line = O/Devices.cpp:
 | 5711 | X870E AORUS PRO ICE | 6721 | 5, 6 (header 3 omitted) |
 | 5711 | Z890 GAMING X WIFI7 | 7052 | 5, 6 (header 3 omitted) |
 
-Named in SignalRGB but left out: B760I AORUS PRO and B760I AORUS PRO DDR4 (one
-shared header in OpenRGB, two in SignalRGB), Z790 AORUS MASTER (two controllers),
-X570S I AORUS PRO AX, Z390 AORUS PRO-CF and Z390 AORUS MASTER-CF (OpenRGB spells
-the model differently).
+### Boards stated by OpenRGB and Gigabyte's own software (owner decision 2026-12-19)
+
+Gigabyte Control Center 26.11.19.01 (`rgbcfg.xml` and `RgbMotherboard.dll`, static analysis) counts as second source.
+Its board table has no names, only a chipset number and an LED ID. OpenRGB's `layout_id` is the same LED ID next to the
+board name; with the chipset from the name it leads to Gigabyte's layout and its ARGB headers. 429 profiles were added
+this way; the profiles are the board list. Gigabyte's code also uses the four product IDs, FF89/CC and commands 58/59.
+
+Conditions per board name and product ID: every OpenRGB entry has the same number of ARGB headers as every layout
+Gigabyte could load (normal, Windows 11 Dynamic Lighting, overrides by board name), header numbers agree where Gigabyte
+states them, all entries agree with each other, and no entry belongs to a second controller. Limits: the pair name/LED ID comes from
+OpenRGB alone, and OpenRGB may have taken its layouts from Gigabyte's table, so the two may not be independent.
+
+Left out:
+
+- two controllers (device_num 1 exists): Z790 AORUS MASTER and the other AORUS MASTER X / XTREME boards;
+- same name and controller with different headers: A620M DS3H/H/S2H/GAMING X (AX), B650M DS3H/K/GAMING X AX (5702 only);
+- different header count: B650M D2HP, B650E AORUS STEALTH ICE, B840M H, X570 AORUS MASTER, X570 AORUS XTREME;
+- LED ID not in Gigabyte's table for that chipset: among others most Z390, Z490 and TRX40 boards.
+
+B760I AORUS PRO (DDR4) has one header in OpenRGB and Gigabyte's table, two in SignalRGB; one is built.
+Named in SignalRGB but spelled differently in OpenRGB, left out: X570S I AORUS PRO AX, Z390 AORUS PRO-CF, Z390 AORUS MASTER-CF.
 
 Profiles must require a manufacturer
 and exact board model. The manufacturer selector is
@@ -113,7 +130,7 @@ the existing explicit endpoint selection resolves multiple matches.
 
 ## Approved implementation boundary
 
-Owner continuation decision: only the boards above, ARGB headers only,
+Owner continuation decision: only the boards with a profile, ARGB headers only,
 software/direct output, **120 LEDs per channel** (the smaller source bound;
 this limit does not constitute hardware qualification). No native modes,
 onboard/12 V output, count configuration, effect-record resets, beat,
@@ -143,8 +160,7 @@ Unknown; this implementation must not promise otherwise. Unknown firmware
 state left by other software (including beat/LampArray/persistence) is not
 changed by this narrow driver.
 
-The remaining OpenRGB board table is a research inventory, not an automatic
-profile allowlist. Same model strings can have different layouts, device_num
+Boards outside the profiles are not driven. Same model strings can have different layouts, device_num
 or USB generations (e.g. A620M DS3H and B650M DS3H). Multi-controller boards
 need CC60 device_num qualification; never select the first endpoint blindly.
 IT5711 onboard LED10/11 counts depend on firmware ID/revision and layout ID

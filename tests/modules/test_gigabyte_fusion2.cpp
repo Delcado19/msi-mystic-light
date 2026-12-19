@@ -14,7 +14,7 @@ const std::array<Board, 16> boards{{
     {0x5702, "H610M D3H DDR4", "gigabyte-h610m-d3h-ddr4.json", 5},
     {0x5711, "B860I AORUS PRO ICE", "gigabyte-b860i-aorus-pro-ice.json", 5},
     {0x8950, "H810M H", "gigabyte-h810m-h.json", 2},
-    // Exact model and ARGB commands stated by both OpenRGB and SignalRGB.
+    // Exact model and ARGB commands stated by both OpenRGB and SignalRGB. everyShippedBoard covers all others.
     {0x5702, "B550 AORUS ELITE", "gigabyte-b550-aorus-elite.json", 5},
     {0x5702, "B550 AORUS PRO", "gigabyte-b550-aorus-pro.json", 5},
     {0x5702, "B550M AORUS PRO", "gigabyte-b550m-aorus-pro.json", 5},
@@ -136,6 +136,31 @@ private slots:
             const auto before = hid.operations.size(); driver.reset(); QCOMPARE(hid.operations.size(), before);
         }
     }
+    void everyShippedBoard()
+    {
+        // Counts as qualified on 2026-12-19 (docs/GIGABYTE_FUSION2_USB.md): controller -> boards with one and two headers.
+        const QMap<int, std::pair<int, int>> expected{{0x5702, {73, 200}}, {0x5711, {1, 150}}, {0x8297, {1, 6}}, {0x8950, {1, 13}}};
+        QMap<int, std::pair<int, int>> counts; QSet<QString> ids, matches;
+        for (const auto& file : QDir(PROFILE_DIRECTORY).entryInfoList({"gigabyte-*.json"})) {
+            const auto data = DeviceProfile::load(file.filePath());
+            if (data.driverId != "gigabyte.fusion2-usb") continue;
+            const auto name = file.fileName();
+            QString error; QVERIFY2(modules_.acceptsProfile(data, &error), qPrintable(name + error));
+            const auto model = data.match["boardModel"].toString(); const int pid = data.match["productId"].toInt();
+            QVERIFY2(data.untested && data.name.startsWith("Gigabyte " + model), qPrintable(name));
+            // Two profiles for one board and controller would make the assignment ambiguous.
+            const auto key = model.toLower() + QString::number(pid);
+            QVERIFY2(!ids.contains(data.id) && !matches.contains(key), qPrintable(name)); ids.insert(data.id); matches.insert(key);
+            QCOMPARE(data.channels[0].address["command"].toInt(), 0x58); // A single header is always the first one.
+            ++(data.channels.size() == 1 ? counts[pid].first : counts[pid].second);
+            // Boards with two controllers need the controller number first; these names must not slip in.
+            for (const auto* two : {"Z790 AORUS MASTER", "Z790 AORUS MASTER X", "Z690 AORUS XTREME", "X670E AORUS XTREME"})
+                QVERIFY2(model != two, qPrintable(name));
+        }
+        QCOMPARE(counts, expected);
+        for (const auto* file : {"gigabyte-b550i-aorus-pro-ax.json", "gigabyte-b760i-aorus-pro.json", "gigabyte-b760i-aorus-pro-ddr4.json"})
+            QCOMPARE(DeviceProfile::load(QDir(PROFILE_DIRECTORY).filePath(file)).channels.size(), 1);
+    }
     void strictProfileValidation()
     {
         const auto good = profile(); QString error;
@@ -152,14 +177,12 @@ private slots:
             }
         }
         bad = good; bad.match["boardManufacturer"] = "Gigabyte"; QVERIFY(reject(bad));
-        bad = good; bad.match["boardModel"] = "unknown board"; QVERIFY(reject(bad));
+        for (const QJsonValue model : {QJsonValue(" "), QJsonValue(7)}) { bad = good; bad.match["boardModel"] = model; QVERIFY(reject(bad)); }
         bad = good; bad.match["boardModle"] = "typo"; QVERIFY(reject(bad));
         bad = good; bad.match["interfaceNumber"] = 0; QVERIFY(reject(bad));
         bad = good; bad.match["transport"] = "pawnio"; QVERIFY(reject(bad));
         bad = good; bad.match["vendorId"] = 0x0414; bad.match["productId"] = 0xa100; QVERIFY(reject(bad));
-        bad = good; bad.match["productId"] = 0x5702; QVERIFY(reject(bad)); // Known PID, wrong board pair.
-        // Both sources state one ARGB header for this board; a second one must not be driven.
-        bad = profile(); bad.match["productId"] = 0x5702; bad.match["boardModel"] = "B550I AORUS PRO AX"; QVERIFY(reject(bad));
+        bad = good; bad.match["productId"] = 0x8950; QVERIFY(reject(bad)); // Other effect zones on this controller.
         bad = good; bad.channels.clear(); QVERIFY(reject(bad));
         bad = good; bad.channels.append(good.channels[0]); QVERIFY(reject(bad));
         bad = good; bad.channels[1].id = bad.channels[0].id; QVERIFY(reject(bad));

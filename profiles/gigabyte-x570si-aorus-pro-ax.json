@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "id": "gigabyte.x570si-aorus-pro-ax",
+  "driverId": "gigabyte.fusion2-usb",
+  "name": "Gigabyte X570SI AORUS PRO AX",
+  "hardwareStatus": {
+    "status": "not-tested",
+    "evidence": "opt-in"
+  },
+  "untested": true,
+  "match": {
+    "vendorId": 1165,
+    "productId": 22274,
+    "usagePage": 65417,
+    "usage": 204,
+    "boardManufacturer": "Gigabyte Technology Co., Ltd.",
+    "boardModel": "X570SI AORUS PRO AX"
+  },
+  "channels": [
+    {
+      "id": "Header1",
+      "label": "D_LED",
+      "kind": "argb-5v",
+      "maxLeds": 120,
+      "direct": true,
+      "nativeModes": [],
+      "address": {
+        "zone": 5,
+        "command": 88
+      }
+    }
+  ]
+}

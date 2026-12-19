@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "gigabyte.b860i-aorus-pro-ice",
   "driverId": "gigabyte.fusion2-usb",
-  "name": "B860I AORUS PRO ICE (hardware unverified)",
+  "name": "Gigabyte B860I AORUS PRO ICE",
   "hardwareStatus": {"status": "not-tested", "evidence": "opt-in"},
   "untested": true,
   "match": {

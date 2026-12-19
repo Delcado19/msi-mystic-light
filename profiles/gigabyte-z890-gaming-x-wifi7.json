@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "gigabyte.z890-gaming-x-wifi7",
   "driverId": "gigabyte.fusion2-usb",
-  "name": "Z890 GAMING X WIFI7 (hardware unverified)",
+  "name": "Gigabyte Z890 GAMING X WIFI7",
   "hardwareStatus": {"status": "not-tested", "evidence": "opt-in"},
   "untested": true,
   "match": {

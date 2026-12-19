@@ -9,7 +9,7 @@ Driver plugins, device profiles and component definitions. Per-device test statu
 | `msi.gen1` | `msi_gen1_module.dll` | MSI 800-series boards (MS-7E62 + 75 opt-in) | 75 profiles opt-in |
 | `lighting.peripherals` (API 3) | `peripherals_module.dll` | Roccat Vulcan 100/120, Kone Aimo; Razer Basilisk V3; SteelSeries Apex 3; AJAZZ AK35I V4 (experimental setting) | |
 | `lighting.auxiliary` | `auxiliary_module.dll` | MSI I/O shield, RTX 5080 AERO OC (NVAPI), XPG RAM (PawnIO), AOC AGON3 (WinUSB) | AGON3: one color over USB (R78) |
-| `gigabyte.fusion2-usb` | `gigabyte_fusion2_module.dll` | 16 Gigabyte Fusion2 USB boards (opt-in) | `GIGABYTE_FUSION2_USB.md` |
+| `gigabyte.fusion2-usb` | `gigabyte_fusion2_module.dll` | 445 Gigabyte Fusion2 USB board profiles (opt-in) | `GIGABYTE_FUSION2_USB.md` |
 | `asus.aura-usb` | `asus_aura_usb_module.dll` | ASUS boards with five Aura USB controllers, ARGB headers (opt-in) | `ASUS_AURA_USB_PROTOCOL.md` |
 | `msi.mystic185` | `msi_mystic185_module.dll` | Older MSI boards, 69 USB product IDs (opt-in) | `MSI_MYSTIC_185_PROTOCOL.md` |
 | `hp.omen30l` | `hp_omen_module.dll` | HP Omen 30L, HID `103C:84FD`, 7 single-color zones | `HP_OMEN_MIGRATION.md` |

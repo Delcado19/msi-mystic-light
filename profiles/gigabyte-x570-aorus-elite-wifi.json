@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "gigabyte.x570-aorus-elite-wifi",
   "driverId": "gigabyte.fusion2-usb",
-  "name": "X570 AORUS ELITE WIFI (hardware unverified)",
+  "name": "Gigabyte X570 AORUS ELITE WIFI",
   "hardwareStatus": {"status": "not-tested", "evidence": "opt-in"},
   "untested": true,
   "match": {

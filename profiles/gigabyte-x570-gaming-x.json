@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "gigabyte.x570-gaming-x",
   "driverId": "gigabyte.fusion2-usb",
-  "name": "X570 GAMING X (hardware unverified)",
+  "name": "Gigabyte X570 GAMING X",
   "hardwareStatus": {"status": "not-tested", "evidence": "opt-in"},
   "untested": true,
   "match": {

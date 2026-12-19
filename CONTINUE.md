@@ -14,13 +14,13 @@ commit "docs: CONTINUE.md rewritten" of 2026-12-07).
 
 ## Next
 
-1. Planned A: 12 more Gigabyte Fusion2 boards built 2026-12-19 (exact model in OpenRGB and SignalRGB, opt-in, never run
-   on hardware; not in a package yet). About 350 further Gigabyte boards are named by OpenRGB only: owner to decide.
+1. Planned A: 441 more Gigabyte Fusion2 profiles built 2026-12-19, 445 in total (second source SignalRGB or Gigabyte
+   Control Center, owner decision; opt-in, never run on hardware; not in a package yet). Open: third/fourth ARGB header.
 2. Boards common to both sources (owner request 2026-12-19): `docs/hardware-inventory/shared-boards.csv`. Built with
    the owner's GO: `msi.mystic185`, 69 older MSI product IDs (`docs/MSI_MYSTIC_185_PROTOCOL.md`), opt-in with two
    warnings, never run on hardware, not in a package yet. Also with a GO: `asus.aura-usb`, every ASUS board with one of
    five Aura USB controllers (`docs/ASUS_AURA_USB_PROTOCOL.md`), ARGB headers only, same limits. Open there: Gen2-off
-   command (persistence unknown). Gigabyte Control Center's `rgbcfg.xml` lists boards by numeric ID only, not mapped yet.
+   command (persistence unknown).
 3. Then the owner picks from "Waiting for a GO or a decision".
 
 ## Rules (owner)
@@ -64,7 +64,7 @@ change the profile, never this table):
 | AJAZZ AK35I V4 (`ajazz-ak35i-v4`) | `lighting.peripherals` | owner-confirmed | over the cable, R44 and 2026-12-07 |
 | MSI MPG B850 EDGE TI WIFI (MS-7E62) (`msi-mpg-b850-edge-ti-wifi`) | `msi.gen1` | owner-confirmed | JARGB headers and IO shield, daily use |
 | 5 profiles, e.g. ASUS motherboards with Aura USB controller 18F3 (`asus-aura-18f3`, opt-in) | `asus.aura-usb` | not-tested | opt-in |
-| 16 profiles, e.g. B550 AORUS ELITE (hardware unverified) (`gigabyte-b550-aorus-elite`, opt-in) | `gigabyte.fusion2-usb` | not-tested | opt-in |
+| 445 profiles, e.g. Gigabyte A520 AORUS ELITE (`gigabyte-a520-aorus-elite`, opt-in) | `gigabyte.fusion2-usb` | not-tested | opt-in |
 | HP Omen 30L (hardware unverified) (`hp-omen-30l`) | `hp.omen30l` | not-tested | no owner of the PC |
 | RoccatKone (`kone-2e2c`) | `lighting.peripherals` | not-tested |  |
 | RoccatVulcan (`vulcan-3098`) | `lighting.peripherals` | not-tested | other Vulcan PID; owner has 307A |

@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "gigabyte.h810m-h",
   "driverId": "gigabyte.fusion2-usb",
-  "name": "H810M H (hardware unverified)",
+  "name": "Gigabyte H810M H",
   "hardwareStatus": {"status": "not-tested", "evidence": "opt-in"},
   "untested": true,
   "match": {

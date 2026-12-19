@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "gigabyte.b550i-aorus-pro-ax",
   "driverId": "gigabyte.fusion2-usb",
-  "name": "B550I AORUS PRO AX (hardware unverified)",
+  "name": "Gigabyte B550I AORUS PRO AX",
   "hardwareStatus": {"status": "not-tested", "evidence": "opt-in"},
   "untested": true,
   "match": {

@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "gigabyte.h610m-d3h-ddr4",
   "driverId": "gigabyte.fusion2-usb",
-  "name": "H610M D3H DDR4 (hardware unverified)",
+  "name": "Gigabyte H610M D3H DDR4",
   "hardwareStatus": {"status": "not-tested", "evidence": "opt-in"},
   "untested": true,
   "match": {

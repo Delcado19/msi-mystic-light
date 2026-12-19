@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "id": "gigabyte.b560m-power",
+  "driverId": "gigabyte.fusion2-usb",
+  "name": "Gigabyte B560M POWER",
+  "hardwareStatus": {
+    "status": "not-tested",
+    "evidence": "opt-in"
+  },
+  "untested": true,
+  "match": {
+    "vendorId": 1165,
+    "productId": 22274,
+    "usagePage": 65417,
+    "usage": 204,
+    "boardManufacturer": "Gigabyte Technology Co., Ltd.",
+    "boardModel": "B560M POWER"
+  },
+  "channels": [
+    {
+      "id": "Header1",
+      "label": "D_LED",
+      "kind": "argb-5v",
+      "maxLeds": 120,
+      "direct": true,
+      "nativeModes": [],
+      "address": {
+        "zone": 5,
+        "command": 88
+      }
+    }
+  ]
+}

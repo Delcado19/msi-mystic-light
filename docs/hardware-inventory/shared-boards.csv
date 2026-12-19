@@ -9,8 +9,8 @@ ASUS,any board with this controller,0B05:1939,Aura mainboard,implemented,asus.au
 ASUS,any board with this controller,0B05:19AF,Aura mainboard,implemented,asus.aura-usb: ARGB headers; boards reporting 4 or more ARGB channels are refused
 ASUS,any board with this controller,0B05:1AA6,Aura mainboard,implemented,asus.aura-usb: ARGB headers; boards reporting 4 or more ARGB channels are refused
 ASUS,any board with this controller,0B05:1BED,Aura mainboard,implemented,asus.aura-usb: ARGB headers; boards reporting 4 or more ARGB channels are refused
-Gigabyte,B760I AORUS PRO,048D:5702,Fusion2 USB,excluded,"one shared ARGB header in OpenRGB, two in SignalRGB"
-Gigabyte,B760I AORUS PRO DDR4,048D:5702,Fusion2 USB,excluded,"one shared ARGB header in OpenRGB, two in SignalRGB"
+Gigabyte,B760I AORUS PRO,048D:5702,Fusion2 USB,implemented,profiles/gigabyte-b760i-aorus-pro.json
+Gigabyte,B760I AORUS PRO DDR4,048D:5702,Fusion2 USB,implemented,profiles/gigabyte-b760i-aorus-pro-ddr4.json
 Gigabyte,Z790 AORUS MASTER,048D:5702,Fusion2 USB,excluded,two controllers on one board
 Gigabyte,B550 AORUS ELITE,048D:5702,Fusion2 USB,implemented,profiles/gigabyte-b550-aorus-elite.json
 Gigabyte,B550 AORUS PRO,048D:5702,Fusion2 USB,implemented,profiles/gigabyte-b550-aorus-pro.json

@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "gigabyte.b760m-aorus-elite-ax",
   "driverId": "gigabyte.fusion2-usb",
-  "name": "B760M AORUS ELITE AX (hardware unverified)",
+  "name": "Gigabyte B760M AORUS ELITE AX",
   "hardwareStatus": {"status": "not-tested", "evidence": "opt-in"},
   "untested": true,
   "match": {

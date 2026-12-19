@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 1,
+  "id": "gigabyte.b550m-aorus-pro-ax",
+  "driverId": "gigabyte.fusion2-usb",
+  "name": "Gigabyte B550M AORUS PRO AX",
+  "hardwareStatus": {
+    "status": "not-tested",
+    "evidence": "opt-in"
+  },
+  "untested": true,
+  "match": {
+    "vendorId": 1165,
+    "productId": 22274,
+    "usagePage": 65417,
+    "usage": 204,
+    "boardManufacturer": "Gigabyte Technology Co., Ltd.",
+    "boardModel": "B550M AORUS PRO AX"
+  },
+  "channels": [
+    {
+      "id": "Header1",
+      "label": "D_LED1",
+      "kind": "argb-5v",
+      "maxLeds": 120,
+      "direct": true,
+      "nativeModes": [],
+      "address": {
+        "zone": 5,
+        "command": 88
+      }
+    },
+    {
+      "id": "Header2",
+      "label": "D_LED2",
+      "kind": "argb-5v",
+      "maxLeds": 120,
+      "direct": true,
+      "nativeModes": [],
+      "address": {
+        "zone": 6,
+        "command": 89
+      }
+    }
+  ]
+}

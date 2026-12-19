@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "gigabyte.z690-aorus-master",
   "driverId": "gigabyte.fusion2-usb",
-  "name": "Z690 AORUS MASTER (hardware unverified)",
+  "name": "Gigabyte Z690 AORUS MASTER",
   "hardwareStatus": {"status": "not-tested", "evidence": "opt-in"},
   "untested": true,
   "match": {

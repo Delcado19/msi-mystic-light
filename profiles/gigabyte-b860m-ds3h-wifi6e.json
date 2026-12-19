@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 1,
+  "id": "gigabyte.b860m-ds3h-wifi6e",
+  "driverId": "gigabyte.fusion2-usb",
+  "name": "Gigabyte B860M DS3H WIFI6E",
+  "hardwareStatus": {
+    "status": "not-tested",
+    "evidence": "opt-in"
+  },
+  "untested": true,
+  "match": {
+    "vendorId": 1165,
+    "productId": 22289,
+    "usagePage": 65417,
+    "usage": 204,
+    "boardManufacturer": "Gigabyte Technology Co., Ltd.",
+    "boardModel": "B860M DS3H WIFI6E"
+  },
+  "channels": [
+    {
+      "id": "Header1",
+      "label": "ARGB_V2_1",
+      "kind": "argb-5v",
+      "maxLeds": 120,
+      "direct": true,
+      "nativeModes": [],
+      "address": {
+        "zone": 5,
+        "command": 88
+      }
+    },
+    {
+      "id": "Header2",
+      "label": "ARGB_V2_2",
+      "kind": "argb-5v",
+      "maxLeds": 120,
+      "direct": true,
+      "nativeModes": [],
+      "address": {
+        "zone": 6,
+        "command": 89
+      }
+    }
+  ]
+}

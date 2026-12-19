@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "id": "gigabyte.h810m-d2hx-si-gen5",
+  "driverId": "gigabyte.fusion2-usb",
+  "name": "Gigabyte H810M D2HX SI GEN5",
+  "hardwareStatus": {
+    "status": "not-tested",
+    "evidence": "opt-in"
+  },
+  "untested": true,
+  "match": {
+    "vendorId": 1165,
+    "productId": 35152,
+    "usagePage": 65417,
+    "usage": 204,
+    "boardManufacturer": "Gigabyte Technology Co., Ltd.",
+    "boardModel": "H810M D2HX SI GEN5"
+  },
+  "channels": [
+    {
+      "id": "Header1",
+      "label": "ARGB_V2_1",
+      "kind": "argb-5v",
+      "maxLeds": 120,
+      "direct": true,
+      "nativeModes": [],
+      "address": {
+        "zone": 2,
+        "command": 88
+      }
+    }
+  ]
+}
