@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "msi.mystic185-7d08",
+  "driverId": "msi.mystic185",
+  "name": "MSI MS-7D08 boards, e.g. MAG Z590 TOMAHAWK",
+  "hardwareStatus": {"status": "not-tested", "evidence": "opt-in"},
+  "untested": true,
+  "match": {
+    "vendorId": 5218,
+    "productId": 32008,
+    "usagePage": 1,
+    "usage": 0,
+    "boardManufacturer": "Micro-Star International Co., Ltd."
+  },
+  "channels": [
+    {"id": "JRAINBOW1", "label": "JRAINBOW1", "kind": "argb-5v", "maxLeds": 120, "direct": true, "nativeModes": [], "address": {"header": 0}},
+    {"id": "JRAINBOW2", "label": "JRAINBOW2", "kind": "argb-5v", "maxLeds": 120, "direct": true, "nativeModes": [], "address": {"header": 1}}
+  ]
+}

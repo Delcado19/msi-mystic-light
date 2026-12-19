@@ -94,3 +94,11 @@ modules/gigabyte-fusion2 and src/protocol/GigabyteFusion2Protocol.* adapt
 OpenRGB GigabyteRGBFusion2USBController, revision c1274327, by jackun and megadjc,
 under GPL-2.0-or-later. The adapted module and protocol retain that SPDX license.
 See docs/GIGABYTE_FUSION2_USB.md for provenance, behavior and qualification limits.
+
+## MSI Mystic Light 185-byte module
+
+modules/msi-mystic185 and src/protocol/MsiMystic185Protocol.* adapt OpenRGB
+MSIMotherboard185Controller, revision c1274327, by T-bond and Adam Honse (direct
+mode after Aleksandr Garashchenko's mystic-why), under GPL-2.0-or-later. The
+adapted module and protocol retain that SPDX license.
+See docs/MSI_MYSTIC_185_PROTOCOL.md for provenance, behavior and qualification limits.

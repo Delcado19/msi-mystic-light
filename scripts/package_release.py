@@ -12,6 +12,7 @@ RUNTIME = (
     "modules/asrock_polychrome_module.dll",
     "modules/hp_omen_module.dll",
     "modules/gigabyte_fusion2_module.dll",
+    "modules/msi_mystic185_module.dll",
 )
 
 

@@ -22,7 +22,7 @@ A directory may contain several protocols; exact model comparison can change gro
 | P1 | LenovoMotherboardController | MOTHERBOARD | HID | lenovo.motherboard: removed 2026-12-02 (native zones only, out of scope) | 1 |
 | P1 | LianLiController | COOLER, LEDSTRIP, MONITOR | HID | not implemented | 11 |
 | P1 | MSIMonitorController | MONITOR | HID | not implemented | 1 |
-| P1 | MSIMotherboardController | MOTHERBOARD | HID | msi.gen1: 0x50/0x51 boards (MS-7E62 owner-confirmed, 75 opt-in untested); other generations not covered | 124 |
+| P1 | MSIMotherboardController | MOTHERBOARD | HID | msi.gen1: 0x50/0x51 boards (MS-7E62 owner-confirmed, 75 opt-in untested); msi.mystic185: 69 product IDs, ARGB direct, hardware unverified | 124 |
 | P1 | ViewSonicController | MONITOR | HID | not implemented | 3 |
 | P2 | A4TechController | KEYBOARD, MOUSE, MOUSEMAT | HID | not implemented | 6 |
 | P2 | AMBXController | ACCESSORY | manual review | not implemented | 1 |

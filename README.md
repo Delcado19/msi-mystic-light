@@ -52,6 +52,7 @@ Status per device profile (generated from the `hardwareStatus` field of each pro
 | RoccatKone (`kone-2e2c`) | `lighting.peripherals` | not-tested |  |
 | RoccatVulcan (`vulcan-3098`) | `lighting.peripherals` | not-tested | other Vulcan PID; owner has 307A |
 | 75 profiles, e.g. MSI B840 GAMING PLUS WIFI (MS-7E57) (`msi-b840-gaming-plus-wifi`, opt-in) | `msi.gen1` | not-tested | opt-in, same protocol as MS-7E62 |
+| 69 profiles, e.g. MSI MS-7C71 boards, e.g. MEG Z490 ACE (`mystic185-7c71`, opt-in) | `msi.mystic185` | not-tested | opt-in |
 <!-- hardware-status:end -->
 
 The ASRock Polychrome module exists, but its profile is not shipped (see below).
@@ -69,7 +70,7 @@ implemented and covered by software tests only.
 
 Profiles marked `"untested": true` were derived from other projects' data and never checked on
 real hardware. Lighting Studio does not detect such a device until you enable it in
-**File > Untested hardware...** and confirm a warning. An untested board receives data only once
+**File > Untested hardware...** and confirm two warnings. An untested board receives data only once
 you attach parts to it and output runs. An untested standalone device (mouse, keyboard, monitor) has
 no parts to attach: after the next hardware scan it is placed like a tested one and receives data.
 
@@ -152,6 +153,7 @@ Current state and open checks: [`CONTINUE.md`](CONTINUE.md). Every file in `docs
 - Protocols of built drivers: [`MB_800_HID_PROTOCOL`](docs/MB_800_HID_PROTOCOL.md) (MSI boards),
   [`JARGB2_TOPOLOGY_TEST`](docs/JARGB2_TOPOLOGY_TEST.md), [`AJAZZ_AK35I_V4_PROTOCOL`](docs/AJAZZ_AK35I_V4_PROTOCOL.md),
   [`AOC_AGON_LIGHTFX_PROTOCOL`](docs/AOC_AGON_LIGHTFX_PROTOCOL.md), [`GIGABYTE_FUSION2_USB`](docs/GIGABYTE_FUSION2_USB.md),
+  [`MSI_MYSTIC_185_PROTOCOL`](docs/MSI_MYSTIC_185_PROTOCOL.md),
   [`HP_OMEN_MIGRATION`](docs/HP_OMEN_MIGRATION.md).
 - [`docs/hardware-inventory/README.md`](docs/hardware-inventory/README.md) — generated OpenRGB/SignalRGB inventory (reference data).
 

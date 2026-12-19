@@ -25,7 +25,7 @@ QString profileModel(const DeviceProfile& profile)
 }
 QString profileCategory(const DeviceProfile& profile)
 {
-    return profile.match.contains("boardModel") ? QString("Motherboards") : QString("Controllers");
+    return profile.match.contains("boardModel") || profile.match.contains("boardManufacturer") ? QString("Motherboards") : QString("Controllers");
 }
 
 namespace {
@@ -96,6 +96,17 @@ UntestedHardwareDialog::UntestedHardwareDialog(const QVector<DeviceProfile>& pro
         box.setDefaultButton(QMessageBox::No); box.setEscapeButton(QMessageBox::Cancel);
         return box.exec()==QMessageBox::Yes;
     };
+    // Second question (owner 2026-12-19): permanent damage, kept apart from the general text so it is not overlooked.
+    confirmAgain=[this](const QStringList& names) {
+        QMessageBox box(QMessageBox::Critical,QString::fromUtf8("⚠️ SECOND WARNING"),
+            "This can permanently damage your hardware. Enable it anyway?",QMessageBox::Yes|QMessageBox::No|QMessageBox::Cancel,this);
+        box.setInformativeText("You are enabling:\n  "+names.join("\n  ")+"\n\n"
+            "Wrong data can leave a lighting controller broken for good. Other projects report that this has happened, "
+            "for example on MSI motherboards. Lighting Studio cannot repair it, and a restart or reinstall may not help.\n\n"
+            "Choose Yes only if you accept that risk for your own hardware.");
+        box.setDefaultButton(QMessageBox::No); box.setEscapeButton(QMessageBox::Cancel);
+        return box.exec()==QMessageBox::Yes;
+    };
 }
 
 void UntestedHardwareDialog::filter()
@@ -127,6 +138,6 @@ void UntestedHardwareDialog::accept()
     // Warn only about newly enabled devices; turning one off needs no confirmation.
     QStringList added;
     for(const auto& profile:profiles_) if(enabled().contains(profile.id) && !initial_.contains(profile.id)) added.append(profile.name);
-    if(!added.isEmpty() && !(confirm && confirm(added))) return;
+    if(!added.isEmpty() && !(confirm && confirm(added) && confirmAgain && confirmAgain(added))) return;
     QDialog::accept();
 }

@@ -1,0 +1,164 @@
+vendor,board,usb id,controller family,status,evidence
+ASRock,any board with this controller,26CE:01A2,Polychrome USB,excluded,no live output; writes persist
+ASUS,any board with this controller,0B05:1867,Aura addressable,undecided,no board named by both; sources apply a frame differently
+ASUS,any board with this controller,0B05:1872,Aura addressable,undecided,no board named by both; sources apply a frame differently
+ASUS,any board with this controller,0B05:18A3,Aura addressable,undecided,no board named by both; sources apply a frame differently
+ASUS,any board with this controller,0B05:18A5,Aura addressable,undecided,no board named by both; sources apply a frame differently
+ASUS,any board with this controller,0B05:18F3,Aura mainboard,undecided,board names only in SignalRGB; header count needs a read query
+ASUS,any board with this controller,0B05:1939,Aura mainboard,undecided,board names only in SignalRGB; header count needs a read query
+ASUS,any board with this controller,0B05:19AF,Aura mainboard,undecided,board names only in SignalRGB; header count needs a read query
+ASUS,any board with this controller,0B05:1AA6,Aura mainboard,undecided,board names only in SignalRGB; header count needs a read query
+ASUS,any board with this controller,0B05:1BED,Aura mainboard,undecided,board names only in SignalRGB; header count needs a read query
+Gigabyte,B760I AORUS PRO,048D:5702,Fusion2 USB,excluded,"one shared ARGB header in OpenRGB, two in SignalRGB"
+Gigabyte,B760I AORUS PRO DDR4,048D:5702,Fusion2 USB,excluded,"one shared ARGB header in OpenRGB, two in SignalRGB"
+Gigabyte,Z790 AORUS MASTER,048D:5702,Fusion2 USB,excluded,two controllers on one board
+Gigabyte,B550 AORUS ELITE,048D:5702,Fusion2 USB,implemented,profiles/gigabyte-b550-aorus-elite.json
+Gigabyte,B550 AORUS PRO,048D:5702,Fusion2 USB,implemented,profiles/gigabyte-b550-aorus-pro.json
+Gigabyte,B550I AORUS PRO AX,048D:5702,Fusion2 USB,implemented,profiles/gigabyte-b550i-aorus-pro-ax.json
+Gigabyte,B550M AORUS PRO,048D:5702,Fusion2 USB,implemented,profiles/gigabyte-b550m-aorus-pro.json
+Gigabyte,B760M AORUS ELITE AX,048D:5702,Fusion2 USB,implemented,profiles/gigabyte-b760m-aorus-elite-ax.json
+Gigabyte,X570 AORUS ELITE,048D:8297,Fusion2 USB,implemented,profiles/gigabyte-x570-aorus-elite.json
+Gigabyte,X570 AORUS ELITE WIFI,048D:8297,Fusion2 USB,implemented,profiles/gigabyte-x570-aorus-elite-wifi.json
+Gigabyte,X570 AORUS PRO WIFI,048D:8297,Fusion2 USB,implemented,profiles/gigabyte-x570-aorus-pro-wifi.json
+Gigabyte,X570 AORUS ULTRA,048D:8297,Fusion2 USB,implemented,profiles/gigabyte-x570-aorus-ultra.json
+Gigabyte,X870E AORUS PRO ICE,048D:5711,Fusion2 USB,implemented,profiles/gigabyte-x870e-aorus-pro-ice.json
+Gigabyte,Z690 AORUS MASTER,048D:5702,Fusion2 USB,implemented,profiles/gigabyte-z690-aorus-master.json
+Gigabyte,Z890 GAMING X WIFI7,048D:5711,Fusion2 USB,implemented,profiles/gigabyte-z890-gaming-x-wifi7.json
+MSI,B450 GAMING PRO CARBON (MS-7B85),1462:7B85,MSI 162,excluded,"one shared color per zone, no per-LED data"
+MSI,MAG Z390 TOMAHAWK (MS-7B18),1462:7B18,MSI 162,excluded,"one shared color per zone, no per-LED data"
+MSI,MPG B460 TRIDENT AS (MS-B926),1462:B926,MSI 162,excluded,"one shared color per zone, no per-LED data"
+MSI,MPG Z390 GAMING EDGE AC (MS-1720),1462:1720,MSI 162,excluded,"one shared color per zone, no per-LED data"
+MSI,MPG Z390 GAMING PRO CARBON (MS-7B17),1462:7B17,MSI 162,excluded,"one shared color per zone, no per-LED data"
+MSI,B450M BAZOOKA MAX WIFI (MS-7C87),1462:7C87,MSI 185,excluded,SignalRGB entry has no per-LED flag
+MSI,B460M PRO-VDH WIFI (MS-7C83),1462:7C83,MSI 185,excluded,OpenRGB disables live output
+MSI,CREATOR TRX40 (MS-7C59),1462:7C59,MSI 185,excluded,OpenRGB disables live output
+MSI,MAG X570 TOMAHAWK WIFI (MS-7C84),1462:7C84,MSI 185,excluded,OpenRGB drives whole zones only
+MSI,MAG X670E TOMAHAWK WIFI (MS-0076),1462:0076,MSI 185,excluded,"shared PID, not a board"
+MSI,MEG X570 ACE (MS-7C35),1462:7C35,MSI 185,excluded,OpenRGB drives whole zones only
+MSI,MEG X570 GODLIKE (MS-7C34),1462:7C34,MSI 185,excluded,OpenRGB drives whole zones only
+MSI,MEG Z790 ACE (MS-7D86),1462:7D86,MSI 185,excluded,SignalRGB entry has no per-LED flag
+MSI,MPG B460I GAMING EDGE (MS-7C86),1462:7C86,MSI 185,excluded,OpenRGB disables live output
+MSI,MPG B550 GAMING PLUS (MS-7C56),1462:7C56,MSI 185,excluded,OpenRGB requires controller firmware 6 or later; reading the version needs an output report
+MSI,MPG X570 GAMING PLUS (MS-7C37),1462:7C37,MSI 185,excluded,OpenRGB drives whole zones only
+MSI,MPG X570 GAMING PRO CARBON WIFI (MS-7B93),1462:7B93,MSI 185,excluded,OpenRGB drives whole zones only
+MSI,MPG X670E Carbon WIFI (MS-7D70),1462:7D70,MSI 185,excluded,"ARGB headers: OpenRGB 2, SignalRGB 3"
+MSI,MPG Z490M GAMING EDGE (MS-7C76),1462:7C76,MSI 185,excluded,OpenRGB disables live output
+MSI,MPG Z790 CARBON WIFI (MS-7D89),1462:7D89,MSI 185,excluded,"ARGB headers: OpenRGB 3, SignalRGB 2"
+MSI,MPG Z790-S WIFI (MS-7D88),1462:7D88,MSI 185,excluded,"ARGB headers: OpenRGB 0, SignalRGB 1"
+MSI,PRESTIGE X570 CREATION (MS-7C36),1462:7C36,MSI 185,excluded,OpenRGB drives whole zones only
+MSI,A520M PRO (MS-7D14),1462:7D14,MSI 185,implemented,profiles/mystic185-7d14.json
+MSI,B550M PRO-VDH WIFI (MS-7C95),1462:7C95,MSI 185,implemented,profiles/mystic185-7c95.json
+MSI,B650M PROJECT ZERO (MS-7E09),1462:7E09,MSI 185,implemented,profiles/mystic185-7e09.json; third ARGB header left out: the sources address it differently
+MSI,B760M BOMBER DDR4 (MS-7D90),1462:7D90,MSI 185,implemented,profiles/mystic185-7d90.json
+MSI,MAG B460 TOMAHAWK (MS-7C81),1462:7C81,MSI 185,implemented,profiles/mystic185-7c81.json
+MSI,MAG B460M MORTAR WIFI (MS-7C82),1462:7C82,MSI 185,implemented,profiles/mystic185-7c82.json
+MSI,MAG B550 TOMAHAWK (MS-7C91),1462:7C91,MSI 185,implemented,profiles/mystic185-7c91.json
+MSI,MAG B550M MORTAR (MS-7C94),1462:7C94,MSI 185,implemented,profiles/mystic185-7c94.json
+MSI,MAG B560 TOMAHAWK WIFI (MS-7D15),1462:7D15,MSI 185,implemented,profiles/mystic185-7d15.json
+MSI,MAG B560M MORTAR (MS-7D17),1462:7D17,MSI 185,implemented,profiles/mystic185-7d17.json
+MSI,MAG B560M PRO (MS-7D20),1462:7D20,MSI 185,implemented,profiles/mystic185-7d20.json
+MSI,MAG B560M PRO-VDH (MS-7D18),1462:7D18,MSI 185,implemented,profiles/mystic185-7d18.json
+MSI,MAG B650 TOMAHAWK WIFI (MS-7D75),1462:7D75,MSI 185,implemented,profiles/mystic185-7d75.json
+MSI,MAG B650M MORTAR WIFI (MS-7D76),1462:7D76,MSI 185,implemented,profiles/mystic185-7d76.json
+MSI,MAG B660 MORTAR MAX WIFI DDR4 (MS-7D97),1462:7D97,MSI 185,implemented,profiles/mystic185-7d97.json
+MSI,MAG B660 MORTAR WIFI DDR4 (MS-7D42),1462:7D42,MSI 185,implemented,profiles/mystic185-7d42.json
+MSI,MAG B660M TOMAHAWK WIFI DDR4 (MS-7D41),1462:7D41,MSI 185,implemented,profiles/mystic185-7d41.json
+MSI,MAG B760 TOMAHAWK WIFI DDR5 (MS-7D96),1462:7D96,MSI 185,implemented,profiles/mystic185-7d96.json
+MSI,MAG B760M MORTAR MAX (MS-7E01),1462:7E01,MSI 185,implemented,profiles/mystic185-7e01.json
+MSI,MAG X570S TOMAHAWK MAX WIFI (MS-7D54),1462:7D54,MSI 185,implemented,profiles/mystic185-7d54.json
+MSI,MAG Z490 TOMAHAWK (MS-7C80),1462:7C80,MSI 185,implemented,profiles/mystic185-7c80.json
+MSI,MAG Z590 TOMAHAWK (MS-7D08),1462:7D08,MSI 185,implemented,profiles/mystic185-7d08.json
+MSI,MAG Z690 TOMAHAWK WIFI DDR4 (MS-7D32),1462:7D32,MSI 185,implemented,profiles/mystic185-7d32.json; third ARGB header left out: the sources address it differently
+MSI,MAG Z790 TOMAHAWK WIFI (MS-7D91),1462:7D91,MSI 185,implemented,profiles/mystic185-7d91.json; third ARGB header left out: the sources address it differently
+MSI,MEG B550 UNIFY (MS-7D13),1462:7D13,MSI 185,implemented,profiles/mystic185-7d13.json
+MSI,MEG X570S ACE MAX (MS-7D50),1462:7D50,MSI 185,implemented,profiles/mystic185-7d50.json
+MSI,MEG X570S UNIFY-X MAX (MS-7D51),1462:7D51,MSI 185,implemented,profiles/mystic185-7d51.json
+MSI,MEG X670E ACE (MS-7D69),1462:7D69,MSI 185,implemented,profiles/mystic185-7d69.json; third ARGB header left out: the sources address it differently
+MSI,MEG Z490 ACE (MS-7C71),1462:7C71,MSI 185,implemented,profiles/mystic185-7c71.json
+MSI,MEG Z490I UNIFY (MS-7C77),1462:7C77,MSI 185,implemented,profiles/mystic185-7c77.json
+MSI,MEG Z590 UNIFY-X (MS-7D38),1462:7D38,MSI 185,implemented,profiles/mystic185-7d38.json
+MSI,MEG Z690 ACE (MS-7D27),1462:7D27,MSI 185,implemented,profiles/mystic185-7d27.json
+MSI,MEG Z690 UNIFY-X (MS-7D28),1462:7D28,MSI 185,implemented,profiles/mystic185-7d28.json
+MSI,MEG Z690I UNIFY (MS-7D29),1462:7D29,MSI 185,implemented,profiles/mystic185-7d29.json
+MSI,MPG B550 GAMING CARBON WIFI (MS-7C90),1462:7C90,MSI 185,implemented,profiles/mystic185-7c90.json
+MSI,MPG B550I GAMING EDGE WIFI (MS-7C92),1462:7C92,MSI 185,implemented,profiles/mystic185-7c92.json
+MSI,MPG B560I GAMING EDGE WIFI (MS-7D19),1462:7D19,MSI 185,implemented,profiles/mystic185-7d19.json
+MSI,MPG B650 CARBON WIFI (MS-7D74),1462:7D74,MSI 185,implemented,profiles/mystic185-7d74.json; third ARGB header left out: the sources address it differently
+MSI,MPG B650 EDGE WIFI (MS-7E10),1462:7E10,MSI 185,implemented,profiles/mystic185-7e10.json
+MSI,MPG B650I EDGE WIFI (MS-7D73),1462:7D73,MSI 185,implemented,profiles/mystic185-7d73.json
+MSI,MPG B760i EDGE WIFI DDR4 (MS-7D40),1462:7D40,MSI 185,implemented,profiles/mystic185-7d40.json
+MSI,MPG EDGE WIFI DDR4 (MS-7D31),1462:7D31,MSI 185,implemented,profiles/mystic185-7d31.json; third ARGB header left out: the sources address it differently
+MSI,MPG X570S CARBON EK X (MS-7D52),1462:7D52,MSI 185,implemented,profiles/mystic185-7d52.json
+MSI,MPG X570S EDGE MAX WIFI (MS-7D53),1462:7D53,MSI 185,implemented,profiles/mystic185-7d53.json
+MSI,MPG Z490 GAMING CARBON WIFI (MS-7C73),1462:7C73,MSI 185,implemented,profiles/mystic185-7c73.json
+MSI,MPG Z490 GAMING EDGE WIFI (MS-7C79),1462:7C79,MSI 185,implemented,profiles/mystic185-7c79.json
+MSI,MPG Z490 GAMING PLUS (MS-7C75),1462:7C75,MSI 185,implemented,profiles/mystic185-7c75.json
+MSI,MPG Z590 GAMING EDGE WIFI (MS-7D07),1462:7D07,MSI 185,implemented,profiles/mystic185-7d07.json
+MSI,MPG Z590 GAMING FORCE (MS-7D06),1462:7D06,MSI 185,implemented,profiles/mystic185-7d06.json
+MSI,MPG Z590 GODLIKE (MS-7D03),1462:7D03,MSI 185,implemented,profiles/mystic185-7d03.json
+MSI,MPG Z690 CARBON WIFI (MS-7D30),1462:7D30,MSI 185,implemented,profiles/mystic185-7d30.json
+MSI,MPG Z790I EDGE WIFI (MS-7E03),1462:7E03,MSI 185,implemented,profiles/mystic185-7e03.json
+MSI,PRO B650-P WIFI (MS-7D78),1462:7D78,MSI 185,implemented,profiles/mystic185-7d78.json
+MSI,PRO B650M-A WIFI (MS-7D77),1462:7D77,MSI 185,implemented,profiles/mystic185-7d77.json
+MSI,PRO B660-A DDR4 (MS-7D59),1462:7D59,MSI 185,implemented,profiles/mystic185-7d59.json
+MSI,PRO B660M-A WIFI DDR4 (MS-7D43),1462:7D43,MSI 185,implemented,profiles/mystic185-7d43.json
+MSI,PRO B760-P WIFI DDR4 (MS-7D98),1462:7D98,MSI 185,implemented,profiles/mystic185-7d98.json
+MSI,PRO B760M-A WIFI DDR4 (MS-7D99),1462:7D99,MSI 185,implemented,profiles/mystic185-7d99.json
+MSI,PRO B760M-VC WIFI (MS-7D37),1462:7D37,MSI 185,implemented,profiles/mystic185-7d37.json
+MSI,PRO H610M-G DDR4 (MS-7D46),1462:7D46,MSI 185,implemented,profiles/mystic185-7d46.json
+MSI,PRO X670-P WIFI (MS-7D67),1462:7D67,MSI 185,implemented,profiles/mystic185-7d67.json
+MSI,PRO Z690-A WIFI DDR4 (MS-7D25),1462:7D25,MSI 185,implemented,profiles/mystic185-7d25.json
+MSI,PRO Z690-P DDR4 (MS-7D36),1462:7D36,MSI 185,implemented,profiles/mystic185-7d36.json
+MSI,PRO Z790-A WIFI DDR4 (MS-7E07),1462:7E07,MSI 185,implemented,profiles/mystic185-7e07.json; third ARGB header left out: the sources address it differently
+MSI,PRO Z790-P WIFI DDR4 (MS-7E06),1462:7E06,MSI 185,implemented,profiles/mystic185-7e06.json
+MSI,PRO Z790-VC WIFI (MS-7D33),1462:7D33,MSI 185,implemented,profiles/mystic185-7d33.json
+MSI,Z490 PLUS (MS-7C98),1462:7C98,MSI 185,implemented,profiles/mystic185-7c98.json
+MSI,Z590-A PRO WIFI (MS-7D09),1462:7D09,MSI 185,implemented,profiles/mystic185-7d09.json
+MSI,Z790 GAMING PRO WIFI (MS-7D93),1462:7D93,MSI 185,implemented,profiles/mystic185-7d93.json
+MSI,B650 GAMING PLUS WIFI (MS-7E26),0DB0:0076,MSI 185 common PID,excluded,"rainbow report 525 bytes in SignalRGB, 725 in OpenRGB"
+MSI,MAG Z790 TOMAHAWK MAX WIFI (MS-7E25),0DB0:0076,MSI 185 common PID,excluded,"rainbow report 525 bytes in SignalRGB, 725 in OpenRGB"
+MSI,X670E GAMING PLUS WIFI (MS-7E16),0DB0:0076,MSI 185 common PID,excluded,"rainbow report 525 bytes in SignalRGB, 725 in OpenRGB"
+MSI,B840M GAMING WIFI6E (MS-7E76),0DB0:0076,MSI 761 (msi.gen1),implemented,profiles/msi-b840m-gaming-wifi6e.json
+MSI,B850 GAMING PLUS WIFI (MS-7E56),0DB0:0076,MSI 761 (msi.gen1),implemented,profiles/msi-b850-gaming-plus-wifi.json
+MSI,B850 GAMING PLUS WIFI PZ (MS-7E75),0DB0:0076,MSI 761 (msi.gen1),implemented,profiles/msi-b850-gaming-plus-wifi-pz.json
+MSI,B850 GAMING PLUS WIFI6E (MS-7E80),0DB0:0076,MSI 761 (msi.gen1),implemented,profiles/msi-b850-gaming-plus-wifi6e.json
+MSI,B850 GAMING PRO WIFI6E (MS-7E89),0DB0:0076,MSI 761 (msi.gen1),implemented,profiles/msi-b850-gaming-pro-wifi6e.json
+MSI,B850M GAMING PLUS WIFI (MS-7E66),0DB0:0076,MSI 761 (msi.gen1),implemented,profiles/msi-b850m-gaming-plus-wifi.json
+MSI,B850M GAMING PLUS WIFI6E (MS-7E81),0DB0:0076,MSI 761 (msi.gen1),implemented,profiles/msi-b850m-gaming-plus-wifi6e.json
+MSI,B850M GAMING WIFI (MS-7E82),0DB0:0076,MSI 761 (msi.gen1),implemented,profiles/msi-b850m-gaming-wifi.json
+MSI,B850M GAMING WIFI6E (MS-7E87),0DB0:0076,MSI 761 (msi.gen1),implemented,profiles/msi-b850m-gaming-wifi6e.json
+MSI,B850MPOWER (MS-7E83),0DB0:0076,MSI 761 (msi.gen1),implemented,profiles/msi-b850mpower.json
+MSI,MAG B850 TOMAHAWK MAX WIFI (MS-7E62),0DB0:0076,MSI 761 (msi.gen1),implemented,profiles/msi-mag-b850-tomahawk-max-wifi.json
+MSI,MAG B850 TOMAHAWK WIFI (MS-7E53),0DB0:0076,MSI 761 (msi.gen1),implemented,profiles/msi-mag-b850-tomahawk-wifi.json
+MSI,MAG B850M MORTAR WIFI (MS-7E61),0DB0:0076,MSI 761 (msi.gen1),implemented,profiles/msi-mag-b850m-mortar-wifi.json
+MSI,MAG X870 TOMAHAWK WIFI (MS-7E51),0DB0:0076,MSI 761 (msi.gen1),implemented,profiles/msi-mag-x870-tomahawk-wifi.json
+MSI,MAG X870E GAMING MAX WIFI (MS-7E86),0DB0:0076,MSI 761 (msi.gen1),implemented,profiles/msi-mag-x870e-gaming-max-wifi.json
+MSI,MAG X870E TOMAHAWK MAX WIFI PZ (MS-7E84),0DB0:0076,MSI 761 (msi.gen1),implemented,profiles/msi-mag-x870e-tomahawk-max-wifi-pz.json
+MSI,MAG X870E TOMAHAWK WIFI (MS-7E59),0DB0:0076,MSI 761 (msi.gen1),implemented,profiles/msi-mag-x870e-tomahawk-wifi.json
+MSI,MAG Z890 TOMAHAWK WIFI (MS-7E32),0DB0:0076,MSI 761 (msi.gen1),implemented,profiles/msi-mag-z890-tomahawk-wifi.json
+MSI,MEG X870E ACE MAX (MS-7E85),0DB0:0076,MSI 761 (msi.gen1),implemented,profiles/msi-meg-x870e-ace-max.json
+MSI,MEG Z890 UNIFY-X (MS-7E20),0DB0:0076,MSI 761 (msi.gen1),implemented,profiles/msi-meg-z890-unify-x.json
+MSI,MPG B850 EDGE TI WIFI (MS-7E62),0DB0:0076,MSI 761 (msi.gen1),implemented,profiles/msi-mpg-b850-edge-ti-wifi.json
+MSI,MPG B850I EDGE TI WIFI (MS-7E79),0DB0:0076,MSI 761 (msi.gen1),implemented,profiles/msi-mpg-b850i-edge-ti-wifi.json
+MSI,MPG X870E CARBON WIFI,0DB0:0076,MSI 761 (msi.gen1),implemented,profiles/msi-mpg-x870e-carbon-wifi.json
+MSI,MPG X870E CARBON WIFI (MS-7E49),0DB0:0076,MSI 761 (msi.gen1),implemented,profiles/msi-mpg-x870e-carbon-wifi-ms-7e49.json
+MSI,MPG X870E EDGE TI WIFI (MS-7E59),0DB0:0076,MSI 761 (msi.gen1),implemented,profiles/msi-mpg-x870e-edge-ti-wifi.json
+MSI,MPG X870I EDGE TI EVO WIFI (MS-7E50),0DB0:0076,MSI 761 (msi.gen1),implemented,profiles/msi-mpg-x870i-edge-ti-evo-wifi.json
+MSI,PRO B840-P WIFI (MS-7E57),0DB0:0076,MSI 761 (msi.gen1),implemented,profiles/msi-pro-b840-p-wifi.json
+MSI,PRO B850-P WIFI (MS-7E56),0DB0:0076,MSI 761 (msi.gen1),implemented,profiles/msi-pro-b850-p-wifi.json
+MSI,PRO B850-S WIFI6E (MS-7E80),0DB0:0076,MSI 761 (msi.gen1),implemented,profiles/msi-pro-b850-s-wifi6e.json
+MSI,PRO B850M-A WIFI (MS-7E66),0DB0:0076,MSI 761 (msi.gen1),implemented,profiles/msi-pro-b850m-a-wifi.json
+MSI,PRO B850M-A WIFI PZ (MS-7E78),0DB0:0076,MSI 761 (msi.gen1),implemented,profiles/msi-pro-b850m-a-wifi-pz.json
+MSI,PRO B850M-P WIFI (MS-7E71),0DB0:0076,MSI 761 (msi.gen1),implemented,profiles/msi-pro-b850m-p-wifi.json
+MSI,PRO B850M-VC WIFI6E (MS-7E71),0DB0:0076,MSI 761 (msi.gen1),implemented,profiles/msi-pro-b850m-vc-wifi6e.json
+MSI,PRO B860-P WIFI (MS-7E41),0DB0:0076,MSI 761 (msi.gen1),implemented,profiles/msi-pro-b860-p-wifi.json
+MSI,PRO X870-P WIFI (MS-7E47),0DB0:0076,MSI 761 (msi.gen1),implemented,profiles/msi-pro-x870-p-wifi.json
+MSI,PRO X870E-P WIFI (MS-7E70),0DB0:0076,MSI 761 (msi.gen1),implemented,profiles/msi-pro-x870e-p-wifi.json
+MSI,PRO Z890-P WIFI (MS-7E34),0DB0:0076,MSI 761 (msi.gen1),implemented,profiles/msi-pro-z890-p-wifi.json
+MSI,X870 GAMING PLUS WIFI (MS-7E47),0DB0:0076,MSI 761 (msi.gen1),implemented,profiles/msi-x870-gaming-plus-wifi.json
+MSI,X870E GAMING PLUS WIFI (MS-7E70),0DB0:0076,MSI 761 (msi.gen1),implemented,profiles/msi-x870e-gaming-plus-wifi.json
+MSI,Z890 GAMING PLUS WIFI (MS-7E34),0DB0:0076,MSI 761 (msi.gen1),implemented,profiles/msi-z890-gaming-plus-wifi.json
+MSI,Z890 GAMING PLUS WIFI6E (MS-7E34),0DB0:0076,MSI 761 (msi.gen1),implemented,profiles/msi-z890-gaming-plus-wifi6e.json
+NZXT,N7 B550,1E71:200B,Hue 2 motherboard,excluded,header layout differs between the sources
+NZXT,N7 B650E,1E71:201B,Hue 2 motherboard,excluded,header layout differs between the sources
+NZXT,N7 Z390,1E71:2005,Hue 2 motherboard,excluded,header layout differs between the sources

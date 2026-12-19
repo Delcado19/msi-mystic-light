@@ -5167,11 +5167,15 @@ void EditorTest::untestedHardwareNeedsOptIn()
     row->setCheckState(Qt::Checked);
     QStringList asked;dialog.confirm=[&asked](const QStringList& names) { asked=names; return false; };
     dialog.accept();QCOMPARE(dialog.result(),int(QDialog::Rejected));QCOMPARE(asked,QStringList{"MSI TEST BOARD"});
-    dialog.confirm=[](const QStringList&) { return true; };
+    // Two separate warnings: declining the second one stores nothing either.
+    QStringList askedAgain;dialog.confirm=[](const QStringList&) { return true; };
+    dialog.confirmAgain=[&askedAgain](const QStringList& names) { askedAgain=names; return false; };
+    dialog.accept();QCOMPARE(dialog.result(),int(QDialog::Rejected));QCOMPARE(askedAgain,QStringList{"MSI TEST BOARD"});
+    dialog.confirmAgain=[](const QStringList&) { return true; };
     dialog.accept();QCOMPARE(dialog.result(),int(QDialog::Accepted));QCOMPARE(dialog.enabled(),QSet<QString>{profile.id});
     // Already enabled: no second warning.
     UntestedHardwareDialog again(window.document().profiles(),{profile.id});bool warned=false;
-    again.confirm=[&warned](const QStringList&) { warned=true; return false; };
+    again.confirm=again.confirmAgain=[&warned](const QStringList&) { warned=true; return false; };
     again.accept();QVERIFY(!warned);QCOMPARE(again.result(),int(QDialog::Accepted));
     QSettings().setValue(untestedHardwareSetting,QStringList{profile.id});
     refresh->click();QCOMPARE(window.discoveredHardware().size(),1);QVERIFY(window.document().state().assignments.isEmpty());
@@ -5238,6 +5242,11 @@ void EditorTest::missingDeviceAssistantReadsOnly()
     winusb.match=QJsonObject{{"transport","winusb"},{"vendorId",0x3333},{"productId",0x4444}};
     QCOMPARE(classifyMissingDevice(byName("ACME Unknown ctl"),survey,{winusb},hidden,{}).finding,AssistantFinding::Untested);
     QCOMPARE(classifyMissingDevice(nullptr,survey,{untested,board},hidden,{}).finding,AssistantFinding::Untested);
+    // A board profile without a model name (msi.mystic185) fits through the board's own USB ID.
+    auto byUsb=board; byUsb.match=QJsonObject{{"vendorId",1},{"productId",2},{"boardManufacturer","Micro-Star International Co., Ltd."}};
+    QCOMPARE(profileCategory(byUsb),QString("Motherboards"));
+    QCOMPARE(classifyMissingDevice(nullptr,survey,{byUsb},hidden,{}).finding,AssistantFinding::Untested);
+    byUsb.match["productId"]=3; QCOMPARE(classifyMissingDevice(nullptr,survey,{byUsb},hidden,{}).finding,AssistantFinding::Unknown);
 
     QStringList read;
     MissingDeviceAssistant assistant(survey,{untested},hidden,{optIn});

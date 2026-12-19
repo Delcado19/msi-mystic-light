@@ -7,7 +7,7 @@ commit "docs: CONTINUE.md rewritten" of 2026-12-07).
 
 - Branch: `master` only (owner rule 2026-12-04: no feature branches or worktrees). Last build **R84**
   (`Downloads\LightingStudio-local-r84.zip`, build ID `GS-06-R84`); all commits pushed 2026-12-08.
-- Build `build\r36-build.cmd`, tests `build\r36-ctest.cmd`: 24 CTest suites, all green for R84.
+- Build `build\r36-build.cmd`, tests `build\r36-ctest.cmd`: 25 CTest suites.
 - Package: bump `studioBuildId` in `src/editor/LightingWindow.cpp`, then `python -I scripts/package_release.py
   --runtime build/r36/Release --archive <Downloads zip> --folder LightingStudio-rNN --no-checksum`.
 - The owner runs the installed service; the editor streams every edit to it (`ServicePanel`, every 80 ms).
@@ -16,7 +16,11 @@ commit "docs: CONTINUE.md rewritten" of 2026-12-07).
 
 1. Planned A: 12 more Gigabyte Fusion2 boards built 2026-12-19 (exact model in OpenRGB and SignalRGB, opt-in, never run
    on hardware; not in a package yet). About 350 further Gigabyte boards are named by OpenRGB only: owner to decide.
-2. Then the owner picks from "Waiting for a GO or a decision".
+2. Boards common to both sources (owner request 2026-12-19): `docs/hardware-inventory/shared-boards.csv`. Built with
+   the owner's GO: `msi.mystic185`, 69 older MSI product IDs (`docs/MSI_MYSTIC_185_PROTOCOL.md`), opt-in with two
+   warnings, never run on hardware, not in a package yet. ASUS: no board named by both sources; Armoury Crate's hardware
+   package is encrypted. Gigabyte Control Center's `rgbcfg.xml` lists boards by numeric ID only, not mapped yet.
+3. Then the owner picks from "Waiting for a GO or a decision".
 
 ## Rules (owner)
 
@@ -27,7 +31,7 @@ commit "docs: CONTINUE.md rewritten" of 2026-12-07).
 - Never stop vendor suites (macros must keep working). Opening windows (measurement programs) needs the owner's OK.
 - No firmware flash, no hardware writes and no trial writes to identify a controller without a GO.
 - Only boards that play our effects live are in scope (2026-12-02). Untested hardware ships behind
-  File > Untested hardware... with a warning and a no-liability text (2026-12-03).
+  File > Untested hardware... with two separate warnings and a no-liability text (2026-12-03, second warning 2026-12-19).
 - Platform-specific code goes behind interfaces (CLAUDE.md, AGENTS.md; 2026-12-07).
 - After code changes: `graphify update .`.
 
@@ -63,6 +67,7 @@ change the profile, never this table):
 | RoccatKone (`kone-2e2c`) | `lighting.peripherals` | not-tested |  |
 | RoccatVulcan (`vulcan-3098`) | `lighting.peripherals` | not-tested | other Vulcan PID; owner has 307A |
 | 75 profiles, e.g. MSI B840 GAMING PLUS WIFI (MS-7E57) (`msi-b840-gaming-plus-wifi`, opt-in) | `msi.gen1` | not-tested | opt-in, same protocol as MS-7E62 |
+| 69 profiles, e.g. MSI MS-7C71 boards, e.g. MEG Z490 ACE (`mystic185-7c71`, opt-in) | `msi.mystic185` | not-tested | opt-in |
 <!-- hardware-status:end -->
 
 Other hardware checks (no profile of their own):
@@ -108,6 +113,7 @@ Other hardware checks (no profile of their own):
 | Projects that embed an older SWAFAN definition get the import layers | not checked |
 | Every drag action has a keyboard alternative; tooltips and disabled-action reasons reviewed systematically | not checked (UX redesign acceptance) |
 | Old open tests: R28 replace prompt, R29 uninstall box, service log at rest, LEDKeeper2 stop flow, pipe access under other accounts | not checked |
+| `msi.mystic185`: any real board, Gen2 strips, colors after standby or next to MSI Center | not tested |
 | MSI 162-byte family (PIDs 1720/7B17/7B18/7B85/B926); PRO X870E-S / B850-S EVO WIFI (one source, no PID) | candidates, not checked |
 | Exact Gigabyte board names in Linux `gigabyte-wmi.c` | idea, not checked |
 | AiO sizes from one weak listing (GAMDIAS E2-240, Silent Loop 2 120/280, MSI 120R); Kraken 120 8+1 LEDs | guess |
@@ -116,7 +122,8 @@ Other hardware checks (no profile of their own):
 ## Waiting for a GO or a decision
 
 - GPU setting without restart; fitted view including source frames; service stream without the temp-file round trip.
-- SMBus/Super-I/O boards (bus shared with RAM SPD). MSI 112/162/185 families stay out (no read-only way to tell them apart).
+- SMBus/Super-I/O boards (bus shared with RAM SPD). MSI 112/162 families stay out (no live
+  per-LED output).
 - CodeRabbit review of the commits after 372efed.
 - Downscale the ~19 MB of hardware photos in the repo.
 - More ARGB-header AiOs (ASUS TUF LC II, Gigabyte Waterforce II, Corsair Nautilus II: LED counts not found); USB AiOs need own drivers.

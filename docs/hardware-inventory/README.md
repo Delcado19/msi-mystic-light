@@ -33,6 +33,8 @@ motherboard coverage for the same family.
 
 ## Browse the full list
 
+- [Motherboards that OpenRGB (c1274327) and SignalRGB 2.5.86 have in common](shared-boards.csv), 2026-12-19, with status and
+  reason per board. MSI 185 board names are OpenRGB labels, not checked against SMBIOS (`../MSI_MYSTIC_185_PROTOCOL.md`).
 - [All 198 families, priorities and current coverage](FAMILIES.md).
 - [OpenRGB family spreadsheet](openrgb-families.csv).
 - [Every OpenRGB registration, raw selectors and resolved USB pairs](openrgb-registrations.csv).
@@ -48,8 +50,8 @@ motherboard coverage for the same family.
 | Priority | Work | First deliverable / completion evidence |
 | --- | --- | --- |
 | P0 | Roccat, Razer, SteelSeries families already in use | Exact owned-model comparison against both sources, installed-module capabilities and a settings matrix; preserve current RGB support |
-| P0 | Packaging and qualification of existing six modules | Keep profile/module/installer/service lists aligned; distinguish tests from real-device results |
-| P1 | Other MSI motherboard generations, Asus Aura USB, JGINYUE V1/V2 (Gigabyte Fusion2 USB built 2026-12-04) | Exact model/transport comparison, bounded own module/profile and packet fixtures; no automatic hardware writes |
+| P0 | Packaging and qualification of existing seven modules | Keep profile/module/installer/service lists aligned; distinguish tests from real-device results |
+| P1 | Asus Aura USB, JGINYUE V1/V2 (Gigabyte Fusion2 USB built 2026-12-04, MSI 185-byte boards 2026-12-19) | Exact model/transport comparison, bounded own module/profile and packet fixtures; no automatic hardware writes |
 | P1 | Existing ASRock/HP implementations (Lenovo removed 2026-12-02) | Resolve missing reference behaviors and recruit device-owner verification; do not mark native-zone support as per-LED support |
 | P1 | Owner AGON monitor / G-Menu | Done: WinUSB one-color driver, owner-confirmed (R78) |
 | P2 | Remaining HID/USB, serial and network device families | Select one bounded protocol at a time, reconcile overlaps and add independent modules with exact profile scope |

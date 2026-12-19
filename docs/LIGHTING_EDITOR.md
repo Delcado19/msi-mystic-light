@@ -182,8 +182,9 @@ Stored ranges can be larger; older values outside the UI range stay unchanged.
 - **Missing a device?**: lists the board and every USB HID device, tells whether a profile exists, is untested, needs a
   Settings opt-in, or is unknown; **Save report...** writes JSON without paths, serials or names. Reads only; no
   hardware writes (`ANALYSIS_ASSISTANT_PLAN.md`).
-- **File > Untested hardware...**: profiles with `"untested": true` stay undetected until enabled here; enabling asks a
-  `⚠️ WARNING` Yes/No/Cancel box (No default) with the risk and no-liability text. Setting `devices/untestedEnabled`.
+- **File > Untested hardware...**: profiles with `"untested": true` stay undetected until enabled here; enabling asks two
+  Yes/No/Cancel boxes (No default): `⚠️ WARNING` with the risk and no-liability text, then `⚠️ SECOND WARNING` about
+  permanent damage. Setting `devices/untestedEnabled`.
   A device the project already uses stays detected. Untested boards never get the automatic I/O shield assignment;
   untested standalone devices are placed and receive data after the next scan. The service is not gated.
 - Old app settings (`%APPDATA%/MsiMysticLightApp/settings.json`) can restore connector chains (not effects) in a new

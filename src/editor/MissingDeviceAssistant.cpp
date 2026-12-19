@@ -38,9 +38,12 @@ bool sameText(const QJsonValue& value, const QString& text)
 {
     return value.toString().trimmed().compare(text.trimmed(),Qt::CaseInsensitive)==0;
 }
-// Board profiles name the model; USB-only profiles cannot belong to "My motherboard lighting".
+// Board profiles name the model, or the manufacturer plus a USB ID of the board itself (msi.mystic185);
+// USB-only profiles cannot belong to "My motherboard lighting".
 bool boardProfile(const DeviceProfile& profile, const HardwareSurvey& survey)
 {
+    if(!profile.match.contains("boardModel") && profile.match.contains("boardManufacturer"))
+        return std::any_of(survey.interfaces.cbegin(),survey.interfaces.cend(),[&](const SurveyInterface& item) { return profile.matches(identity(item,survey)); });
     return !survey.boardModel.isEmpty() && profile.match.contains("boardModel") && sameText(profile.match.value("boardModel"),survey.boardModel)
         && (!profile.match.contains("boardManufacturer") || sameText(profile.match.value("boardManufacturer"),survey.boardManufacturer));
 }

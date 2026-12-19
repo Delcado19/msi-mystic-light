@@ -10,10 +10,10 @@ Owner policy (2026-10-30, extended 2026-12-02/03). Inventory and candidates: `ha
   no monolith. Platform-specific transports behind interfaces (`CLAUDE.md`).
 - Only devices that play our effects live (2026-12-02). Built-in-effects-only hardware is out of scope.
 - A new board needs the exact board in OpenRGB or SignalRGB and the protocol (commands, packet layout, color order) in
-  both, no save/flash command (2026-12-03). Boards nobody here can test ship behind the untested-hardware opt-in with a
-  warning and no-liability text.
+  both, no save/flash command (2026-12-03). Boards nobody here can test ship behind the untested-hardware opt-in with
+  two warnings and no-liability text.
 - Never a trial write to identify a controller family (OpenRGB/SignalRGB do that for unknown MSI controllers and warn it
-  can brick them). Families that reads cannot tell apart stay out (MSI 112/162/185).
+  can brick them). The MSI 185-byte family is told apart by its product ID and one read (`MSI_MYSTIC_185_PROTOCOL.md`).
 - SMBus/Super-I/O boards: candidates only; building them needs a GO (bus shared with RAM SPD).
 - For a model in both references: compare detection, init, packets, checksums, read-back, topology, color order, limits,
   timing, persistence and shutdown; record which behavior we use and why. One source only: say so.
