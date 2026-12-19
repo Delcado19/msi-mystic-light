@@ -50,7 +50,14 @@ public:
         try {
             if (!channel->calibration) {
                 Report info{};
-                if (!readCalibration(false, info) || info[2] != 0) return invalidate();
+                if (!readCalibration(false, info)) return invalidate();
+                // Some boards have two controllers with the same IDs; only number 0 has the ARGB headers (OpenRGB's
+                // layouts and Gigabyte's own software). The other one drives onboard LEDs with the same commands.
+                if (info[2] != 0) {
+                    invalidate();
+                    throw std::runtime_error("This is the board's second lighting controller, without ARGB headers. "
+                        "Assign the headers to the other entry of this board");
+                }
                 // IT5711's CC61 is required by the approved initialization contract, also for headers 1 and 2,
                 // whose calibration is in CC60. Slots of headers not driven here may be OFF (zero).
                 Report extra{};
@@ -136,7 +143,7 @@ public:
             return reject("Gigabyte Fusion2 requires HID 048D, FF89/CC and the explicit baseboard manufacturer");
 
         // Never a generic PID fallback: each profile names one exact board. The shipped profiles are the board list;
-        // how a board qualifies (two sources, one controller, same ARGB headers) is in the document above.
+        // how a board qualifies (two sources, same ARGB headers) is in the document above.
         const auto productId = profile.match.value("productId");
         const int pid = productId.isDouble() && productId.toDouble() == productId.toInt() ? productId.toInt() : 0;
         if (!QSet<int>{0x8297, 0x5702, 0x5711, 0x8950}.contains(pid) || !profile.match.value("boardModel").isString() ||

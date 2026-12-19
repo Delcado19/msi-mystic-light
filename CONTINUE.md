@@ -14,9 +14,10 @@ commit "docs: CONTINUE.md rewritten" of 2026-12-07).
 
 ## Next
 
-1. Planned A: 445 more Gigabyte Fusion2 profiles built 2026-12-19, 449 in total (source SignalRGB or, first-hand, Gigabyte
+1. Planned A: 455 more Gigabyte Fusion2 profiles built 2026-12-19, 459 in total (source SignalRGB or, first-hand, Gigabyte
    Control Center; opt-in, never run on hardware; not in a package yet). Third/fourth
-   ARGB header built on 129 IT5711 boards. Open: boards with two controllers.
+   ARGB header built on 131 IT5711 boards, 10 boards with two controllers included. Open: 3 such boards and others
+   that Gigabyte's table does not list.
 2. Boards common to both sources (owner request 2026-12-19): `docs/hardware-inventory/shared-boards.csv`. Built with
    the owner's GO: `msi.mystic185`, 69 older MSI product IDs (`docs/MSI_MYSTIC_185_PROTOCOL.md`), opt-in with two
    warnings, never run on hardware, not in a package yet. Also with a GO: `asus.aura-usb`, every ASUS board with one of
@@ -65,7 +66,7 @@ change the profile, never this table):
 | AJAZZ AK35I V4 (`ajazz-ak35i-v4`) | `lighting.peripherals` | owner-confirmed | over the cable, R44 and 2026-12-07 |
 | MSI MPG B850 EDGE TI WIFI (MS-7E62) (`msi-mpg-b850-edge-ti-wifi`) | `msi.gen1` | owner-confirmed | JARGB headers and IO shield, daily use |
 | 5 profiles, e.g. ASUS motherboards with Aura USB controller 18F3 (`asus-aura-18f3`, opt-in) | `asus.aura-usb` | not-tested | opt-in |
-| 449 profiles, e.g. Gigabyte A520 AORUS ELITE (`gigabyte-a520-aorus-elite`, opt-in) | `gigabyte.fusion2-usb` | not-tested | opt-in |
+| 459 profiles, e.g. Gigabyte A520 AORUS ELITE (`gigabyte-a520-aorus-elite`, opt-in) | `gigabyte.fusion2-usb` | not-tested | opt-in |
 | HP Omen 30L (hardware unverified) (`hp-omen-30l`) | `hp.omen30l` | not-tested | no owner of the PC |
 | RoccatKone (`kone-2e2c`) | `lighting.peripherals` | not-tested |  |
 | RoccatVulcan (`vulcan-3098`) | `lighting.peripherals` | not-tested | other Vulcan PID; owner has 307A |

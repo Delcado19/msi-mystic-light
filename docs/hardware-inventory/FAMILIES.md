@@ -14,7 +14,7 @@ A directory may contain several protocols; exact model comparison can change gro
 | P1 | AsusAuraUSBController | COOLER, GAMEPAD, HEADSET_STAND, KEYBOARD, MONITOR, MOTHERBOARD, MOUSE, MOUSEMAT | HID | asus.aura-usb: five motherboard controllers, ARGB headers, hardware unverified | 93 |
 | P1 | AsusMonitorController | MONITOR | HID | not implemented | 7 |
 | P1 | CoolerMasterController | ACCESSORY, GPU, KEYBOARD, LEDSTRIP, MONITOR, MOUSE, MOUSEMAT | HID | not implemented | 37 |
-| P1 | GigabyteRGBFusion2USBController | MOTHERBOARD | HID | gigabyte.fusion2-usb: 449 boards, ARGB direct, hardware unverified | 0 |
+| P1 | GigabyteRGBFusion2USBController | MOTHERBOARD | HID | gigabyte.fusion2-usb: 459 boards, ARGB direct, hardware unverified | 0 |
 | P1 | HPOmen30LController | MOTHERBOARD | HID | hp.omen30l: seven zones, hardware unverified | 1 |
 | P1 | JGINYUEInternalUSBController | MOTHERBOARD | HID | not implemented | 1 |
 | P1 | JGINYUEInternalUSBV2Controller | MOTHERBOARD | HID | not implemented | 1 |

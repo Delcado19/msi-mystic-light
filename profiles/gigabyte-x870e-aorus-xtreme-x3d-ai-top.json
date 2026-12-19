@@ -1,0 +1,69 @@
+{
+  "schemaVersion": 1,
+  "id": "gigabyte.x870e-aorus-xtreme-x3d-ai-top",
+  "driverId": "gigabyte.fusion2-usb",
+  "name": "Gigabyte X870E AORUS XTREME X3D AI TOP",
+  "hardwareStatus": {
+    "status": "not-tested",
+    "evidence": "opt-in"
+  },
+  "untested": true,
+  "match": {
+    "vendorId": 1165,
+    "productId": 22289,
+    "usagePage": 65417,
+    "usage": 204,
+    "boardManufacturer": "Gigabyte Technology Co., Ltd.",
+    "boardModel": "X870E AORUS XTREME X3D AI TOP"
+  },
+  "channels": [
+    {
+      "id": "Header1",
+      "label": "ARGB_V2_1",
+      "kind": "argb-5v",
+      "maxLeds": 120,
+      "direct": true,
+      "nativeModes": [],
+      "address": {
+        "zone": 5,
+        "command": 88
+      }
+    },
+    {
+      "id": "Header2",
+      "label": "ARGB_V2_2",
+      "kind": "argb-5v",
+      "maxLeds": 120,
+      "direct": true,
+      "nativeModes": [],
+      "address": {
+        "zone": 6,
+        "command": 89
+      }
+    },
+    {
+      "id": "Header3",
+      "label": "ARGB_V2_3",
+      "kind": "argb-5v",
+      "maxLeds": 120,
+      "direct": true,
+      "nativeModes": [],
+      "address": {
+        "zone": 7,
+        "command": 98
+      }
+    },
+    {
+      "id": "Header4",
+      "label": "ARGB_V2_4",
+      "kind": "argb-5v",
+      "maxLeds": 120,
+      "direct": true,
+      "nativeModes": [],
+      "address": {
+        "zone": 8,
+        "command": 99
+      }
+    }
+  ]
+}

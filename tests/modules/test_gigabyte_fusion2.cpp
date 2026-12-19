@@ -141,7 +141,7 @@ private slots:
     void everyShippedBoard()
     {
         // Counts as qualified on 2026-12-19 (docs/GIGABYTE_FUSION2_USB.md): controller -> header count -> boards.
-        const QMap<int, QMap<int, int>> expected{{0x5702, {{1, 73}, {2, 200}}}, {0x5711, {{1, 1}, {2, 23}, {3, 125}, {4, 4}}},
+        const QMap<int, QMap<int, int>> expected{{0x5702, {{1, 73}, {2, 208}}}, {0x5711, {{1, 1}, {2, 23}, {3, 125}, {4, 6}}},
             {0x8297, {{1, 1}, {2, 8}}}, {0x8950, {{1, 1}, {2, 13}}}};
         QMap<int, QMap<int, int>> counts; QSet<QString> ids, matches;
         for (const auto& file : QDir(PROFILE_DIRECTORY).entryInfoList({"gigabyte-*.json"})) {
@@ -157,9 +157,6 @@ private slots:
             for (int slot = 0; slot < data.channels.size(); ++slot) // No gaps: a single header is always the first one.
                 QCOMPARE(data.channels[slot].address["command"].toInt(), commands[std::size_t(slot)]);
             ++counts[pid][int(data.channels.size())];
-            // Boards with two controllers need the controller number first; these names must not slip in.
-            for (const auto* two : {"Z790 AORUS MASTER", "Z790 AORUS MASTER X", "Z690 AORUS XTREME", "X670E AORUS XTREME"})
-                QVERIFY2(model != two, qPrintable(name));
         }
         QCOMPARE(counts, expected);
         for (const auto* file : {"gigabyte-b550i-aorus-pro-ax.json", "gigabyte-b760i-aorus-pro.json", "gigabyte-b760i-aorus-pro-ddr4.json"})
@@ -339,7 +336,6 @@ private slots:
         std::vector<Bytes> badReplies{Bytes{}, Bytes(63, 0), info(0), info(0x00000001),
             info(0x00030100), info(0x01010002)};
         auto wrongId = info(); wrongId[0]=0; badReplies.push_back(wrongId);
-        auto secondary = info(); secondary[2]=1; badReplies.push_back(secondary);
         for (const auto& response : badReplies) {
             ScriptedHid hid; QVERIFY(hid.open(1,2)); hid.featureReportQueue.push_back(response);
             const auto data = profile(); auto instance = modules_.create(identity(data), data, hid, nullptr); QVERIFY(instance);
@@ -348,6 +344,26 @@ private slots:
             replies(hid); QVERIFY(complete(instance->driver(), "Header1", {{1,2,3}}));
             QVERIFY(onlyApprovedCommands(hid));
         }
+    }
+    void secondControllerIsRefused()
+    {
+        // Boards with two controllers list both under one profile. Number 1 drives onboard LEDs with the same commands,
+        // so it must be refused right after the identifying read, with a reason the user can act on.
+        const auto data = DeviceProfile::load(QDir(PROFILE_DIRECTORY).filePath("gigabyte-z790-aorus-master.json"));
+        const auto device = identity(data);
+        auto hid = std::make_unique<ScriptedHid>(); QVERIFY(hid->open(1,2));
+        auto secondary = info(); secondary[2] = 1; hid->featureReportQueue.push_back(secondary);
+        {
+            ScriptedHid direct; QVERIFY(direct.open(1,2)); direct.featureReportQueue.push_back(secondary);
+            auto instance = modules_.create(device, data, direct, nullptr); QVERIFY(instance);
+            QVERIFY_THROWS_EXCEPTION(std::runtime_error, instance->driver().pushColors("Header1", {{1,2,3}}));
+            QCOMPARE(direct.sentReports.size(), std::size_t{1}); QVERIFY(direct.sentReports[0] == command(0x60));
+            QVERIFY(!instance->driver().framePending());
+        }
+        OutputSession session; QVERIFY(session.connect(modules_, device, data, std::move(hid)));
+        OutputFrame frame{device.path, data.id, {}}; frame.channels.append({"Header1", true, {}, {{1,2,3}}});
+        QVERIFY(session.stage(frame)); QVERIFY(!session.flush());
+        QVERIFY2(session.error().contains("second lighting controller"), qPrintable(session.error()));
     }
     void it5711ExtraReadAndFailures()
     {
