@@ -8,12 +8,25 @@
 
 namespace {
 const QString manufacturer = "Gigabyte Technology Co., Ltd.";
-struct Board { int pid; const char* model; const char* file; int firstZone; };
-const std::array<Board, 4> boards{{
+struct Board { int pid; const char* model; const char* file; int firstZone; int headers = 2; };
+const std::array<Board, 16> boards{{
     {0x8297, "X570 GAMING X", "gigabyte-x570-gaming-x.json", 5},
     {0x5702, "H610M D3H DDR4", "gigabyte-h610m-d3h-ddr4.json", 5},
     {0x5711, "B860I AORUS PRO ICE", "gigabyte-b860i-aorus-pro-ice.json", 5},
-    {0x8950, "H810M H", "gigabyte-h810m-h.json", 2}
+    {0x8950, "H810M H", "gigabyte-h810m-h.json", 2},
+    // Exact model and ARGB commands stated by both OpenRGB and SignalRGB.
+    {0x5702, "B550 AORUS ELITE", "gigabyte-b550-aorus-elite.json", 5},
+    {0x5702, "B550 AORUS PRO", "gigabyte-b550-aorus-pro.json", 5},
+    {0x5702, "B550M AORUS PRO", "gigabyte-b550m-aorus-pro.json", 5},
+    {0x5702, "B550I AORUS PRO AX", "gigabyte-b550i-aorus-pro-ax.json", 5, 1},
+    {0x5702, "B760M AORUS ELITE AX", "gigabyte-b760m-aorus-elite-ax.json", 5},
+    {0x5702, "Z690 AORUS MASTER", "gigabyte-z690-aorus-master.json", 5},
+    {0x8297, "X570 AORUS ELITE", "gigabyte-x570-aorus-elite.json", 5},
+    {0x8297, "X570 AORUS ELITE WIFI", "gigabyte-x570-aorus-elite-wifi.json", 5},
+    {0x8297, "X570 AORUS PRO WIFI", "gigabyte-x570-aorus-pro-wifi.json", 5},
+    {0x8297, "X570 AORUS ULTRA", "gigabyte-x570-aorus-ultra.json", 5},
+    {0x5711, "X870E AORUS PRO ICE", "gigabyte-x870e-aorus-pro-ice.json", 5},
+    {0x5711, "Z890 GAMING X WIFI7", "gigabyte-z890-gaming-x-wifi7.json", 5}
 }};
 
 DeviceProfile profile(const Board& board = boards[0])
@@ -22,7 +35,7 @@ DeviceProfile profile(const Board& board = boards[0])
     result.id = "test.gigabyte"; result.driverId = "gigabyte.fusion2-usb"; result.name = board.model;
     result.match = {{"vendorId", 0x048d}, {"productId", board.pid}, {"usagePage", 0xff89},
         {"usage", 0xcc}, {"boardManufacturer", manufacturer}, {"boardModel", board.model}};
-    for (int slot = 0; slot < 2; ++slot) {
+    for (int slot = 0; slot < board.headers; ++slot) {
         ChannelProfile channel;
         channel.id = QString("Header%1").arg(slot + 1); channel.maxLeds = 120; channel.direct = true;
         channel.address = {{"zone", board.firstZone + slot}, {"command", 0x58 + slot}};
@@ -101,9 +114,9 @@ private slots:
         for (const auto& board : boards) {
             const auto data = DeviceProfile::load(QDir(PROFILE_DIRECTORY).filePath(board.file));
             QString error; QVERIFY2(modules_.acceptsProfile(data, &error), qPrintable(error));
-            QCOMPARE(data.channels.size(), 2);
+            QCOMPARE(data.channels.size(), board.headers);
             QCOMPARE(data.match, profile(board).match);
-            for (int slot = 0; slot < 2; ++slot) {
+            for (int slot = 0; slot < board.headers; ++slot) {
                 QCOMPARE(data.channels[slot].address, profile(board).channels[slot].address);
                 QCOMPARE(data.channels[slot].maxLeds, 120);
                 QVERIFY(data.channels[slot].direct); QVERIFY(data.channels[slot].nativeModes.isEmpty());
@@ -145,6 +158,8 @@ private slots:
         bad = good; bad.match["transport"] = "pawnio"; QVERIFY(reject(bad));
         bad = good; bad.match["vendorId"] = 0x0414; bad.match["productId"] = 0xa100; QVERIFY(reject(bad));
         bad = good; bad.match["productId"] = 0x5702; QVERIFY(reject(bad)); // Known PID, wrong board pair.
+        // Both sources state one ARGB header for this board; a second one must not be driven.
+        bad = profile(); bad.match["productId"] = 0x5702; bad.match["boardModel"] = "B550I AORUS PRO AX"; QVERIFY(reject(bad));
         bad = good; bad.channels.clear(); QVERIFY(reject(bad));
         bad = good; bad.channels.append(good.channels[0]); QVERIFY(reject(bad));
         bad = good; bad.channels[1].id = bad.channels[0].id; QVERIFY(reject(bad));

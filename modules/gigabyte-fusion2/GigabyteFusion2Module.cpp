@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Gigabyte Fusion2 USB direct-only module. Protocol logic derived from
 // OpenRGB, c1274327 (jackun, megadjc); see protocol/GigabyteFusion2Protocol.h.
-// The four board/zone facts are independently transcribed, not device-table code.
+// The board/zone facts are independently transcribed, not device-table code.
 // Approved scope, data provenance and hardware limitations: docs/GIGABYTE_FUSION2_USB.md.
 #include "modules/IDriverModule.h"
 #include "protocol/GigabyteFusion2Protocol.h"
@@ -130,14 +130,21 @@ public:
             return reject("Gigabyte Fusion2 requires HID 048D, FF89/CC and the explicit baseboard manufacturer");
 
         // Exact board/PID pairs only; these are factual selectors, never a generic PID fallback.
+        // From the fifth entry on, OpenRGB and SignalRGB both state the exact model and its ARGB commands.
         const QMap<QString, int> boards{{"X570 GAMING X", 0x8297}, {"H610M D3H DDR4", 0x5702},
-            {"B860I AORUS PRO ICE", 0x5711}, {"H810M H", 0x8950}};
+            {"B860I AORUS PRO ICE", 0x5711}, {"H810M H", 0x8950},
+            {"B550 AORUS ELITE", 0x5702}, {"B550 AORUS PRO", 0x5702}, {"B550M AORUS PRO", 0x5702},
+            {"B550I AORUS PRO AX", 0x5702}, {"B760M AORUS ELITE AX", 0x5702}, {"Z690 AORUS MASTER", 0x5702},
+            {"X570 AORUS ELITE", 0x8297}, {"X570 AORUS ELITE WIFI", 0x8297}, {"X570 AORUS PRO WIFI", 0x8297},
+            {"X570 AORUS ULTRA", 0x8297}, {"X870E AORUS PRO ICE", 0x5711}, {"Z890 GAMING X WIFI7", 0x5711}};
         int pid = 0;
         for (auto board = boards.begin(); board != boards.end(); ++board)
             if (textEquals(profile.match.value("boardModel"), board.key()) &&
                 numberEquals(profile.match.value("productId"), board.value())) pid = board.value();
-        if (!pid || profile.channels.isEmpty() || profile.channels.size() > 2)
-            return reject("Gigabyte Fusion2 requires one of the four documented board/PID pairs and 1..2 ARGB headers");
+        // The only listed board with a single ARGB header in both sources.
+        const int headerCount = textEquals(profile.match.value("boardModel"), "B550I AORUS PRO AX") ? 1 : 2;
+        if (!pid || profile.channels.isEmpty() || profile.channels.size() > headerCount)
+            return reject("Gigabyte Fusion2 requires a documented board/PID pair and no more than its ARGB headers");
         QSet<QString> ids;
         QSet<int> headers;
         for (const auto& channel : profile.channels) {
@@ -145,7 +152,7 @@ public:
                 return reject("Gigabyte ARGB addresses require only zone and command");
             const auto command = channel.address.value("command");
             const int header = numberEquals(command, 0x58) ? 0 : numberEquals(command, 0x59) ? 1 : -1;
-            if (header < 0 || !numberEquals(channel.address.value("zone"), (pid == 0x8950 ? 2 : 5) + header) ||
+            if (header < 0 || header >= headerCount || !numberEquals(channel.address.value("zone"), (pid == 0x8950 ? 2 : 5) + header) ||
                 headers.contains(header) || channel.id.trimmed().isEmpty() || ids.contains(channel.id) ||
                 channel.maxLeds < 1 || channel.maxLeds > GigabyteFusion2::MaxLeds || channel.fixedLeds != 0 ||
                 !channel.direct || !channel.nativeModes.isEmpty() || (!channel.kind.isEmpty() && channel.kind != "argb-5v"))

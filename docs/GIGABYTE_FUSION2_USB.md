@@ -4,7 +4,8 @@ Module `gigabyte.fusion2-usb` built and merged (2026-12-04), shipped behind the 
 
 | Item | Status |
 |---|---|
-| Four boards (X570 GAMING X, H610M D3H DDR4, B860I AORUS PRO ICE, H810M H), ARGB direct, 120 LEDs per channel | built, never run on hardware |
+| 16 boards (table below), ARGB direct, 120 LEDs per channel | built, never run on hardware |
+| Third ARGB header of X870E AORUS PRO ICE and Z890 GAMING X WIFI7 | not built (command 62, calibration from CC61) |
 | Color order follows OpenRGB `SetStripColors` (its lookup labels BRG/GBR are swapped) | tested in software only |
 | Interface number; whether firmware capacity covers 120 LEDs; analog brightness | unknown |
 | Native modes, onboard/12 V zones, Gen2 count discovery, persistence | excluded (owner) |
@@ -64,7 +65,35 @@ Selected initial profiles (ARGB only; no generic fallback):
 | 8950 | H810M H | O/Devices.cpp:840-876 | ARGB_V2_1, ARGB_V2_2 (2,3) | 256 each |
 
 These four exact boards have no board-specific entry in S/S11. Shared
-transport facts are compared below. Profiles must require a manufacturer
+transport facts are compared below.
+
+Boards stated by both sources with the exact model and the same ARGB commands
+(2026-12-19). Both compare the baseboard product name from WMI (O/Controller.cpp:81,
+`dmiinfo/dmiinfo.cpp:29`; S and S11 `SetMotherboardName`), the same string our
+discovery reads. OpenRGB gives the PID only in its layout comments; a wrong PID
+means the board is never matched. Line = O/Devices.cpp:
+
+| PID | Exact boardModel | Line | Exposed zones |
+| --- | --- | --- | --- |
+| 5702 | B550 AORUS ELITE | 5086 | 5, 6 |
+| 5702 | B550 AORUS PRO | 5126 | 5, 6 |
+| 5702 | B550M AORUS PRO | 4834 | 5, 6 |
+| 5702 | B550I AORUS PRO AX | 4398 | 5 (one header in both) |
+| 5702 | B760M AORUS ELITE AX | 4087 | 5, 6 |
+| 5702 | Z690 AORUS MASTER | 5384 | 5, 6 |
+| 8297 | X570 AORUS ELITE | 1323 | 5, 6 |
+| 8297 | X570 AORUS ELITE WIFI | 1331 | 5, 6 |
+| 8297 | X570 AORUS PRO WIFI | 1347 | 5, 6 |
+| 8297 | X570 AORUS ULTRA | 1355 | 5, 6 |
+| 5711 | X870E AORUS PRO ICE | 6721 | 5, 6 (header 3 omitted) |
+| 5711 | Z890 GAMING X WIFI7 | 7052 | 5, 6 (header 3 omitted) |
+
+Named in SignalRGB but left out: B760I AORUS PRO and B760I AORUS PRO DDR4 (one
+shared header in OpenRGB, two in SignalRGB), Z790 AORUS MASTER (two controllers),
+X570S I AORUS PRO AX, Z390 AORUS PRO-CF and Z390 AORUS MASTER-CF (OpenRGB spells
+the model differently).
+
+Profiles must require a manufacturer
 and exact board model. The manufacturer selector is
 `Gigabyte Technology Co., Ltd.` (owner decision, source-checked):
 `Controllers/GigabyteSuperIORGBController/GigabyteSuperIORGBControllerDetect.cpp:35-39`
@@ -84,7 +113,7 @@ the existing explicit endpoint selection resolves multiple matches.
 
 ## Approved implementation boundary
 
-Owner continuation decision: only the four boards above, ARGB headers only,
+Owner continuation decision: only the boards above, ARGB headers only,
 software/direct output, **120 LEDs per channel** (the smaller source bound;
 this limit does not constitute hardware qualification). No native modes,
 onboard/12 V output, count configuration, effect-record resets, beat,
@@ -226,9 +255,9 @@ nor CC5E, CC33 or CC34, is emitted by the approved implementation.
 | Interface | PU detection, no restriction | S:37-39 -1/0/1; S11:35-37 only 1 | No invented interface selector |
 | Calibration | Controller.cpp:151-197,627-713 reads device order | S:26-28,554-561; S11:26-28,258-265 user-selected BGR/RGB/GRB defaults | Read actual direct calibration; do not assume defaults |
 | LED limit | Devices.cpp:21-155 1024/256 | S:52-53; S11:45-46 120 each | Larger physical configurations unqualified |
-| IT5711 topology | Devices.cpp:6641-6654,6713-6725 LED_C + LED10/11 | S11:101-116 91/24/92 for X870E AORUS PRO ICE | Onboard counts firmware dependent; no profile for this board |
-| Z890 GAMING X WIFI7 | Devices.cpp:7010-7054 game-on 20, chipset22, LED_C24, IO91 | S11:118-132 similar whole-zone selectors | Independent LED10 per-LED count unresolved; no profile |
-| B550M AORUS PRO | Devices.cpp:4810-4855 LED_CPU zone2 | S:160-172 exposes PCIe23, omits CPU22 | Layout conflict, no profile |
+| IT5711 topology | Devices.cpp:6641-6654,6713-6725 LED_C + LED10/11 | S11:101-116 91/24/92 for X870E AORUS PRO ICE | Onboard counts firmware dependent; profile has ARGB headers only |
+| Z890 GAMING X WIFI7 | Devices.cpp:7010-7054 game-on 20, chipset22, LED_C24, IO91 | S11:118-132 similar whole-zone selectors | Independent LED10 per-LED count unresolved; profile has ARGB headers only |
+| B550M AORUS PRO | Devices.cpp:4810-4855 LED_CPU zone2 | S:160-172 exposes PCIe23, omits CPU22 | Onboard zones conflict; profile has ARGB headers only |
 | B760I AORUS PRO | Devices.cpp:4289-4341 single shared D_LED | S:189-218 exposes two independent ARGB commands | Topology conflict, no profile |
 | Z790 AORUS MASTER | Devices.cpp:3423-3430,5183-5200 device0 headers, device1 IO | S:655-716 description IT5702-Z790MA selects 12 LEDs at58 | Requires controller/firmware distinction; no profile |
 | Brightness | RGBController.cpp:421-438 max255; pulse max100 | S:673, S11:422 fixed5A | Effective analog brightness range Unknown; no analog output in initial scope |
