@@ -19,8 +19,8 @@ commit "docs: CONTINUE.md rewritten" of 2026-12-07).
 2. Boards common to both sources (owner request 2026-12-19): `docs/hardware-inventory/shared-boards.csv`. Built with
    the owner's GO: `msi.mystic185`, 69 older MSI product IDs (`docs/MSI_MYSTIC_185_PROTOCOL.md`), opt-in with two
    warnings, never run on hardware, not in a package yet. Also with a GO: `asus.aura-usb`, every ASUS board with one of
-   five Aura USB controllers (`docs/ASUS_AURA_USB_PROTOCOL.md`), ARGB headers only, same limits. Open there: Gen2-off
-   command (persistence unknown).
+   five Aura USB controllers (`docs/ASUS_AURA_USB_PROTOCOL.md`), ARGB headers only, same limits. It switches only
+   the channel ASUS's own lookup names, otherwise all channels. Open there: Gen2-off command (persistence unknown).
 3. Then the owner picks from "Waiting for a GO or a decision".
 
 ## Rules (owner)
@@ -84,7 +84,7 @@ Other hardware checks (no profile of their own):
 | AK35I V4 full key map on firmware 0109; long cable sessions | not checked | |
 | AGON3 over DDC/CI | not built (firmware effects and two colors only) | `docs/AOC_AGON_LIGHTFX_PROTOCOL.md` |
 | ASRock Polychrome | profile not shipped (no direct path) | 2026-12-02 |
-| `asus.aura-usb`: any real board, Gen2 strips, colors after standby or next to Armoury Crate | not tested |  |
+| `asus.aura-usb`: any real board, channel lookup (no real answers known), onboard LEDs stay lit, Gen2 strips, colors after standby or next to Armoury Crate | not tested |  |
 | PawnIO 2.0.1 -> 2.2.0 upgrade; bundled PawnIO installer on a clean Windows | built, not tested | |
 | GPU preview on Intel, OpenGL, Metal, Linux | not tested | RTX 5080, AMD and WARP tested |
 
