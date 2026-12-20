@@ -18,7 +18,7 @@ the user's matching dynamically linked Qt SDK, under Qt's respective licenses.
 HIDAPI is separately supplied by the configured HIDAPI installation; see README.
 Research references do not add runtime code or change these licenses.
 
-The `hardware.*` files in `components/` (193 products) were converted once on
+193 products in `components/` (IDs `hardware.*`) were converted once on
 2026-11-28 from the component metadata of a local SignalRGB 2.5.86 installation.
 They contain only product name, maker, LED count, LED positions and address
 mapping, with categories and names checked by the owner. The application no

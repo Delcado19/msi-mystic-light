@@ -19,6 +19,6 @@
   {
     "file": "keyboard.svg",
     "license": "GPL-2.0-or-later",
-    "origin": "Schematic key positions derived from components/peripheral-vulcan.json; OpenRGB mapping provenance in THIRD_PARTY_NOTICES.md"
+    "origin": "Schematic key positions derived from components/hardware.keyboard.Roccat Vulcan 100_120 Aimo.2b8d3549.json; OpenRGB mapping provenance in THIRD_PARTY_NOTICES.md"
   }
 ]

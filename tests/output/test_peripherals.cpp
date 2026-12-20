@@ -68,7 +68,7 @@ private slots:
         QVERIFY(rejected([](DeviceProfile& p){p.channels[0].id="Other";}));
         QVERIFY(rejected([](DeviceProfile& p){p.channels[0].nativeModes={"static"};}));
         // Component: 105 distinct positions, addresses in XML order.
-        const auto component=loadComponentDefinition(QString(COMPONENT_DIRECTORY)+"/peripheral-ajazz-ak35i-v4.json");
+        const auto component=loadComponentDefinition(QString(COMPONENT_DIRECTORY)+"/hardware.keyboard.AJAZZ AK35I V4 (ISO-DE).5e48a8f2.json");
         QCOMPARE(component.positions.size(),105);
         {QSet<QPair<double,double>> unique; for(const auto& p:component.positions) unique.insert({p.x(),p.y()}); QCOMPARE(unique.size(),105);}
         for(int i=0;i<105;++i) QCOMPARE(component.mapping[i],i);

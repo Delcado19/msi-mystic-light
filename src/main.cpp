@@ -10,6 +10,7 @@
 #include "components/ComponentCatalog.h"
 #include "discovery/HardwareDiscovery.h"
 #include "startup/ConflictDialog.h"
+#include "editor/HardwareIdentity.h"
 #include "editor/LightingWindow.h"
 #include "output/HardwareOutput.h"
 #include <QDockWidget>
@@ -118,7 +119,7 @@ int main(int argc, char** argv)
     try {
         catalog = loadComponentCatalog(parser.value("component-dir"));
         for (const auto& component : catalog)
-            qInfo().noquote() << "Available component:" << component.id << component.name;
+            qInfo().noquote() << "Available component:" << hardwareCategory(component) + " | " + hardwareName(component) + " | " + component.id;
     } catch (const std::exception& error) {
         qWarning().noquote() << error.what();
         failed = true;

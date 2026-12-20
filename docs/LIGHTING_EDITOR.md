@@ -220,7 +220,7 @@ Always full window; **Back** asks Save/Discard/Cancel for unsaved edits.
 - Own components: one JSON per part in the folder from File > Settings > My components (`components/userFolder`),
   named `<name> - <8 hex>.json`, watched. **Add from file...**, **Show in folder**, **Remove copies...**.
   `custom-components.json` of older builds is split into the folder once.
-- Vendor parts (`hardware.*`, 193 from SignalRGB metadata, geometry only) and AiO coolers (one part per size) ship in
+- Vendor parts (IDs `hardware.*`, 193 from SignalRGB metadata, geometry only) and AiO coolers (one part per size) ship in
   `components/`. Unchecked wiring: `"verification": "unverified"` ("LED layout not verified" in Attach).
 - Cap: 256 definitions from projects and the user folder (built-ins not counted).
 

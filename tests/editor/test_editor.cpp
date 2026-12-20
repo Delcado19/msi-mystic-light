@@ -1993,7 +1993,7 @@ void EditorTest::componentDraftOperations()
     QCOMPARE(withWireOrder(strip,QVector<int>{15,14,13,12,11,10,9,8,7,6,5,4,3,2,1,0}).mapping.first(),15);
     const auto original=catalog().first();
     QCOMPARE(ComponentDraft::fromDefinition(original).toDefinition().toJson(),original.toJson());
-    const auto vulcan=ComponentDraft::fromDefinition(loadComponentDefinition(QString(TEST_COMPONENT_DIR)+"/peripheral-vulcan.json"));
+    const auto vulcan=ComponentDraft::fromDefinition(loadComponentDefinition(QString(TEST_COMPONENT_DIR)+"/hardware.keyboard.Roccat Vulcan 100_120 Aimo.2b8d3549.json"));
     QVERIFY(draftLocksCount(vulcan));QVERIFY(!draftLocksCount(strip));
     QVERIFY_EXCEPTION_THROWN(withRemoved(vulcan,{0}),std::invalid_argument);
     QCOMPARE(ComponentDraft::fromDefinition(vulcan.toDefinition()).nonPhysicalSlots,vulcan.nonPhysicalSlots);
@@ -2825,8 +2825,8 @@ void EditorTest::componentEditorCleanup()
     page->findChild<QPushButton*>("componentBack")->click();
     QTRY_VERIFY(play->isVisible());
     // AK35i: the Vulcan's even grid, row by row; wiring untouched.
-    const auto ajazz=loadComponentDefinition(QString(TEST_COMPONENT_DIR)+"/peripheral-ajazz-ak35i-v4.json");
-    const auto vulcan=loadComponentDefinition(QString(TEST_COMPONENT_DIR)+"/peripheral-vulcan.json");
+    const auto ajazz=loadComponentDefinition(QString(TEST_COMPONENT_DIR)+"/hardware.keyboard.AJAZZ AK35I V4 (ISO-DE).5e48a8f2.json");
+    const auto vulcan=loadComponentDefinition(QString(TEST_COMPONENT_DIR)+"/hardware.keyboard.Roccat Vulcan 100_120 Aimo.2b8d3549.json");
     QVector<QPointF> grid; for(int i=0;i<vulcan.positions.size();++i) if(!vulcan.nonPhysicalSlots.contains(vulcan.mapping[i])) grid.append(vulcan.positions[i]);
     auto sorted=[](QVector<QPointF> points){ std::sort(points.begin(),points.end(),[](QPointF a,QPointF b){return a.y()!=b.y() ? a.y()<b.y() : a.x()<b.x();}); return points; };
     QCOMPARE(sorted(ajazz.positions),sorted(grid));
@@ -2863,6 +2863,20 @@ void EditorTest::libraryReviewFixes()
     }
     auto builtIn=catalog(); builtIn.insert(fan.id,fan);
     { LightingDocument service(builtIn); service.load(project,playing); QCOMPARE(service.state().placements.first().componentId,QString("custom.fan")); }
+    // A shipped part that was only renamed (2026-12-20) stays the shipped part: no variant, no library copy.
+    auto renamed=fan; renamed.name="New name"; auto renamedCatalog=catalog(); renamedCatalog.insert(renamed.id,renamed);
+    { LightingDocument service(renamedCatalog); service.load(project,playing);
+      QCOMPARE(service.state().placements.first().componentId,fan.id); QCOMPARE(service.catalog().value(fan.id).name,renamed.name); }
+    {
+        const auto old=temporary.filePath("old.lighting.json"), oldFolder=temporary.filePath("OldLib");
+        { LightingDocument editor(builtIn); editor.addComponent(fan.id); editor.save(old); } // embeds every definition
+        { QFile file(old); QVERIFY(file.open(QIODevice::ReadOnly)); const auto root=QJsonDocument::fromJson(file.readAll()).object();
+          QVERIFY(root.value("schemaVersion").toInt()<25); QVERIFY(!root.value("components").toArray().isEmpty()); }
+        LightingDocument editor(renamedCatalog,nullptr,{},oldFolder); editor.load(old);
+        QCOMPARE(editor.state().placements.first().componentId,fan.id);
+        QCOMPARE(editor.catalog().value(fan.id).name,renamed.name);
+        QVERIFY(QDir(oldFolder).entryList({"*.json"},QDir::Files).isEmpty());
+    }
     auto changed=fan; changed.positions[0]={0,7}; auto shipped=catalog(); shipped.insert(changed.id,changed);
     {
         LightingDocument service(shipped); service.load(project,playing);
@@ -3422,7 +3436,7 @@ void EditorTest::layoutShowsPhotos()
     }
     // A case lights only its narrow front strip: the photo grows around it (as in Devices) instead of shrinking
     // into the strip's frame.
-    for(const auto& part:parts) if(part.name=="be quiet! Dark Base 701 Case") { ++cases;
+    for(const auto& part:parts) if(part.name=="be quiet! Dark Base 701") { ++cases;
         const auto image=render(part,true); const auto body=hardwareBodyBounds(part);
         const double bodyWidth=body.width()*200/std::max({.01,body.width(),body.height()});
         int left=240,right=-1; for(int y=0;y<240;++y) for(int x=0;x<240;++x) if(qAlpha(image.pixel(x,y))>32) { left=std::min(left,x); right=std::max(right,x); }
@@ -3464,19 +3478,19 @@ void EditorTest::productPhotosByCategory()
     const auto parts=shippedCatalog();
     const auto byName=[&](const QString& name){ for(const auto& part:parts) if(part.name==name) return part; return ComponentDefinition{}; };
     const auto cpu=byName("Corsair Hydro X XC7 RGB PRO CPU Water Block"), gpu=byName("Corsair GPU Water Block");
-    const auto housing=byName("be quiet! Dark Base 701 Case"), strip=byName("Lian Li O11 Dynamic Evo Front Strip");
+    const auto housing=byName("be quiet! Dark Base 701"), strip=byName("Lian Li O11 Dynamic Evo Front Strip");
     QVERIFY(!cpu.id.isEmpty() && !gpu.id.isEmpty() && !housing.id.isEmpty() && !strip.id.isEmpty());
     QCOMPARE(hardwareArtworkCategory(gpu),QString("Water blocks")); // a row of LEDs, but not a strip
     QCOMPARE(hardwareArtworkCategory(strip),QString("Strips"));     // case lighting keeps its strip drawing
     const auto image=[](const ComponentDefinition& part){ return hardwarePreviewPhoto(part).toImage(); };
-    QVERIFY(!image(cpu).isNull()); QVERIFY(!image(gpu).isNull()); QVERIFY(!image(housing).isNull()); QVERIFY(!image(byName("DeepCool AK400 Heatsink")).isNull()); // CPU air coolers
+    QVERIFY(!image(cpu).isNull()); QVERIFY(!image(gpu).isNull()); QVERIFY(!image(housing).isNull()); QVERIFY(!image(byName("DeepCool AK400")).isNull()); // CPU air coolers
     // Owner 2026-11-28: RAM accessories show lit RAM, fan frames the fan photo.
-    QCOMPARE(image(byName("Thermaltake Pacific R1")),image(byName("ADATA XPG Lancer Blade RGB / 8 LEDs")));
-    QCOMPARE(image(byName("EZDIY-FAB ARGB DDR Memory RAM Cooler")),image(byName("ADATA XPG Lancer Blade RGB / 8 LEDs")));
-    QCOMPARE(image(byName("Phanteks Halos Lux Digital")),image(byName("Generic fan / 12 addresses")));
+    QCOMPARE(image(byName("Thermaltake Pacific R1")),image(byName("ADATA XPG Lancer Blade RGB (8 LEDs)")));
+    QCOMPARE(image(byName("EZDIY-FAB ARGB DDR Memory RAM Cooler")),image(byName("ADATA XPG Lancer Blade RGB (8 LEDs)")));
+    QCOMPARE(image(byName("Phanteks Halos Lux Digital")),image(byName("Generic Fan (12 LEDs)")));
     // Light panels (owner photo 2026-11-28), also the LC100 whose LEDs sit in one row.
     const auto panel=image(byName("Nanoleaf Panel")); QVERIFY(!panel.isNull());
-    QCOMPARE(image(byName("Corsair LC100 Panel")),panel); QCOMPARE(image(byName("Misc Hexagon Wall Panel")),panel);
+    QCOMPARE(image(byName("Corsair LC100")),panel); QCOMPARE(image(byName("Misc Hexagon Wall Panel")),panel);
     QVERIFY(!image(byName("Xilence M.2 ARGB Cover")).isNull()); // SSD heatsink (owner photo 2026-11-28)
     // Chair lighting kits show the chair (owner photo 2026-11-28), also when their LEDs sit in one row.
     const auto chair=image(byName("Vertagear RGB Bottom Kit (Underglow)")); QVERIFY(!chair.isNull());
@@ -3489,7 +3503,7 @@ void EditorTest::productPhotosByCategory()
     const auto agon=parts.value("monitor.agon3"); QVERIFY(!image(agon).isNull());
     QCOMPARE(hardwareArtworkCategory(agon),QString("Monitors")); QCOMPARE(hardwareBodyBounds(agon).size(),QSizeF(3,2.5));
     QVERIFY(image(cpu)!=image(gpu)); // each water block has its own photo
-    QVERIFY(image(gpu)!=image(byName("Gigabyte RTX 5080 AERO OC / logo")));
+    QVERIFY(image(gpu)!=image(byName("Gigabyte RTX 5080 AERO OC (logo)")));
     // Mainboards get the mainboard photo; the MSI I/O shield part keeps its I/O shield photo.
     auto board=parts.value("msi.ioshield"); QVERIFY(!board.id.isEmpty());
     auto mainboard=board; mainboard.id="custom.board"; mainboard.name="Some board"; mainboard.category="Motherboards";
@@ -4063,7 +4077,7 @@ void EditorTest::componentEditorInstanceMode()
     page->askUnsaved=[](const QString&){return QMessageBox::Discard;};
     window.findChild<QAction*>("workspaceEffects")->trigger(); QVERIFY(pages->currentWidget()!=page);
     // Review Focus 3: protocol slots lock count and wiring; Apply keeps mapping and reserved slots.
-    const auto vulcan=loadComponentDefinition(QString(TEST_COMPONENT_DIR)+"/peripheral-vulcan.json");
+    const auto vulcan=loadComponentDefinition(QString(TEST_COMPONENT_DIR)+"/hardware.keyboard.Roccat Vulcan 100_120 Aimo.2b8d3549.json");
     window.document().defineComponent(vulcan);
     const auto keyboard=window.document().addComponent(vulcan.id);
     layout->select(keyboard);
@@ -4157,7 +4171,7 @@ void EditorTest::componentAuthoring()
 
 void EditorTest::keyboardLedPresentation()
 {
-    const auto definition=loadComponentDefinition(QString(TEST_COMPONENT_DIR)+"/peripheral-vulcan.json");
+    const auto definition=loadComponentDefinition(QString(TEST_COMPONENT_DIR)+"/hardware.keyboard.Roccat Vulcan 100_120 Aimo.2b8d3549.json");
     QCOMPARE(definition.nonPhysicalSlots.size(),39); QVERIFY(!definition.nonPhysicalSlots.contains(0));
     auto legacy=definition.toJson(); legacy.remove("nonPhysicalSlots");
     QCOMPARE(ComponentDefinition::fromJson(legacy).nonPhysicalSlots,definition.nonPhysicalSlots);
@@ -4487,7 +4501,7 @@ void EditorTest::explicitDiscovery()
             dialog->findChild<QSpinBox*>("hardwareQuantity")->setValue(64);
             auto* ok=dialog->findChild<QPushButton*>("confirmAddHardware"); QVERIFY(!ok->isEnabled());
             dialog->findChild<QSpinBox*>("hardwareQuantity")->setValue(quantity); QVERIFY(ok->isEnabled());
-            if(query.contains("fan")) {
+            if(query.contains("Fan")) {
                 auto* search=dialog->findChild<QLineEdit*>("hardwareSearch"); search->clear(); dialog->findChild<QListWidget*>("hardwareProducts")->setCurrentRow(0); QCoreApplication::processEvents();
                 QVERIFY(dialog->grab().save(artifactDirectory()+"/hardware-picker.png")); search->setText(query);
             }
@@ -4495,7 +4509,7 @@ void EditorTest::explicitDiscovery()
         });
         discover.start(0); window.findChild<QPushButton*>("addHeaderComponents")->click(); QVERIFY(attached);
     };
-    attach("Generic fan / 8",2); attach("Generic strip / 8",1);
+    attach("Generic Fan (8 LEDs)",2); attach("Generic Strip (8 LEDs)",1);
     QCOMPARE(window.document().state().placements.size(),3); QCOMPARE(window.document().state().assignments.size(),1);
     QCOMPARE(window.document().state().assignments[0].endpoint,QString("exact-test-path"));
     for(const auto& placement:window.document().state().placements)
@@ -7318,9 +7332,9 @@ void EditorTest::deviceArtworkAlignment()
     QCOMPARE(hardwareName(strip),QString("Phanteks D30-120"));
     auto diagonal=strip;for(auto& point:diagonal.positions)point={point.x(),point.x()};QCOMPARE(hardwareArtworkCategory(diagonal),QString("Strips"));
     auto ring=strip;ring.positions[7].ry()+=.01;QCOMPARE(hardwareArtworkCategory(ring),QString("Fans"));
-    auto apex=loadComponentDefinition(QString(TEST_COMPONENT_DIR)+"/peripheral-apex3.json");
-    auto vulcan=loadComponentDefinition(QString(TEST_COMPONENT_DIR)+"/peripheral-vulcan.json");
-    auto mouse=loadComponentDefinition(QString(TEST_COMPONENT_DIR)+"/peripheral-basilisk.json");
+    auto apex=loadComponentDefinition(QString(TEST_COMPONENT_DIR)+"/hardware.keyboard.SteelSeries Apex 3.1f50acf8.json");
+    auto vulcan=loadComponentDefinition(QString(TEST_COMPONENT_DIR)+"/hardware.keyboard.Roccat Vulcan 100_120 Aimo.2b8d3549.json");
+    auto mouse=loadComponentDefinition(QString(TEST_COMPONENT_DIR)+"/hardware.mouse.Razer Basilisk V3.cc1b8a2c.json");
     // Legacy projects bake rotation/anisotropic scaling into positions; never rewrite them to fit an icon.
     for(auto& point:mouse.positions)point={-point.y()*1.3,point.x()*1.2};
     for(auto& point:vulcan.positions)point={point.x()*2.4-6.9,point.y()*1.85-1.15};
@@ -7355,7 +7369,7 @@ void EditorTest::deviceArtworkAlignment()
 
 void EditorTest::singleZoneGpuArtwork()
 {
-    const auto gpu=loadComponentDefinition(QString(TEST_COMPONENT_DIR)+"/gpu.aero5080.json");
+    const auto gpu=loadComponentDefinition(QString(TEST_COMPONENT_DIR)+"/hardware.graphics-card.Gigabyte RTX 5080 AERO OC (logo).0e199a50.json");
     QCOMPARE(hardwareCategory(gpu),QString("Graphics cards"));const auto bounds=hardwareBodyBounds(gpu);
     QVERIFY(bounds.width()>=6);QVERIFY(bounds.height()>=2.8);QCOMPARE(bounds.center(),QPointF(0,0));
     LightingDocument document({{gpu.id,gpu}});document.addComponent(gpu.id);
@@ -7375,8 +7389,8 @@ void EditorTest::singleZoneGpuArtwork()
 
 void EditorTest::modelLabelsAndFullsizeKeyboard()
 {
-    auto vulcan=loadComponentDefinition(QString(TEST_COMPONENT_DIR)+"/peripheral-vulcan.json");
-    auto apex=loadComponentDefinition(QString(TEST_COMPONENT_DIR)+"/peripheral-apex3.json");
+    auto vulcan=loadComponentDefinition(QString(TEST_COMPONENT_DIR)+"/hardware.keyboard.Roccat Vulcan 100_120 Aimo.2b8d3549.json");
+    auto apex=loadComponentDefinition(QString(TEST_COMPONENT_DIR)+"/hardware.keyboard.SteelSeries Apex 3.1f50acf8.json");
     auto other=vulcan;other.id="custom.vulcan";other.name="Roccat Vulcan 100/120 AIMO #9";
     LightingDocument document({{vulcan.id,vulcan},{apex.id,apex},{other.id,other}});
     const auto first=document.addComponent(vulcan.id);QCOMPARE(document.componentName(document.state().placements[0]),QString("Roccat Vulcan 100/120 AIMO"));
@@ -7400,7 +7414,7 @@ void EditorTest::modelLabelsAndFullsizeKeyboard()
 
 void EditorTest::dedicatedDeviceIsNotAChain()
 {
-    const auto apex=loadComponentDefinition(QString(TEST_COMPONENT_DIR)+"/peripheral-apex3.json");
+    const auto apex=loadComponentDefinition(QString(TEST_COMPONENT_DIR)+"/hardware.keyboard.SteelSeries Apex 3.1f50acf8.json");
     const auto profile=DeviceProfile::load(QString(TEST_COMPONENT_DIR)+"/../profiles/apex3-161a.json");
     ProfileCandidate candidate;candidate.profileId=profile.id;candidate.device.path="fixture://apex";
     LightingWindow window({{apex.id,apex}},[candidate]{return QVector<ProfileCandidate>{candidate};},nullptr,{profile});window.show();QVERIFY(QTest::qWaitForWindowExposed(&window));

@@ -12,21 +12,23 @@ commit "docs: CONTINUE.md rewritten" of 2026-12-07).
 - Build `build\r36-build.cmd`, tests `build\r36-ctest.cmd`: 26 CTest suites.
 - Package: bump `studioBuildId` in `src/editor/LightingWindow.cpp`, then `python -I scripts/package_release.py
   --runtime build/r36/Release --archive <Downloads zip> --folder LightingStudio-rNN --no-checksum`.
+- Not in a package yet (2026-12-20): component names and file names follow one scheme (`docs/HARDWARE_MODULES.md`, "Component
+  schema"), IDs unchanged; older projects that embed a renamed part use the shipped one instead of making a copy.
 - The owner runs the installed service; the editor streams every edit to it (`ServicePanel`, every 80 ms).
 
 ## Next
 
 1. Planned A: 455 more Gigabyte Fusion2 profiles built 2026-12-19, 459 in total (source SignalRGB or, first-hand, Gigabyte
-   Control Center; opt-in, never run on hardware; not in a package yet). Third/fourth
+   Control Center; opt-in, never run on hardware; in R85/R86). Third/fourth
    ARGB header built on 131 IT5711 boards, 10 boards with two controllers included. Open: TRX40 AORUS
    XTREME, Z490 AORUS XTREME and its WATERFORCE version (two controllers), and others that Gigabyte's table does not list.
 2. Boards common to both sources (owner request 2026-12-19): `docs/hardware-inventory/shared-boards.csv`. Built with
    the owner's GO: `msi.mystic185`, 69 older MSI product IDs (`docs/MSI_MYSTIC_185_PROTOCOL.md`), opt-in with two
-   warnings, never run on hardware, not in a package yet. Also with a GO: `asus.aura-usb`, every ASUS board with one of
+   warnings, never run on hardware, in R85/R86. Also with a GO: `asus.aura-usb`, every ASUS board with one of
    five Aura USB controllers (`docs/ASUS_AURA_USB_PROTOCOL.md`), ARGB headers only, same limits. It switches only
    the channel ASUS's own lookup names, otherwise all channels. Open there: Gen2-off command (persistence unknown).
    `asrock.polychrome-usb`, every ASRock board with `26CE:01A2` (`docs/ASROCK_POLYCHROME_USB_PROTOCOL.md`), opt-in, never
-   run on hardware, not in a package yet; a frame covers the whole board, so unassigned zones go dark. Not built there:
+   run on hardware, in R85/R86; a frame covers the whole board, so unassigned zones go dark. Not built there:
    older ASRock boards on SMBus (B450, X570, Z390) and the Deskmini strip `26CE:01A6`.
 3. Then the owner picks from "Waiting for a GO or a decision".
 
@@ -136,7 +138,6 @@ Other hardware checks (no profile of their own):
 ## Waiting for a GO or a decision
 
 - GPU setting without restart; fitted view including source frames; service stream without the temp-file round trip.
-- New package with the boards of 2026-12-19.
 - SMBus/Super-I/O boards, older ASRock boards included (bus shared with RAM SPD). MSI 112/162 families stay out (no live
   per-LED output).
 - CodeRabbit review of the commits after 372efed.

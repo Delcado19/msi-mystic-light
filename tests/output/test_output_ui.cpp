@@ -212,8 +212,9 @@ void OutputUiTest::auxiliaryInventory()
     const QDir directory=QFileInfo(TEST_PROFILE_PATH).absoluteDir();
     QVector<DeviceProfile> profiles{profile()};
     ComponentCatalog components;
+    const auto shipped=loadComponentCatalog(directory.filePath("../components"));
     for(const auto& id:QStringList{"gpu.aero5080","msi.ioshield","ram.xpg"}) {
-        const auto component=loadComponentDefinition(directory.filePath("../components/"+id+".json")); components.insert(component.id,component);
+        const auto component=shipped.value(id); QCOMPARE(component.id,id); components.insert(id,component);
     }
     QVector<ProfileCandidate> candidates{{identity(),profile().id}};
     for(const auto& file:QStringList{"gigabyte-aero-5080","xpg-ram-71","xpg-ram-73"}) {

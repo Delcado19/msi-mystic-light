@@ -62,7 +62,12 @@ MSVC and SDK. No remote module installation.
 - `schemaVersion`, `id`, `name`, `ledCount`, `mapping` (permutation of wire indices), `positions` (product units, 20 canvas
   px each). Optional: `manufacturer`, `category`, `housing`, `layers`, `nonPhysicalSlots`, `baseId`, `verification`
   (`verified`, `manufacturer`, `unverified`; missing = unverified). Schema 2 stores addresses separately from points.
-- Built-ins and 193 SignalRGB-derived `hardware.*` files ship in `components/`; a user file with a built-in ID is skipped.
+- Built-ins ship in `components/`, 193 products of them (IDs `hardware.*`) derived from SignalRGB; a user file with a
+  built-in ID is skipped. File name: `hardware.<kind>.<name>.<8 hex>.json` (first 8 hex digits of the ID's SHA-256, as for
+  user files; characters Windows forbids become `_`). Projects and profiles refer to the `id`, so it never changes; name
+  and file name may. Two files with the same ID stop the catalog from loading: unpack a package into a new folder.
+- Names: maker, model, size; a product type only where the model is unclear without it (`Corsair QL Fan`), sizes as
+  `120` or `(240 mm)`, variants and LED counts in parentheses. Checked by `tests/docs/test_component_files.py`.
 - `channelMapping` chains products in wire order; rejects unknown IDs, overflow of `maxLeds` and wrong `fixedLeds` totals.
 
 ## Discovery

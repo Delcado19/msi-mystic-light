@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "id": "monitor.agon3",
+  "name": "AOC AGON3 AG276QZD2 (rear light)",
+  "category": "Monitors",
+  "ledCount": 1,
+  "positions": [
+    [
+      0,
+      0
+    ]
+  ],
+  "mapping": [
+    0
+  ],
+  "housing": [
+    -1.485,
+    -0.8575,
+    3,
+    2.5
+  ]
+}

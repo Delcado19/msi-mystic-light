@@ -116,6 +116,9 @@ QString reconcileDefinition(ComponentDefinition definition, const ComponentCatal
     auto same = [&](const ComponentCatalog& catalog) {
         return catalog.contains(definition.id) && catalog.value(definition.id).toJson() == definition.toJson();
     };
+    // Shipped parts get renamed (2026-12-20): an old project's copy that differs only in its name is the same part.
+    const auto unnamed = [](const ComponentDefinition& part) { auto json = part.toJson(); json.remove("name"); return json; };
+    if (installed.contains(definition.id) && unnamed(installed.value(definition.id)) == unnamed(definition)) return definition.id;
     if (same(installed) || same(custom)) return definition.id;
     if (installed.contains(definition.id) || custom.contains(definition.id)) {
         // A content-derived ID makes a second open of an old project reuse the same variant.
@@ -1226,6 +1229,7 @@ void LightingDocument::load(const QString& fileName, const QJsonArray& playbackD
                 // copy under a content-derived variant, as for edited library entries below.
                 auto shipped = initialCatalog_.value(definition.id).toJson(), carried = definition.toJson();
                 shipped.remove("verification"); carried.remove("verification");
+                shipped.remove("name"); carried.remove("name"); // renamed shipped part, see reconcileDefinition
                 if (shipped != carried) migratedIds.insert(definition.id, reconcileDefinition(definition, initialCatalog_, custom));
                 continue;
             }
