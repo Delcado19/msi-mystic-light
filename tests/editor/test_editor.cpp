@@ -216,6 +216,7 @@ private slots:
     void snapLayoutPositions();
     void snapEffectAndGradient();
     void snapLedArrangement();
+    void ledSmartGuides();
     void snapPaletteStops();
     void dragCycleColors();
     void snapControls();
@@ -6386,6 +6387,49 @@ void EditorTest::snapLedArrangement()
     QCOMPARE(draft.positions[0],QPointF(.75,.75));
     QCOMPARE(draft.positions[1],QPointF(3.25,0));
     QCOMPARE(draft.mapping,component.mapping);
+}
+
+void EditorTest::ledSmartGuides()
+{
+    // Owner report 2026-12-20: in the Component Editor LEDs snapped to the grid only, and only on release.
+    SnapGrid{true,10}.save();
+    auto component=catalog().first();component.category="Other";component.positions={{0,0},{3.1,2.1},{7.3,5.4}};
+    ComponentCanvas view; view.resize(640,400); auto draft=ComponentDraft::fromDefinition(component); draft.housing={}; view.setSmartGuides(true); view.setDraft(draft); int edits=0;
+    connect(&view,&ComponentCanvas::draftEdited,&view,[&](const ComponentDraft& after,const QString&){draft=after;++edits;view.setDraft(after);});
+    view.show();QVERIFY(QTest::qWaitForWindowExposed(&view)); view.fit(); view.zoomBy(2/view.zoom());
+    const auto item=[&](int row)->QGraphicsItem* { for(auto* led:view.scene()->items())if(led->type()==QGraphicsEllipseItem::Type && led->data(0).toInt()==row)return led; return nullptr; };
+    const auto drag=[&](QPointF from,QPointF to,Qt::KeyboardModifiers modifiers=Qt::NoModifier) {
+        const auto start=view.mapFromScene(from*ComponentCanvas::unit),end=view.mapFromScene(to*ComponentCanvas::unit);
+        QTest::mousePress(view.viewport(),Qt::LeftButton,Qt::NoModifier,start);
+        QMouseEvent move(QEvent::MouseMove,QPointF(end),view.viewport()->mapToGlobal(QPointF(end)),Qt::NoButton,Qt::LeftButton,modifiers);
+        QApplication::sendEvent(view.viewport(),&move);
+    };
+    const auto release=[&](QPointF to,Qt::KeyboardModifiers modifiers=Qt::NoModifier){QTest::mouseRelease(view.viewport(),Qt::LeftButton,modifiers,view.mapFromScene(to*ComponentCanvas::unit));};
+    const auto near=[](QPointF a,QPointF b){return QLineF(a,b).length()<1e-6;};
+    // A click that slips by two pixels only selects.
+    drag({3.1,2.1},{3.14,2.1});release({3.14,2.1});QCOMPARE(edits,0);QCOMPARE(view.selectedRows(),QSet<int>{1});
+    // In line with LED 2 in x, on the grid in y; already while the button is held.
+    drag({0,0},{3.06,.95}); QVERIFY(near(item(0)->pos()/ComponentCanvas::unit,{3.1,1}));
+    QVERIFY(view.grab().save(artifactDirectory()+"/led-smart-guides.png"));
+    release({3.06,.95}); QCOMPARE(edits,1); QVERIFY(near(draft.positions[0],{3.1,1}));
+    // Alt places freely.
+    drag({3.1,1},{5.05,2.15},Qt::AltModifier);release({5.05,2.15},Qt::AltModifier);
+    QVERIFY(QLineF(draft.positions[0],{5.05,2.15}).length()<.05);QVERIFY(std::abs(draft.positions[0].y()-2.1)>1e-3);
+    // A selection follows the grabbed LED, not the lowest row, and keeps its form.
+    draft.positions={{0,0},{1.07,.93},{7.3,5.4}};view.setDraft(draft);view.selectRows({0,1});
+    drag({1.07,.93},{4.4,5.36});release({4.4,5.36});
+    QVERIFY(near(draft.positions[1],{4.5,5.4}));QVERIFY(near(draft.positions[1]-draft.positions[0],{1.07,.93}));
+    // An edit from elsewhere (undo) ends the held drag.
+    edits=0;drag({7.3,5.4},{6,4});view.setDraft(draft);release({6,4});QCOMPARE(edits,0);
+    // The menu switch reaches the canvas, which is built on first use and also takes a switch set before that.
+    LightingWindow window(catalog(),[]{return QVector<ProfileCandidate>{};});
+    auto* guides=window.findChild<QAction*>("smartGuides");QVERIFY(guides->isChecked());guides->setChecked(false);
+    window.findChild<QPushButton*>("openComponentEditor")->click();
+    auto* pageCanvas=window.findChild<ComponentCanvas*>("componentCanvas");QVERIFY(pageCanvas);QVERIFY(!pageCanvas->smartGuides());
+    guides->setChecked(true);QVERIFY(pageCanvas->smartGuides());
+    // Switched off: grid only.
+    view.setSmartGuides(false);draft.positions={{0,0},{3.1,2.1},{7.3,5.4}};view.setDraft(draft);
+    drag({0,0},{3.06,.95});release({3.06,.95});QVERIFY(near(draft.positions[0],{3,1}));
 }
 
 void EditorTest::dragCycleColors()

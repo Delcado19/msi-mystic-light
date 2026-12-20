@@ -204,7 +204,8 @@ Opened from Devices (library) or Layout > **Edit LEDs** (one placement; **Apply*
 Always full window; **Back** asks Save/Discard/Cancel for unsaved edits.
 
 - List: My components, Device copies (`instance.*` / `restored.*`), Built-in (view only; **Make a copy**).
-- Canvas: click adds an LED, drag moves, box select, right-click deletes. Snaps to a quarter unit (Alt ignores).
+- Canvas: click adds an LED, drag moves, box select, right-click deletes. Snaps while dragging: to
+  other LEDs in line (Smart guides), otherwise to a quarter unit (Alt ignores both).
   Numbers are addresses; each ring is one chain; **Shared links** (legend switch) shows shared addresses.
 - Housing frame (`housing: [x, y, w, h]`) for all parts except strips and cables: LEDs stay inside unless Alt; top-left
   handle moves, bottom-right scales proportionally. Background: dimmed owner photo. Strips are built from fixed tiles.

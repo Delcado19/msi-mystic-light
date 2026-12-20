@@ -50,6 +50,7 @@ public:
     void reloadLibrary() { refreshList(entryId_); }
     // Align / Snap menu of the window, while this page is open.
     void alignSelection(const QString& alignment);
+    void setSmartGuides(bool enabled); // the Align / Snap menu switch, shared with the other canvases
 signals:
     void closeRequested();
     void savedForAttach(const QString& id);

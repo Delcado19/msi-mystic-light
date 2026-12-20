@@ -151,6 +151,7 @@ void ComponentCanvas::selectRows(const QSet<int>& rows)
 }
 
 void ComponentCanvas::setGridVisible(bool visible) { grid_ = visible; viewport()->update(); }
+void ComponentCanvas::setSmartGuides(bool enabled) { smartGuides_ = enabled; guides_.clear(); viewport()->update(); }
 void ComponentCanvas::setPathVisible(bool visible) { path_ = visible; rebuild(); }
 void ComponentCanvas::setSharedLinksVisible(bool visible)
 {
@@ -253,7 +254,8 @@ void ComponentCanvas::rebuild()
     const auto selection = selectedRows();
     // clear() deletes a handle that may still be held (Ctrl+Z while dragging): forget it, and let the
     // release end that gesture without an edit (CodeRabbit PR #10, use after free).
-    if (pressHandle_) { pressHandle_ = nullptr; handleCancelled_ = true; }
+    if (pressHandle_ || pressOnLed_) { pressHandle_ = nullptr; pressOnLed_ = false; handleCancelled_ = true; }
+    guides_.clear();
     highlight_.clear(); visibleRows_.clear(); // clear() deletes them
     rebuilding_ = true; scene()->clear(); rebuilding_ = false;
     const bool wiring = tool_ == Tool::Wire;
@@ -448,14 +450,48 @@ QString ComponentCanvas::alignSelection(const QString& alignment)
     return {};
 }
 
-QPointF ComponentCanvas::snapped(QPointF point, Qt::KeyboardModifiers modifiers) const
+QPointF ComponentCanvas::snapped(QPointF point, Qt::KeyboardModifiers modifiers, const QHash<int, QPointF>& moving)
 {
+    guides_.clear();
+    if (modifiers & Qt::AltModifier) return point;
     // The Layout's snap switch applies, but not its spacing: 10 Layout px (half a unit) was coarser than
     // the LED pitch of real strips (owner review 2026-11-26: "grid is really coarse").
     auto grid = SnapGrid::load();
-    if (!grid.enabled || (modifiers & Qt::AltModifier)) return point;
     grid.spacing = gridStep * unit;
-    return grid.snap(point);
+    auto result = grid.snap(point);
+    if (!smartGuides_) return result;
+    // LEDs win over the grid: shapes and strips rarely lie on it, so the grid alone pulled an LED out of line
+    // with its neighbours.
+    std::optional<QPointF> column, row; // the LED lined up with, per axis
+    double bestX = 6 / zoom(), bestY = bestX;
+    for (auto it = visibleRows_.cbegin(); it != visibleRows_.cend(); ++it) {
+        if (moving.contains(it.key())) continue;
+        const double dx = std::abs(it->x() - point.x()), dy = std::abs(it->y() - point.y());
+        // Among LEDs in one line the nearest one carries the guide.
+        if (dx < bestX - 1e-6 || (column && dx < bestX + 1e-6 && dy < std::abs(column->y() - point.y()))) { bestX = dx; column = *it; }
+        if (dy < bestY - 1e-6 || (row && dy < bestY + 1e-6 && dx < std::abs(row->x() - point.x()))) { bestY = dy; row = *it; }
+    }
+    if (column) result.setX(column->x());
+    if (row) result.setY(row->y());
+    if (column) guides_.append(QLineF(*column, result));
+    if (row) guides_.append(QLineF(*row, result));
+    return result;
+}
+
+void ComponentCanvas::dragLeds(QPoint position, Qt::KeyboardModifiers modifiers)
+{
+    // A click that slips by a pixel selects; it must not snap the LED to another place.
+    if (!draggingLeds_ && (position - pressPosition_).manhattanLength() < QApplication::startDragDistance()) return;
+    if (readOnly_ || pressItemPositions_.isEmpty()) return;
+    draggingLeds_ = true;
+    // The grabbed LED snaps and the others keep their distance to it, so a shape keeps its form.
+    const auto anchor = pressItemPositions_.contains(pressRow_) ? pressItemPositions_.value(pressRow_) : *pressItemPositions_.cbegin();
+    const auto delta = snapped(anchor + mapToScene(position) - pressScene_, modifiers, pressItemPositions_) - anchor;
+    for (auto* item : scene()->selectedItems()) {
+        const auto start = pressItemPositions_.constFind(item->data(0).toInt());
+        if (start != pressItemPositions_.cend()) item->setPos(insideHousing((*start + delta) / unit, modifiers) * unit);
+    }
+    viewport()->update();
 }
 
 void ComponentCanvas::mousePressEvent(QMouseEvent* event)
@@ -487,12 +523,13 @@ void ComponentCanvas::mousePressEvent(QMouseEvent* event)
         }
         event->accept(); return;
     }
-    pressPosition_ = position;
+    pressPosition_ = position; pressScene_ = mapToScene(position); draggingLeds_ = false;
     pressHandle_ = nullptr; handleCancelled_ = false;
     for (auto* item : items(position)) if (item->data(0).toInt() == housingMoveHandle || item->data(0).toInt() == housingScaleHandle) {
         pressHandle_ = item; pressHandlePosition_ = item->pos(); break;
     }
-    pressOnLed_ = !pressHandle_ && ledAt(position) != nullptr;
+    const auto* pressed = pressHandle_ ? nullptr : ledAt(position);
+    pressOnLed_ = pressed != nullptr; pressRow_ = pressed ? pressed->data(0).toInt() : -1;
     setDragMode(pressOnLed_ ? QGraphicsView::NoDrag : QGraphicsView::RubberBandDrag);
     QGraphicsView::mousePressEvent(event);
     pressItemPositions_.clear();
@@ -512,6 +549,7 @@ void ComponentCanvas::mouseMoveEvent(QMouseEvent* event)
     const auto* hovered = ledAt(position);
     const int row = hovered ? hovered->data(0).toInt() : -1;
     if (row != hoveredRow_) { hoveredRow_ = row; updateHighlight(); }
+    if (pressOnLed_ && (event->buttons() & Qt::LeftButton)) { dragLeds(position, event->modifiers()); event->accept(); return; }
     QGraphicsView::mouseMoveEvent(event);
 }
 
@@ -541,17 +579,15 @@ void ComponentCanvas::mouseReleaseEvent(QMouseEvent* event)
         return;
     }
     if (pressOnLed_) {
-        pressOnLed_ = false;
-        QList<QGraphicsItem*> moved;
-        for (auto* item : scene()->selectedItems())
-            if (pressItemPositions_.contains(item->data(0).toInt()) && pressItemPositions_.value(item->data(0).toInt()) != item->pos()) moved.append(item);
-        if (moved.isEmpty()) return;
-        // Snap the lowest moved row and carry the others along, so a shape keeps its form.
-        auto* anchor = *std::min_element(moved.begin(), moved.end(), [](auto* a, auto* b) { return a->data(0).toInt() < b->data(0).toInt(); });
-        const auto delta = snapped(anchor->pos(), event->modifiers()) - anchor->pos();
+        dragLeds(position, event->modifiers());
+        pressOnLed_ = false; guides_.clear(); viewport()->update();
+        if (!draggingLeds_) return;
         auto after = draft_;
-        for (auto* item : moved) after.positions[item->data(0).toInt()] = insideHousing((item->pos() + delta) / unit, event->modifiers());
-        emit draftEdited(after, "Move LEDs");
+        for (auto* item : scene()->selectedItems()) {
+            const int row = item->data(0).toInt();
+            if (pressItemPositions_.contains(row) && pressItemPositions_.value(row) != item->pos()) after.positions[row] = item->pos() / unit;
+        }
+        if (after.positions != draft_.positions) emit draftEdited(after, "Move LEDs");
         return;
     }
     if (!locked_ && !readOnly_ && (position - pressPosition_).manhattanLength() < QApplication::startDragDistance()) {
@@ -598,6 +634,15 @@ void ComponentCanvas::leaveEvent(QEvent* event)
     emit cursorMoved(std::nullopt);
     if (hoveredRow_ >= 0) { hoveredRow_ = -1; updateHighlight(); }
     QGraphicsView::leaveEvent(event);
+}
+
+void ComponentCanvas::drawForeground(QPainter* painter, const QRectF&)
+{
+    if (guides_.isEmpty()) return;
+    QPen pen(studioThemeColor("@accent"), 1.5, Qt::DashLine); pen.setCosmetic(true);
+    painter->save(); painter->setPen(pen);
+    for (const auto& line : guides_) painter->drawLine(line);
+    painter->restore();
 }
 
 void ComponentCanvas::drawBackground(QPainter* painter, const QRectF& rect)

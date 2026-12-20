@@ -11,7 +11,7 @@ commit "docs: CONTINUE.md rewritten" of 2026-12-07).
   `asus.aura-usb`, `asrock.polychrome-usb`; see "Next"). The last code commit is
   `49d1c00` (ASRock), pushed, CI green. The build ID in the source is still R84; bump it before packaging.
 - Also not in any package: the drawn LED strip follows the LED addresses (2026-12-20; on rewired strips it cut across
-  the shape). Tested offscreen, not yet seen by the owner.
+  the shape); Smart guides and live snapping for LEDs in the Component Editor. Tested offscreen, not yet seen by the owner.
 - Build `build\r36-build.cmd`, tests `build\r36-ctest.cmd`: 26 CTest suites.
 - Package: bump `studioBuildId` in `src/editor/LightingWindow.cpp`, then `python -I scripts/package_release.py
   --runtime build/r36/Release --archive <Downloads zip> --folder LightingStudio-rNN --no-checksum`.
@@ -119,7 +119,7 @@ Other hardware checks (no profile of their own):
 | AiO fans chained vs mirrored (NZXT Kraken Core, Corsair Nautilus); Galahad II layout | guess |
 | GPU preview: 2 window updates per mouse move, 30 fps while dragging | measured in a test harness, not fixed |
 | `previewRunsAtThirtyFrames` | flaky under load |
-| Service test `failingDeviceIsRetriedAlone` | intermittent in CI: failed twice (run 47831921661 and 2026-12-19) with "The device was not found by the last check" instead of the driver's error; 5 local repeats passed; not fixed |
+| Service test `failingDeviceIsRetriedAlone` | intermittent in CI: failed twice (run 47831921661 and 2026-12-19) with "The device was not found by the last check" instead of the driver's error; seen locally once on 2026-12-20 with three test groups running side by side, passed alone right after; not fixed |
 | Editor test SEGFAULT of 2026-11-27 | not reproduced |
 | GPU preview setting | applies only after a restart; live switch not built |
 | Fitted Effects view: a full-canvas-height image has its grip in the header band (it works there) | fit to source frames not built |

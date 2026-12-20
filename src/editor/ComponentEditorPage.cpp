@@ -556,6 +556,8 @@ void ComponentEditorPage::alignSelection(const QString& alignment)
     if (const auto reason = canvas_->alignSelection(alignment); !reason.isEmpty()) setMessage(reason);
 }
 
+void ComponentEditorPage::setSmartGuides(bool enabled) { canvas_->setSmartGuides(enabled); }
+
 void ComponentEditorPage::addFromFile()
 {
     const auto file = pickImportFile();
@@ -679,7 +681,7 @@ void ComponentEditorPage::buildToolRail(QWidget* rail)
         "<tr><td><b>Click</b> empty grid</td><td>add LED</td><td><b>Right-click</b> LED</td><td>delete it</td></tr>"
         "<tr><td><b>Drag</b> LED</td><td>move selection</td><td><b>Drag</b> empty grid</td><td>box select</td></tr>"
         "<tr><td><b>Shift+click/drag</b></td><td>add to selection</td><td><b>Middle-drag</b> / Space+drag</td><td>pan</td></tr>"
-        "<tr><td><b>Scroll</b></td><td>zoom at cursor</td><td><b>Alt</b> while dragging</td><td>ignore the grid</td></tr>"
+        "<tr><td><b>Scroll</b></td><td>zoom at cursor</td><td><b>Alt</b> while dragging</td><td>ignore grid and guides</td></tr>"
         "<tr><td><b>V</b></td><td>edit tool</td><td><b>W</b></td><td>wire order tool</td></tr>"
         "<tr><td><b>R</b></td><td>rotate 90 degrees clockwise</td><td><b>D</b></td><td>duplicate selection</td></tr>"
         "<tr><td><b>M</b> / <b>Shift+M</b></td><td>mirror H / V</td><td><b>Del</b> / Backspace</td><td>delete selection or LED under cursor</td></tr>"

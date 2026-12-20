@@ -1816,7 +1816,7 @@ LightingWindow::LightingWindow(ComponentCatalog catalog,
     auto* snapAction=new QWidgetAction(alignMenu);snapAction->setDefaultWidget(snapSettings);alignMenu->addAction(snapAction);
     auto* guides=alignMenu->addAction("Smart guides");guides->setObjectName("smartGuides");guides->setCheckable(true);guides->setChecked(true);
     layoutCanvas_->setSmartGuides(true);effectsCanvas_->setSmartGuides(true);
-    connect(guides,&QAction::toggled,this,[this](bool on){layoutCanvas_->setSmartGuides(on);effectsCanvas_->setSmartGuides(on);});
+    connect(guides,&QAction::toggled,this,[this](bool on){layoutCanvas_->setSmartGuides(on);effectsCanvas_->setSmartGuides(on);if(componentPage_)componentPage_->setSmartGuides(on);});
     auto* lock=editMenu->addAction("Lock position (cannot be moved)");lock->setObjectName("lockSelection");
     lock->setToolTip("Locked items cannot be moved, resized or rotated until unlocked. A padlock marks them on the canvas.");
     auto* unlock=editMenu->addAction("Unlock position");unlock->setObjectName("unlockSelection");
@@ -2515,6 +2515,7 @@ ComponentEditorPage* LightingWindow::componentPage()
     // Built lazily: the built-in product list reads installed component metadata from disk.
     if (!componentPage_) {
         componentPage_=new ComponentEditorPage(document_,document_.installedCatalog(),applicationPages_);
+        if(const auto* guides=findChild<QAction*>("smartGuides"))componentPage_->setSmartGuides(guides->isChecked());
         componentPage_->ensureLibrary=[this] { return ensureComponentFolder(); };
         undoGroup_->addStack(componentPage_->undoStack());
         applicationPages_->addWidget(componentPage_);
