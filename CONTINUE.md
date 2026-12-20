@@ -5,13 +5,10 @@ commit "docs: CONTINUE.md rewritten" of 2026-12-07).
 
 ## State
 
-- Branch: `master` only (owner rule 2026-12-04: no feature branches or worktrees). Last package **R84**
-  of 2026-12-08 (`Downloads\LightingStudio-local-r84.zip`, build ID `GS-06-R84`).
-- Not in any package yet: everything built 2026-12-19 (455 Gigabyte profiles, `msi.mystic185`,
-  `asus.aura-usb`, `asrock.polychrome-usb`; see "Next"). The last code commit is
-  `49d1c00` (ASRock), pushed, CI green. The build ID in the source is still R84; bump it before packaging.
-- Also not in any package: the drawn LED strip follows the LED addresses (2026-12-20; on rewired strips it cut across
-  the shape); Smart guides and live snapping for LEDs in the Component Editor. Tested offscreen, not yet seen by the owner.
+- Branch: `master` only (owner rule 2026-12-04: no feature branches or worktrees). Last package **R85**
+  of 2026-12-20 (`Downloads\LightingStudio-local-r85.zip`, build ID `GS-06-R85`). Not installed or seen by the owner yet.
+- R85 ships the board support of 2026-12-19 for the first time (455 Gigabyte profiles, `msi.mystic185`,
+  `asus.aura-usb`, `asrock.polychrome-usb`; see "Next"), untested on hardware. Bump the build ID before the next package.
 - Build `build\r36-build.cmd`, tests `build\r36-ctest.cmd`: 26 CTest suites.
 - Package: bump `studioBuildId` in `src/editor/LightingWindow.cpp`, then `python -I scripts/package_release.py
   --runtime build/r36/Release --archive <Downloads zip> --folder LightingStudio-rNN --no-checksum`.
@@ -175,6 +172,7 @@ Other hardware checks (no profile of their own):
 
 | Build | Content |
 |---|---|
+| R85 | Component Editor: the drawn strip follows the LED addresses, LEDs snap to other LEDs while dragging; boards of 2026-12-19 (Gigabyte, MSI 185, ASUS, ASRock), HP Omen 30L opt-in |
 | R84 | Devices page layout: hardware actions in the title row, output buttons as the list's footer, Connector settings beside the connector name |
 | R83 | Devices page: Connecting at once on Resume (pulsing dot), Pause/Resume selected, Not connected branch, connector details no longer clipped |
 | R82 | Devices page: one list with one action bar (Pause, Resume, Identify, More) in service and portable mode, drawn status symbols, Conflict, Rename device, clearer rotate cursor |
