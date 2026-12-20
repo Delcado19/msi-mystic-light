@@ -1,3 +1,7 @@
+# All tests share one output folder. test_runtime below fills it once; vcpkg's own copy step per executable would race
+# with it (CI run 50637374226: "Qt6Core.dll: permission denied" in a parallel build).
+set(VCPKG_APPLOCAL_DEPS OFF)
+
 add_executable(test_msi_protocol protocol/test_msi_protocol.cpp)
 target_link_libraries(test_msi_protocol PRIVATE msi_protocol Qt6::Test)
 add_test(NAME msi_protocol COMMAND test_msi_protocol)
@@ -157,16 +161,6 @@ set_tests_properties(output_ui PROPERTIES TIMEOUT 30
     ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QPA_PLATFORM_PLUGIN_PATH=$<TARGET_FILE_DIR:Qt6::QOffscreenIntegrationPlugin>;QT_FORCE_STDERR_LOGGING=1")
 
 if(WIN32)
-    # Test executables must run without inheriting a Qt SDK PATH from the shell.
-    foreach(test_target IN ITEMS test_ajazz_ak35i_v4 test_msi_protocol test_hid_backend test_modules test_asrock_polychrome test_gigabyte_fusion2 test_msi_mystic185 test_asus_aura_usb test_components test_startup test_editor test_gpu_preview test_output test_scheduler test_output_ui)
-        add_custom_command(TARGET ${test_target} POST_BUILD
-            COMMAND ${CMAKE_COMMAND} -E copy_if_different
-                $<TARGET_RUNTIME_DLLS:${test_target}> $<TARGET_FILE_DIR:${test_target}>
-            COMMAND_EXPAND_LISTS)
-    endforeach()
-endif()
-
-if(WIN32)
     add_custom_command(TARGET test_editor POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:test_editor>/imageformats"
         COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:Qt6::QJpegPlugin> $<TARGET_FILE:Qt6::QGifPlugin> $<TARGET_FILE:Qt6::QSvgPlugin> "${WEBP_PLUGIN}"
@@ -190,11 +184,6 @@ target_compile_definitions(test_peripherals PRIVATE
     AJAZZ_FIXTURE_FILE="${PROJECT_SOURCE_DIR}/docs/hardware-inventory/ajazz-ak35i-v4-rgb-fixtures.json")
 add_dependencies(test_peripherals peripherals_module)
 add_test(NAME peripheral_reports COMMAND test_peripherals)
-if(WIN32)
-    add_custom_command(TARGET test_peripherals POST_BUILD
-        COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_RUNTIME_DLLS:test_peripherals> $<TARGET_FILE_DIR:test_peripherals>
-        COMMAND_EXPAND_LISTS)
-endif()
 
 add_executable(test_auxiliary output/test_auxiliary.cpp)
 target_link_libraries(test_auxiliary PRIVATE lighting_output_ui lighting_backends Qt6::Test)
@@ -206,11 +195,6 @@ find_package(Python3 QUIET COMPONENTS Interpreter)
 if(Python3_Interpreter_FOUND)
     add_test(NAME release_artifact_checks COMMAND "${Python3_EXECUTABLE}"
         -m unittest discover -s "${CMAKE_CURRENT_SOURCE_DIR}/docs" -v)
-endif()
-if(WIN32)
-    add_custom_command(TARGET test_auxiliary POST_BUILD
-        COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_RUNTIME_DLLS:test_auxiliary> $<TARGET_FILE_DIR:test_auxiliary>
-        COMMAND_EXPAND_LISTS)
 endif()
 
 add_executable(test_service service/test_service.cpp ../src/service/ServicePanel.cpp)
@@ -224,11 +208,6 @@ add_dependencies(test_service lighting_service_host msi_gen1_module)
 add_test(NAME windows_service_contract COMMAND test_service)
 set_tests_properties(windows_service_contract PROPERTIES TIMEOUT 90
     ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QPA_PLATFORM_PLUGIN_PATH=$<TARGET_FILE_DIR:Qt6::QOffscreenIntegrationPlugin>;QT_FORCE_STDERR_LOGGING=1")
-if(WIN32)
-    add_custom_command(TARGET test_service POST_BUILD
-        COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_RUNTIME_DLLS:test_service> $<TARGET_FILE_DIR:test_service>
-        COMMAND_EXPAND_LISTS)
-endif()
 
 if(WIN32)
     add_test(NAME service_installer_plan COMMAND powershell.exe -NoProfile -ExecutionPolicy Bypass
@@ -242,3 +221,20 @@ endif()
 foreach(gui_test IN ITEMS test_editor test_gpu_preview test_output_ui test_service test_startup)
     target_compile_definitions(${gui_test} PRIVATE TEST_QPA_PLUGIN_DIR="$<TARGET_FILE_DIR:Qt6::QOffscreenIntegrationPlugin>")
 endforeach()
+
+if(WIN32)
+    # Test executables must run without inheriting a Qt SDK PATH from the shell. One target copies the DLLs before
+    # any test is linked, so no two parallel build steps write the same file. A new Qt module used by a test goes here.
+    set(test_runtime_dir "$<TARGET_FILE_DIR:test_editor>")
+    add_custom_target(test_runtime
+        COMMAND ${CMAKE_COMMAND} -E make_directory "${test_runtime_dir}"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:Qt6::Core> $<TARGET_FILE:Qt6::Gui> $<TARGET_FILE:Qt6::Widgets>
+            $<TARGET_FILE:Qt6::Svg> $<TARGET_FILE:Qt6::Network> $<TARGET_FILE:Qt6::Test> $<TARGET_FILE:hidapi::hidapi> "${test_runtime_dir}"
+        VERBATIM)
+    get_property(test_targets DIRECTORY PROPERTY BUILDSYSTEM_TARGETS)
+    list(FILTER test_targets INCLUDE REGEX "^test_")
+    list(REMOVE_ITEM test_targets test_runtime)
+    foreach(test_target IN LISTS test_targets)
+        add_dependencies(${test_target} test_runtime)
+    endforeach()
+endif()
