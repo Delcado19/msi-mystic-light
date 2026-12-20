@@ -5,11 +5,10 @@ commit "docs: CONTINUE.md rewritten" of 2026-12-07).
 
 ## State
 
-- Branch: `master` only (owner rule 2026-12-04: no feature branches or worktrees). Last package **R85**
-  of 2026-12-20 (`Downloads\LightingStudio-local-r85.zip`, build ID `GS-06-R85`). Not installed or seen by the owner yet.
-- R85 ships the board support of 2026-12-19 for the first time (455 Gigabyte profiles, `msi.mystic185`,
+- Branch: `master` only (owner rule 2026-12-04: no feature branches or worktrees). Last package **R86**
+  of 2026-12-20 (`Downloads\LightingStudio-local-r86.zip`, build ID `GS-06-R86`). Not installed or seen by the owner yet.
+- R85 and R86 ship the board support of 2026-12-19 for the first time (455 Gigabyte profiles, `msi.mystic185`,
   `asus.aura-usb`, `asrock.polychrome-usb`; see "Next"), untested on hardware. Bump the build ID before the next package.
-- Not in any package yet: SHAPE arranges only the selected LEDs when two or more are selected (2026-12-20).
 - Build `build\r36-build.cmd`, tests `build\r36-ctest.cmd`: 26 CTest suites.
 - Package: bump `studioBuildId` in `src/editor/LightingWindow.cpp`, then `python -I scripts/package_release.py
   --runtime build/r36/Release --archive <Downloads zip> --folder LightingStudio-rNN --no-checksum`.
@@ -173,6 +172,7 @@ Other hardware checks (no profile of their own):
 
 | Build | Content |
 |---|---|
+| R86 | Component Editor: SHAPE arranges only the selected LEDs when two or more are selected |
 | R85 | Component Editor: the drawn strip follows the LED addresses, LEDs snap to other LEDs while dragging; boards of 2026-12-19 (Gigabyte, MSI 185, ASUS, ASRock), HP Omen 30L opt-in |
 | R84 | Devices page layout: hardware actions in the title row, output buttons as the list's footer, Connector settings beside the connector name |
 | R83 | Devices page: Connecting at once on Resume (pulsing dot), Pause/Resume selected, Not connected branch, connector details no longer clipped |
