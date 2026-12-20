@@ -184,11 +184,16 @@ double hardwarePreviewLedRadius(const ComponentDefinition& component,QSizeF scal
 namespace {
 QPixmap muted(const QPixmap& photo);
 void drawStripTiles(QPainter& painter,const QVector<QPointF>& leds,bool mute=false);
+// In wire order: the strip runs along the LED chain, not along the stored rows (owner report 2026-12-20: after
+// rewiring, the drawn strip cut across the shape).
 QVector<QPointF> physicalLeds(const ComponentDefinition& component)
 {
-    QVector<QPointF> leds;
+    QVector<int> rows;
     for(int i=0;i<component.positions.size();++i)
-        if(!component.nonPhysicalSlots.contains(component.mapping.value(i)))leds.append(component.positions[i]);
+        if(!component.nonPhysicalSlots.contains(component.mapping.value(i)))rows.append(i);
+    std::stable_sort(rows.begin(),rows.end(),[&](int a,int b){return component.mapping.value(a)<component.mapping.value(b);});
+    QVector<QPointF> leds;
+    for(const int row:rows)leds.append(component.positions[row]);
     return leds;
 }
 }

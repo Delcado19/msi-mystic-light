@@ -10,6 +10,8 @@ commit "docs: CONTINUE.md rewritten" of 2026-12-07).
 - Not in any package yet: everything built 2026-12-19 (455 Gigabyte profiles, `msi.mystic185`,
   `asus.aura-usb`, `asrock.polychrome-usb`; see "Next"). The last code commit is
   `49d1c00` (ASRock), pushed, CI green. The build ID in the source is still R84; bump it before packaging.
+- Also not in any package: the drawn LED strip follows the LED addresses (2026-12-20; on rewired strips it cut across
+  the shape). Tested offscreen, not yet seen by the owner.
 - Build `build\r36-build.cmd`, tests `build\r36-ctest.cmd`: 26 CTest suites.
 - Package: bump `studioBuildId` in `src/editor/LightingWindow.cpp`, then `python -I scripts/package_release.py
   --runtime build/r36/Release --archive <Downloads zip> --folder LightingStudio-rNN --no-checksum`.

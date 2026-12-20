@@ -2757,6 +2757,22 @@ void EditorTest::bentStripsStayStrips()
             if(shape!=DraftShape::Matrix) QVERIFY2(alpha(shape==DraftShape::LShape ? (body.topRight()+body.center())/2 : body.center())==0,qPrintable(name+" surface "+QString::number(surface))); // empty inside
         }
     }
+    // Owner report 2026-12-20: on a rewired NV5 strip the drawn strip cut across the shape. It follows the addresses
+    // like the LED chain, whatever order the LEDs are stored in.
+    for(const auto shape:{DraftShape::Strip,DraftShape::Ring,DraftShape::Frame,DraftShape::Matrix}) for(int surface=0;surface<3;++surface) {
+        const auto ordered=withReshaped(ComponentDraft::fromDefinition(parts.value("phanteks.nv5mk2.internal-strip")),shape).toDefinitionUnchecked();
+        auto rewired=ordered; const int count=int(ordered.positions.size());
+        for(int row=0;row<count;++row) { const int address=(row*5+3)%count; rewired.positions[row]=ordered.positions[address]; rewired.mapping[row]=address; }
+        const auto render=[&](const ComponentDefinition& part) {
+            const auto body=hardwareBodyBounds(part); const double scale=360/std::max(body.width(),body.height());
+            QImage image(480,480,QImage::Format_ARGB32_Premultiplied); image.fill(Qt::transparent);
+            QPainter p(&image); p.translate(240,240); p.scale(scale,scale); p.translate(-body.center());
+            if(surface==0) drawHardwareEditorArtwork(p,part); else if(surface==1) drawHardwareLayoutArtwork(p,part); else drawHardwareComponentArtwork(p,part);
+            p.end(); return image; };
+        const auto image=render(rewired);
+        QVERIFY(image.save(artifactDirectory()+QString("/rewired-strip-%1-%2.png").arg(int(shape)).arg(surface)));
+        QVERIFY2(image==render(ordered),qPrintable(QString("shape %1 surface %2").arg(int(shape)).arg(surface)));
+    }
     // A fan stays a fan whatever its LEDs' arrangement; a part of the category Other is only a strip while it is straight.
     auto fan=withReshaped(ComponentDraft::fromDefinition(parts.value("generic.fan.12")),DraftShape::LShape); fan.category="Fans";
     QCOMPARE(hardwareArtworkCategory(fan.toDefinitionUnchecked()),QString("Fans"));
