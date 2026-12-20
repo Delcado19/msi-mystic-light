@@ -211,6 +211,7 @@ Always full window; **Back** asks Save/Discard/Cancel for unsaved edits.
   handle moves, bottom-right scales proportionally. Background: dimmed owner photo. Strips are built from fixed tiles.
 - Shapes: Matrix (Rows/Columns, zigzag wiring), Strip, Ring, Frame, L-Shape, U-Shape. The part's own LED count rearranges
   the existing LEDs and keeps wiring; another count replaces them.
+  With two or more LEDs selected, only those are arranged, within the place and size they have.
 - Wiring presets, **Assign** (one shared address; field shows "mixed" for different addresses).
 - Layers (`layers`): LEDs at the same position on different display layers (PgUp/PgDn, Ctrl+PgUp/PgDn moves). Layout and
   Effects ignore layers.

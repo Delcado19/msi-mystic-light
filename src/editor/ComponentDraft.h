@@ -38,7 +38,10 @@ ComponentDraft withShape(ComponentDraft draft, DraftShape shape, int count, int 
 // Keeps every LED, its address, layer and slot and moves the existing LEDs onto `shape`, in address
 // order (ties by row), so the wire order follows the shape. Allowed for count-locked drafts: fixed
 // connectors may be rearranged but not resized (owner request 2026-11-26).
-ComponentDraft withReshaped(ComponentDraft draft, DraftShape shape, int columns = 0);
+// Non-empty `rows` moves only those LEDs, within the place and size they have (owner request 2026-12-20).
+ComponentDraft withReshaped(ComponentDraft draft, DraftShape shape, int columns = 0, const QSet<int>& rows = {});
+// Only `rows` (valid row indexes), with their addresses: what a shape applied to a selection sees.
+ComponentDraft draftOfRows(const ComponentDraft& draft, const QSet<int>& rows);
 // Whether the LEDs, in address order, already lie on `shape` (any size and place).
 bool hasShape(const ComponentDraft& draft, DraftShape shape);
 // The shape a part has, if any; one row counts as a strip.

@@ -84,6 +84,7 @@ ComponentCanvas::ComponentCanvas(QWidget* parent) : QGraphicsView(parent)
     setFocusPolicy(Qt::StrongFocus);
     setFrameShape(QFrame::NoFrame);
     connect(scene(), &QGraphicsScene::selectionChanged, this, &ComponentCanvas::updateHighlight);
+    connect(scene(), &QGraphicsScene::selectionChanged, this, [this] { if (!rebuilding_) emit ledSelectionChanged(); });
 }
 
 ComponentCanvas::~ComponentCanvas()
@@ -148,6 +149,7 @@ void ComponentCanvas::selectRows(const QSet<int>& rows)
         if (item->type() == QGraphicsEllipseItem::Type) item->setSelected(rows.contains(item->data(0).toInt()));
     rebuilding_ = false;
     updateHighlight();
+    emit ledSelectionChanged();
 }
 
 void ComponentCanvas::setGridVisible(bool visible) { grid_ = visible; viewport()->update(); }

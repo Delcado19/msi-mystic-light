@@ -112,6 +112,13 @@ private:
     int dragId_ = 0; bool dragging_ = false; // one Rows/Columns drag is one undo step
     int shapeTargetCount() const; // LEDs the next shape has: the existing ones unless a new count was typed
     void syncMatrixFields(bool fromRows = false, bool edited = false);
+    // The LEDs a shape applies to: two or more selected ones, otherwise the whole part (empty). A single LED
+    // stays selected after every drag and must not narrow the shapes (owner request 2026-12-20).
+    QSet<int> selectedForShape() const;
+    ComponentDraft shapeDraft() const { return shapeRows_.isEmpty() ? draft_ : draftOfRows(draft_, shapeRows_); }
+    void syncShapeFields();
+    QSet<int> shapeRows_; // selectedForShape() as the SHAPE section shows it
+    QLabel* shapeCountLabel_ = nullptr;
     void applyShape(DraftShape shape, const QString& label);
     QLabel *cursor_ = nullptr, *zoom_ = nullptr, *hint_ = nullptr;
     QWidget* helpOverlay_ = nullptr;

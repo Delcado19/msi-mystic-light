@@ -9,6 +9,7 @@ commit "docs: CONTINUE.md rewritten" of 2026-12-07).
   of 2026-12-20 (`Downloads\LightingStudio-local-r85.zip`, build ID `GS-06-R85`). Not installed or seen by the owner yet.
 - R85 ships the board support of 2026-12-19 for the first time (455 Gigabyte profiles, `msi.mystic185`,
   `asus.aura-usb`, `asrock.polychrome-usb`; see "Next"), untested on hardware. Bump the build ID before the next package.
+- Not in any package yet: SHAPE arranges only the selected LEDs when two or more are selected (2026-12-20).
 - Build `build\r36-build.cmd`, tests `build\r36-ctest.cmd`: 26 CTest suites.
 - Package: bump `studioBuildId` in `src/editor/LightingWindow.cpp`, then `python -I scripts/package_release.py
   --runtime build/r36/Release --archive <Downloads zip> --folder LightingStudio-rNN --no-checksum`.

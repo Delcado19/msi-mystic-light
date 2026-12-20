@@ -136,8 +136,24 @@ static QVector<int> rowsByAddress(const ComponentDraft& draft)
     return rows;
 }
 
-ComponentDraft withReshaped(ComponentDraft draft, DraftShape shape, int columns)
+ComponentDraft draftOfRows(const ComponentDraft& draft, const QSet<int>& rows)
 {
+    auto sorted = rows.values();
+    std::sort(sorted.begin(), sorted.end());
+    ComponentDraft part;
+    for (const int row : sorted) { part.positions.append(draft.positions[row]); part.mapping.append(draft.mapping.value(row)); }
+    return part;
+}
+
+ComponentDraft withReshaped(ComponentDraft draft, DraftShape shape, int columns, const QSet<int>& selected)
+{
+    if (!selected.isEmpty()) {
+        const auto part = withReshaped(draftOfRows(draft, selected), shape, columns);
+        auto sorted = selected.values();
+        std::sort(sorted.begin(), sorted.end());
+        for (int i = 0; i < sorted.size(); ++i) draft.positions[sorted[i]] = part.positions[i];
+        return draft;
+    }
     const int count = int(draft.positions.size());
     if (count == 0) return draft;
     // Positions come from the unlocked template generator; nothing but positions is taken over.

@@ -439,10 +439,6 @@ void ComponentEditorPage::showDraft()
     canvas_->setDraft(draft_);
     sharedLegend_->setVisible(canvas_->hasSharedAddresses());
     const bool open = entry_ != Entry::None;
-    if (!countRequested_ && !draft_.positions.isEmpty()) { const QSignalBlocker block(shapeCount_); shapeCount_->setValue(int(draft_.positions.size())); }
-    if (!open || draft_.positions.isEmpty()) shape_.reset();
-    else if (!shape_ || !hasShape(draft_, *shape_)) shape_ = detectedShape(draft_);
-    syncMatrixFields();
     {
         const QSignalBlocker a(name_), b(manufacturer_), c(category_);
         name_->setText(draft_.name);
@@ -465,16 +461,7 @@ void ComponentEditorPage::showDraft()
     const bool countLocked = !open || this->countLocked() || readOnly;
     for (auto* widget : countEditing_) widget->setEnabled(!countLocked);
     for (auto* widget : arrangeEditing_) widget->setEnabled(open && !readOnly);
-    syncSliderFields(matrixBox_);
-    // Shapes stay usable on fixed parts: they rearrange the existing LEDs, whose count the field shows.
-    const int existing = int(draft_.positions.size());
-    for (auto* button : shapeButtons_) {
-        button->setEnabled(open && !readOnly && (!countLocked || existing > 0));
-        const auto shape = button->text().toLower();
-        button->setToolTip(countLocked ? QString("Arrange the %1 existing LEDs as a %2").arg(existing).arg(shape)
-            : "Arrange the LEDs as a " + shape + ". The same LED count keeps their wiring; another count replaces them.");
-    }
-    if (open && countLocked) { const QSignalBlocker block(shapeCount_); shapeCount_->setValue(qMax(1, existing)); }
+    syncShapeFields();
     wiringInfo_->setText(readOnly ? "Built-in component: make a copy to change its LEDs or wiring."
         : open && countLocked ? "This device's LED order is fixed by its controller, so it cannot be rewired here."
         : "The LED order must match the device's data line. Use the Wire tool (W) to click LEDs in order, or apply a preset.");
@@ -690,6 +677,7 @@ void ComponentEditorPage::buildToolRail(QWidget* rail)
         "<tr><td><b>G</b> / <b>P</b></td><td>grid / wire path</td><td><b>+</b> / <b>-</b> / <b>0</b></td><td>zoom in / out / fit</td></tr>"
         "<tr><td><b>PgUp</b> / <b>PgDn</b></td><td>next layer back / front</td><td><b>Ctrl+PgUp</b> / <b>Ctrl+PgDn</b></td><td>move selection one layer back / front</td></tr>"
         "</table>"
+        "<p>Shapes arrange the whole part; with two or more LEDs selected, only those.</p>"
         "<p>Layers separate LEDs that sit behind each other (e.g. front and back ring of a fan). They only "
         "affect this editor; effects use the LED positions.</p>");
     text->setWordWrap(true); text->setTextFormat(Qt::RichText); helpLayout->addWidget(text);
@@ -720,8 +708,39 @@ void ComponentEditorPage::syncAddressField()
     assign_->setEnabled(address_->isEnabled() && address_->value() > 0);
 }
 
+QSet<int> ComponentEditorPage::selectedForShape() const
+{
+    auto rows = canvas_->selectedRows();
+    rows.removeIf([this](int row) { return row < 0 || row >= draft_.positions.size(); });
+    return rows.size() < 2 || rows.size() == draft_.positions.size() ? QSet<int>{} : rows;
+}
+
+void ComponentEditorPage::syncShapeFields()
+{
+    if (const auto rows = selectedForShape(); rows != shapeRows_) { shapeRows_ = rows; shape_.reset(); countRequested_ = false; }
+    const bool open = entry_ != Entry::None, selection = !shapeRows_.isEmpty();
+    const bool countLocked = !open || this->countLocked() || readOnly();
+    const auto part = shapeDraft();
+    const int existing = int(part.positions.size());
+    if ((!countRequested_ && existing > 0) || (open && countLocked)) { const QSignalBlocker block(shapeCount_); shapeCount_->setValue(qMax(1, existing)); }
+    shapeCount_->setEnabled(!countLocked && !selection);
+    shapeCountLabel_->setText(selection ? "Selected LEDs" : "LEDs");
+    if (!open || existing == 0) shape_.reset();
+    else if (!shape_ || !hasShape(part, *shape_)) shape_ = detectedShape(part);
+    syncMatrixFields();
+    // Shapes stay usable on fixed parts: they rearrange the existing LEDs, whose count the field shows.
+    for (auto* button : shapeButtons_) {
+        button->setEnabled(open && !readOnly() && (!countLocked || existing > 0));
+        const auto shape = button->text().toLower();
+        button->setToolTip(selection ? QString("Arrange the %1 selected LEDs as a %2; the others stay where they are").arg(existing).arg(shape)
+            : countLocked ? QString("Arrange the %1 existing LEDs as a %2").arg(existing).arg(shape)
+            : "Arrange the LEDs as a " + shape + ". The same LED count keeps their wiring; another count replaces them. With two or more LEDs selected, only those are arranged.");
+    }
+}
+
 int ComponentEditorPage::shapeTargetCount() const
 {
+    if (!shapeRows_.isEmpty()) return int(shapeRows_.size());
     const int existing = int(draft_.positions.size());
     return countLocked() || (existing > 0 && (!countRequested_ || shapeCount_->value() == existing)) ? existing : shapeCount_->value();
 }
@@ -738,7 +757,7 @@ void ComponentEditorPage::syncMatrixFields(bool fromRows, bool edited)
     matrixRows_->setMaximum(count); matrixColumns_->setMaximum(count);
     // Another shape becomes a square matrix first; a typed but not yet applied LED count keeps the chosen columns.
     if (!matrix) matrixColumns_->setValue(square);
-    else if (!edited && count == int(draft_.positions.size())) matrixColumns_->setValue(matrixColumns(draft_));
+    else if (const auto part = shapeDraft(); !edited && count == int(part.positions.size())) matrixColumns_->setValue(matrixColumns(part));
     // Any count is allowed; the last row is shorter when it does not divide (owner 2026-11-29).
     matrixRows_->setValue(rowsFor(matrixColumns_->value()));
     matrixColumns_->setProperty("defaultValue", square); matrixRows_->setProperty("defaultValue", rowsFor(square));
@@ -758,11 +777,12 @@ void ComponentEditorPage::applyShape(DraftShape shape, const QString& label)
         shape_ = shape;
         const int existing = int(draft_.positions.size());
         const int columns = shape == DraftShape::Matrix && matrixColumns_ ? int(matrixColumns_->value()) : 0;
-        if (countLocked() || (existing > 0 && (!countRequested_ || shapeCount_->value() == existing))) applyEdit(withReshaped(draft_, shape, columns), "Arrange as " + label);
+        if (!shapeRows_.isEmpty()) applyEdit(withReshaped(draft_, shape, columns, shapeRows_), "Arrange selected LEDs as " + label);
+        else if (countLocked() || (existing > 0 && (!countRequested_ || shapeCount_->value() == existing))) applyEdit(withReshaped(draft_, shape, columns), "Arrange as " + label);
         else applyEdit(withShape(draft_, shape, shapeCount_->value(), columns), "Replace with " + label);
         countRequested_ = false;
         showDraft(); // the count is applied now, and a click on the current shape must not uncheck it
-        if (!dragging_) canvas_->fit(); // owner report 2026-11-27: a new 16-LED strip appeared as a tiny clump
+        if (!dragging_ && shapeRows_.isEmpty()) canvas_->fit(); // owner report 2026-11-27: a new 16-LED strip appeared as a tiny clump
     } catch (const std::exception& error) { showDraft(); setMessage(QString::fromUtf8(error.what())); }
 }
 
@@ -784,9 +804,8 @@ void ComponentEditorPage::buildShapesAndWiring(QVBoxLayout* column)
     }
     shapeCount_ = new QSpinBox; shapeCount_->setObjectName("componentShapeCount"); shapeCount_->setRange(1, 1024);
     shapeCount_->setValue(12); shapeCount_->setAccessibleName("LEDs in the new shape");
-    auto* countRow = new QHBoxLayout; countRow->addWidget(new QLabel("LEDs")); countRow->addWidget(shapeCount_, 1);
+    auto* countRow = new QHBoxLayout; shapeCountLabel_ = new QLabel("LEDs"); countRow->addWidget(shapeCountLabel_); countRow->addWidget(shapeCount_, 1);
     shapeLayout->addLayout(countRow, 2, 0, 1, 3);
-    countEditing_ << shapeCount_;
     connect(shapeCount_, &QSpinBox::valueChanged, this, [this] { countRequested_ = true; syncMatrixFields(); });
     matrixBox_ = new QWidget; matrixBox_->setObjectName("componentMatrixBox");
     auto* matrixForm = new QFormLayout(matrixBox_); matrixForm->setContentsMargins(0, 0, 0, 0);
@@ -796,7 +815,7 @@ void ComponentEditorPage::buildShapesAndWiring(QVBoxLayout* column)
         auto* row = sliderField(field); matrixForm->addRow(label, row);
         auto* slider = row->findChild<QSlider*>();
         connect(slider, &QSlider::sliderPressed, this, [this] { dragging_ = true; ++dragId_; });
-        connect(slider, &QSlider::sliderReleased, this, [this] { dragging_ = false; canvas_->fit(); });
+        connect(slider, &QSlider::sliderReleased, this, [this] { dragging_ = false; if (shapeRows_.isEmpty()) canvas_->fit(); });
         return field;
     };
     matrixRows_ = matrixField("Rows", "componentMatrixRows", "Rows of the matrix; the columns follow, the last row may be shorter");
@@ -840,6 +859,7 @@ void ComponentEditorPage::buildShapesAndWiring(QVBoxLayout* column)
     shareRow->addWidget(assign);
     wiringEditing_ << address_ << assign;
     connect(canvas_->scene(), &QGraphicsScene::selectionChanged, this, [this] { syncAddressField(); });
+    connect(canvas_, &ComponentCanvas::ledSelectionChanged, this, [this] { if (selectedForShape() != shapeRows_) syncShapeFields(); });
     connect(assign, &QPushButton::clicked, this, [this] {
         editSelection([this](const ComponentDraft& d, const QSet<int>& rows) {
             return rows.isEmpty() ? d : withSharedAddress(d, rows, address_->value() - 1);

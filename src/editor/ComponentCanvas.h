@@ -55,6 +55,7 @@ public:
     void fit();
     double zoom() const;
 signals:
+    void ledSelectionChanged(); // once per change; not for the items a redraw deletes and selects again
     void draftEdited(const ComponentDraft& after, const QString& label);
     void wireOrderFinished(const QVector<int>& addressOrder);
     void cursorMoved(std::optional<QPointF> componentPosition);

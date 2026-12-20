@@ -296,6 +296,7 @@ private slots:
     void chaseProjectWithoutLibrary();
     void switchComponentAfterSave();
     void undoKeepsIdAndShapeCountFollows();
+    void shapeArrangesSelection();
     void failedLibraryWriteLeavesHistory();
     void offlinePlanStaysVisible();
     void componentFileLimitAndHandleUndo();
@@ -2974,6 +2975,42 @@ void EditorTest::undoKeepsIdAndShapeCountFollows()
     // A count the user typed still replaces the LEDs.
     count->setValue(5); page.findChild<QPushButton*>("componentShapeStrip")->click();
     QCOMPARE(int(page.draft().positions.size()),5);
+}
+
+void EditorTest::shapeArrangesSelection()
+{
+    // Owner request 2026-12-20: with several LEDs selected, SHAPE arranges only those.
+    LightingDocument document(catalog());
+    ComponentEditorPage page(document,catalog()); page.openLibrary(); page.resize(1450,900); page.show();
+    page.findChild<QPushButton*>("componentNew")->click();
+    auto* count=page.findChild<QSpinBox*>("componentShapeCount"); auto* canvas=page.findChild<ComponentCanvas*>("componentCanvas");
+    const auto button=[&](const char* shape){return page.findChild<QPushButton*>(QString("componentShape")+shape);};
+    count->setValue(16); button("Strip")->click(); const auto strip=page.draft();
+    const QSet<int> chosen{4,5,6,7,8,9,10,11,12};
+    canvas->selectRows(chosen);
+    QCOMPARE(count->value(),9); QVERIFY(!count->isEnabled()); QVERIFY(button("Strip")->isChecked());
+    const double zoom=canvas->zoom();
+    const auto othersStay=[&]{ for(int row=0;row<16;++row) if(!chosen.contains(row) && page.draft().positions[row]!=strip.positions[row]) return false; return true; };
+    for(const char* shape:{"Ring","Frame","LShape","UShape","Matrix"}) {
+        button(shape)->click();
+        QVERIFY2(othersStay(),shape); QVERIFY2(button(shape)->isChecked(),shape);
+        QCOMPARE(page.draft().mapping,strip.mapping); QCOMPARE(canvas->selectedRows(),chosen); QCOMPARE(canvas->zoom(),zoom);
+        // Same middle as before: LED 9 (row 8) was the centre of the nine.
+        double left=1e9,right=-1e9; for(const int row:chosen){left=std::min(left,page.draft().positions[row].x());right=std::max(right,page.draft().positions[row].x());}
+        QVERIFY2(std::abs((left+right)/2-strip.positions[8].x())<1e-6,shape);
+    }
+    // Rows and Columns belong to the selection as well.
+    auto* rows=page.findChild<QDoubleSpinBox*>("componentMatrixRows"); auto* columns=page.findChild<QDoubleSpinBox*>("componentMatrixColumns");
+    QCOMPARE(columns->value(),3.); QCOMPARE(rows->value(),3.); columns->setValue(5); QCOMPARE(rows->value(),2.);
+    QVERIFY(othersStay()); QSet<double> lines; for(const int row:chosen) lines.insert(page.draft().positions[row].y()); QCOMPARE(lines.size(),2);
+    QCoreApplication::processEvents(); QVERIFY(page.grab().save(artifactDirectory()+"/shape-selection.png"));
+    // One undo step per click, back to the strip.
+    for(int i=0;i<6;++i) page.undoStack()->undo(); QCOMPARE(page.draft().positions,strip.positions);
+    // One selected LED (it stays selected after a drag) or none: the whole part.
+    canvas->selectRows({3}); QCOMPARE(count->value(),16); QVERIFY(count->isEnabled());
+    button("Ring")->click(); QVERIFY(page.draft().positions[0]!=strip.positions[0]); QVERIFY(page.draft().positions[15]!=strip.positions[15]);
+    // A typed count survives while nothing that matters is selected.
+    count->setValue(5); canvas->selectRows({}); QCOMPARE(count->value(),5); button("Strip")->click(); QCOMPARE(page.draft().positions.size(),5);
 }
 
 void EditorTest::failedLibraryWriteLeavesHistory()
