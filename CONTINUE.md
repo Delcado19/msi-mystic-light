@@ -157,8 +157,8 @@ Other hardware checks (no profile of their own):
   warning; GitLab mirror.
 - E. Linux support (later). The GPU preview needs no rewrite (QRhiWidget defaults to OpenGL off Windows; shaders carry
   GLSL and SPIR-V). Work: 55 `Q_OS_WIN` sites in 14 files and the WIN32-only CMake parts (service, WinUSB,
-  PawnIO/SMBus, device and power events, vendor-suite checks). State 2026-12-23,
-  branch `linux-build`: the CI job `linux` (Ubuntu 24.04, Qt 6.8.3) passes all 24 CTest suites, builds the tar.gz
+  PawnIO/SMBus, device and power events, vendor-suite checks). State 2026-12-23:
+  the CI job `linux` (Ubuntu 24.04, Qt 6.8.3) passes all 24 CTest suites, builds the tar.gz
   (`scripts/package_linux.py`: Qt and license texts inside, `install.sh` per user with a udev rule through sudo,
   `uninstall.sh`), installs and removes it, and opens the window in an Arch container. That package also opened its window on
   CachyOS (ThinkPad T570, Wayland and XWayland). The Windows job passes with the same changes. Not checked: any RGB
