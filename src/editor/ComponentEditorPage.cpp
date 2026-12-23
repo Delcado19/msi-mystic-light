@@ -194,7 +194,9 @@ ComponentEditorPage::ComponentEditorPage(LightingDocument& document, const Compo
     // onto two lines, and the taller status row made the whole canvas jump.
     for (auto [label, widest] : {std::pair{cursor_, "grid -0000.0, -0000.0"}, std::pair{zoom_, "zoom 9999%"}}) {
         label->ensurePolished();
-        label->setMinimumWidth(label->fontMetrics().horizontalAdvance(QString::fromLatin1(widest)));
+        // Fixed, not minimum: on the Linux CI "zoom 1250%" came out 1 px wider than this reserve (2026-12-23). The spare
+        // pixels keep such a text from being cut off.
+        label->setFixedWidth(label->fontMetrics().horizontalAdvance(QString::fromLatin1(widest)) + 4);
     }
     status->addWidget(message_, 1);
     status->addWidget(hint_);
