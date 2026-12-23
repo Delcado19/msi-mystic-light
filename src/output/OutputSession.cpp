@@ -55,7 +55,7 @@ QVector<OutputFrame> buildFrames(const LightingDocument& document, const QMap<QU
     for (const auto& assignment : document.state().assignments) {
         int index = 0;
         while (index < result.size() && result[index].endpoint != assignment.endpoint) ++index;
-        if (index == result.size()) result.append({assignment.endpoint, assignment.profileId, {}});
+        if (index == result.size()) result.append(OutputFrame{assignment.endpoint, assignment.profileId, {}});
         ChannelOutput channel; channel.channelId = assignment.channelId;
         channel.software = assignment.software; channel.native = assignment.native;
         if (channel.software && sampled) {

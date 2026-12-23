@@ -157,7 +157,10 @@ Other hardware checks (no profile of their own):
   warning; GitLab mirror.
 - E. Linux support (later). The GPU preview needs no rewrite (QRhiWidget defaults to OpenGL off Windows; shaders carry
   GLSL and SPIR-V). Work: 55 `Q_OS_WIN` sites in 14 files and the WIN32-only CMake parts (service, WinUSB,
-  PawnIO/SMBus, device and power events, vendor-suite checks). Add a Linux CI build when it starts. Never built on Linux.
+  PawnIO/SMBus, device and power events, vendor-suite checks). Add a Linux CI build when it starts. First Linux build
+  2026-12-23 (ThinkPad T570, CachyOS, Qt 6.12.1, GCC, no RGB hardware): everything compiles; 21 of 24 tests pass
+  offscreen; `startup_conflicts`, `windows_service_contract` and `lighting_editor` (timeout) fail, cause not yet
+  checked. The app was not started on Linux; the GuiPrivate CMake change is not yet built with Qt 6.8 on Windows.
 
 ## Known limits (deliberate)
 

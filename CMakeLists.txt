@@ -12,6 +12,9 @@ endif()
 
 # 6.8 is the version local builds and CI use; older ones are not tested (CodeRabbit PR #10: 125 % icons on Qt 6.2).
 find_package(Qt6 6.8 REQUIRED COMPONENTS Core Widgets Test Svg Network ShaderTools)
+# Qt 6.10+ defines Qt6::GuiPrivate only when it is requested (first Linux build, Qt 6.12). Optional so 6.8, where Gui
+# defines the target itself, configures unchanged.
+find_package(Qt6 OPTIONAL_COMPONENTS GuiPrivate)
 find_package(Threads REQUIRED)
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 find_package(hidapi REQUIRED)
