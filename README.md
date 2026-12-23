@@ -135,8 +135,8 @@ See the [release notes](docs/RELEASE_NOTES_0.1.0.md) for the public release form
 ### Linux (experimental)
 
 Never tested with RGB hardware; there is no background service, RAM, graphics card or AOC AGON lighting on Linux yet.
-Needs CMake, a C++ compiler, hidapi and Qt 6.8+ with Svg, Shader Tools, Wayland and (for WebP images) the image formats
-package. On Arch: `cmake gcc hidapi qt6-base qt6-svg qt6-shadertools qt6-wayland qt6-imageformats`.
+Needs CMake, a C++ compiler, hidapi and Qt 6.8+ with Svg, Shader Tools and Wayland. On Arch: `cmake gcc hidapi qt6-base qt6-svg qt6-shadertools qt6-wayland`. Every CI run offers a package built on
+Ubuntu 24.04 as an artifact; use that one to pass it on.
 
 ```sh
 cmake -S . -B build/linux-release -DCMAKE_BUILD_TYPE=Release

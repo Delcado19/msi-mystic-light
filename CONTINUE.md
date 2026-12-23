@@ -157,13 +157,13 @@ Other hardware checks (no profile of their own):
   warning; GitLab mirror.
 - E. Linux support (later). The GPU preview needs no rewrite (QRhiWidget defaults to OpenGL off Windows; shaders carry
   GLSL and SPIR-V). Work: 55 `Q_OS_WIN` sites in 14 files and the WIN32-only CMake parts (service, WinUSB,
-  PawnIO/SMBus, device and power events, vendor-suite checks). Open: a Linux CI build. State
-  2026-12-23 (branch `linux-build`; ThinkPad T570, CachyOS, Qt 6.12.1, GCC, no RGB hardware): all 24 CTest suites pass in
-  Release and Debug, WebP import untested there (`qt6-imageformats` not installed). `scripts/package_linux.py` builds a
-  tar.gz with Qt, `install.sh` (per user, udev rule through sudo) and `uninstall.sh`; the installed editor opened its
-  window on Wayland and XWayland. Never run with RGB hardware on Linux; the udev rule was not installed yet. No service,
-  RAM, GPU, AGON or conflict check there. The package runs only on the build distribution's glibc or newer. The CMake and
-  source changes of this branch are not yet built with Qt 6.8 on Windows.
+  PawnIO/SMBus, device and power events, vendor-suite checks). State 2026-12-23,
+  branch `linux-build`: the CI job `linux` (Ubuntu 24.04, Qt 6.8.3) passes all 24 CTest suites, builds the tar.gz
+  (`scripts/package_linux.py`: Qt and license texts inside, `install.sh` per user with a udev rule through sudo,
+  `uninstall.sh`), installs and removes it, and opens the window in an Arch container. That package also opened its window on
+  CachyOS (ThinkPad T570, Wayland and XWayland). The Windows job passes with the same changes. Not checked: any RGB
+  hardware on Linux, and whether the udev rule gives access to a real controller. Not there: service, RAM, GPU, AGON,
+  conflict check, WebP import (not needed on Linux, owner 2026-12-23). `release.yml` does not build the Linux package.
 
 ## Known limits (deliberate)
 

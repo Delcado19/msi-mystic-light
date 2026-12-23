@@ -19,7 +19,8 @@ HIDAPI is separately supplied by the configured HIDAPI installation; see README.
 Research references do not add runtime code or change these licenses.
 
 The Linux package (`scripts/package_linux.py`) also copies the Qt, HIDAPI and dependent libraries of the build system into
-`lib/`. Their license texts are not collected yet; that is required before such a package is published.
+`lib/`. Built on Ubuntu (CI), it carries their license texts and a package list with versions in
+`third_party/licenses/linux`. On other distributions the script cannot collect them and warns: do not publish that package.
 
 193 products in `components/` (IDs `hardware.*`) were converted once on
 2026-11-28 from the component metadata of a local SignalRGB 2.5.86 installation.
