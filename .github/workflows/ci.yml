@@ -1,6 +1,6 @@
 name: CI
 
-# Builds the Windows app and runs the hardware-free CTest suite.
+# Builds the Windows and the Linux app and runs the hardware-free CTest suite.
 # Physical-device qualification (CONTINUE.md) stays a separate, manual step.
 on:
   push:
@@ -82,4 +82,60 @@ jobs:
           path: |
             build/dist/${{ steps.package.outputs.name }}.zip
             build/dist/${{ steps.package.outputs.name }}.zip.sha256
+          if-no-files-found: error
+
+  linux:
+    # The oldest supported distribution level: the package needs this glibc or a newer one.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Qt
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: "6.8.3"
+          modules: "qtshadertools"
+
+      # hidapi and OpenGL for the build, the xcb libraries for Qt's X11 plugin, a font for the GUI tests.
+      - name: Install system packages
+        run: >
+          sudo apt-get update && sudo apt-get install -y libhidapi-dev libgl-dev libegl-dev libopengl-dev libxkbcommon-dev
+          libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-randr0 libxcb-render-util0
+          libxcb-shape0 libxcb-xinerama0 libxcb-xkb1 libwayland-cursor0 libwayland-egl1 libicu74 fonts-dejavu-core
+
+      - name: Build (Release)
+        run: |
+          cmake -S . -B build/linux-release -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/linux-release --parallel
+
+      - name: Test (Release)
+        run: ctest --test-dir build/linux-release --output-on-failure --timeout 600
+
+      - name: Package
+        id: package
+        run: |
+          label=$(printf '%s' "${GITHUB_HEAD_REF:-$GITHUB_REF_NAME}" | tr -c 'A-Za-z0-9._-' '-')
+          name="LightingStudio-$label-${GITHUB_SHA:0:7}-linux-x86_64"
+          python3 scripts/package_linux.py --archive "build/dist/$name.tar.gz"
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+
+      # The real installer, udev rule included, and the installed program with only its own Qt.
+      - name: Install, start and uninstall the package
+        env:
+          NAME: ${{ steps.package.outputs.name }}
+        run: |
+          mkdir "$RUNNER_TEMP/package" && tar -xzf "build/dist/$NAME.tar.gz" -C "$RUNNER_TEMP/package"
+          "$RUNNER_TEMP/package/LightingStudio/installer/install.sh"
+          test -f /etc/udev/rules.d/60-lighting-studio.rules
+          app="${XDG_DATA_HOME:-$HOME/.local/share}/lighting-studio"
+          env -u LD_LIBRARY_PATH -u QT_PLUGIN_PATH QT_QPA_PLATFORM=offscreen "$app/msi_mystic_light" --inspect
+          "$app/installer/uninstall.sh"
+          test ! -e "$app" && test ! -e /etc/udev/rules.d/60-lighting-studio.rules
+
+      - name: Upload package
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ steps.package.outputs.name }}
+          path: build/dist/${{ steps.package.outputs.name }}.tar.gz
           if-no-files-found: error

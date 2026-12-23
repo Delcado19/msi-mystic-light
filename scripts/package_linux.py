@@ -1,8 +1,10 @@
-"""Create the Linux package (tar.gz with installer) from a Release build. Run it on the distribution it is meant for."""
+"""Create the Linux package (tar.gz with installer) from a Release build. It runs on the build system's
+distribution release or newer; the published one is built on Ubuntu 24.04 by .github/workflows/ci.yml."""
 import argparse
 import json
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import tarfile
 
@@ -51,6 +53,35 @@ def libraries(binaries) -> dict:
     return found
 
 
+def license_files(bundled: dict) -> tuple:
+    """(files, package list) with the license texts of the bundled libraries, from the Debian/Ubuntu package database."""
+    if not shutil.which("dpkg-query"):
+        print("WARNING: no license texts for lib/ (needs Debian or Ubuntu). Do not publish this package.")
+        return {}, None
+    files, versions = {}, set()
+    for name, path in bundled.items():
+        if name.startswith("libQt6"):
+            continue  # LGPL-3.0, already in third_party/licenses
+        real = str(path.resolve())
+        # Older packages still register /lib/... although /lib is a link to /usr/lib.
+        for candidate in (real, real.removeprefix("/usr")):
+            owner = subprocess.run(["dpkg-query", "-S", candidate], capture_output=True, text=True)
+            if owner.returncode == 0:
+                owned = owner.stdout.split(": ")[0].split(",")[0]
+                versions.add(subprocess.run(["dpkg-query", "-W", owned], check=True, capture_output=True, text=True).stdout)
+                text = Path("/usr/share/doc", owned.split(":")[0], "copyright")
+                break
+        else:
+            # Qt's own binaries bring their ICU; the distribution's copy has the same license.
+            text = next(iter(sorted(Path("/usr/share/doc").glob("libicu*/copyright"))), None) if name.startswith("libicu") else None
+        if text is None or not text.is_file():
+            raise FileNotFoundError(f"License text for {name} ({path})")
+        files[f"third_party/licenses/linux/{text.parent.name}.txt"] = text
+    for text in Path("/usr/share/common-licenses").iterdir():  # The copyright files refer to these.
+        files[f"third_party/licenses/linux/common-licenses/{text.name}"] = text
+    return files, "Ubuntu/Debian packages the libraries in lib/ come from (sources: the distribution's archive):\n" + "".join(sorted(versions))
+
+
 def package(root: Path, runtime: Path, plugins: Path, archive: Path) -> None:
     files = {PROGRAM: runtime / PROGRAM}
     files.update({f"modules/lib{name}_module.so": runtime / f"modules/lib{name}_module.so" for name in MODULES})
@@ -64,7 +95,10 @@ def package(root: Path, runtime: Path, plugins: Path, archive: Path) -> None:
     for path in files.values():
         if not path.is_file():
             raise FileNotFoundError(path)
-    files.update({"lib/" + name: path for name, path in libraries(list(files.values())).items()})
+    bundled = libraries(list(files.values()))
+    files.update({"lib/" + name: path for name, path in bundled.items()})
+    licenses, sources = license_files(bundled)
+    files.update(licenses)
     for name in ("LICENSE", "THIRD_PARTY_NOTICES.md", "installer/install.sh", "installer/uninstall.sh"):
         files[name] = root / name
     files["README.txt"] = root / "installer/README-linux.txt"
@@ -78,6 +112,8 @@ def package(root: Path, runtime: Path, plugins: Path, archive: Path) -> None:
         files.update({path.relative_to(root).as_posix(): path for path in entries})
     generated = {"qt.conf": "[Paths]\nPrefix=.\nPlugins=lib/qt6/plugins\n",
                  "installer/60-lighting-studio.rules": udev_rules(sorted((root / "profiles").rglob("*.json")))}
+    if sources:
+        generated["third_party/licenses/linux/PACKAGES.txt"] = sources
     archive.parent.mkdir(parents=True, exist_ok=True)
     work = archive.with_suffix(".parts")
     work.mkdir(exist_ok=True)
