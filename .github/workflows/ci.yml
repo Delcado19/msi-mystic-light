@@ -133,6 +133,24 @@ jobs:
           "$app/installer/uninstall.sh"
           test ! -e "$app" && test ! -e /etc/udev/rules.d/60-lighting-studio.rules
 
+      # Another distribution with its own, newer Qt: the package must open its window there with the Qt it brings. Found
+      # 2026-12-23 on CachyOS: --inspect without a window passed while no Qt platform plugin could be loaded.
+      - name: Open the window on Arch Linux
+        run: |
+          cat > "$RUNNER_TEMP/package/window.sh" <<'EOF'
+          set -eu
+          pacman -Syu --noconfirm --needed xorg-server-xvfb xorg-xauth qt6-base qt6-wayland ttf-dejavu >/dev/null
+          cd /package/LightingStudio
+          export QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=xcb
+          code=0; xvfb-run -a timeout 15 ./msi_mystic_light --editor > /tmp/log 2>&1 || code=$?
+          grep -v Available /tmp/log || true
+          test "$code" -eq 124  # still running when the time was up
+          for plugin in $(find . -path '*plugins/platforms/*.so'); do
+              if ldd "$plugin" | grep -E '/usr/lib/libQt6|not found'; then echo "wrong library for $plugin"; exit 1; fi
+          done
+          EOF
+          docker run --rm -v "$RUNNER_TEMP/package:/package" archlinux:latest bash /package/window.sh
+
       - name: Upload package
         uses: actions/upload-artifact@v7
         with:

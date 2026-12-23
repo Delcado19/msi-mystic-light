@@ -2,6 +2,7 @@
 distribution release or newer; the published one is built on Ubuntu 24.04 by .github/workflows/ci.yml."""
 import argparse
 import json
+import os
 from pathlib import Path
 import re
 import shutil
@@ -16,8 +17,6 @@ PLUGINS = ("platforms/libqxcb.so", "platforms/libqwayland*.so", "platforms/libqo
            "wayland-shell-integration/libxdg-shell.so", "wayland-graphics-integration-client/libqt-plugin-wayland-egl.so",
            "wayland-decoration-client/*.so", "platforminputcontexts/*.so", "imageformats/libqgif.so",
            "imageformats/libqjpeg.so", "imageformats/libqsvg.so", "imageformats/libqwebp.so")
-# The place below lib/ that distributions use: their plugins look for the Qt libraries relative to it.
-PLUGIN_FOLDER = "lib/qt6/plugins/"
 OPTIONAL = ("imageformats/libqwebp.so", "wayland-decoration-client/*.so", "platforminputcontexts/*.so")
 # Taken from the system: the C/C++ runtime and everything that must match the graphics driver, display server or desktop.
 SYSTEM = re.compile(r"(ld-linux.*|linux-vdso|lib(c|m|dl|rt|pthread|resolv|stdc\+\+|gcc_s|GL|GLX|EGL|OpenGL|GLdispatch|gbm|drm"
@@ -38,19 +37,33 @@ def udev_rules(profiles) -> str:
     return "\n".join(lines) + "\n"
 
 
+def plugin_folder(plugins: Path, libs: Path) -> str:
+    """Qt's plugins look for the Qt libraries relative to themselves, so lib/ and the plugins keep Qt's own layout
+    (qt.io: ../plugins, Arch: qt6/plugins). Otherwise they load the system's Qt, and no window opens."""
+    return os.path.normpath(os.path.join("lib", os.path.relpath(plugins, libs))).replace(os.sep, "/") + "/"
+
+
+def needed(binary) -> dict:
+    """Library name -> file, all levels, as the loader resolves them."""
+    found = {}
+    for line in subprocess.run(["ldd", str(binary)], check=True, capture_output=True, text=True).stdout.splitlines():
+        if "not found" in line:
+            raise FileNotFoundError(f"{line.split()[0]}, needed by {binary}")
+        if "=>" in line:
+            found[line.split()[0].rsplit("/", 1)[-1]] = Path(line.split("=>")[1].split()[0])
+    return found
+
+
 def libraries(binaries) -> dict:
     """Library name -> file for everything the binaries need that the system does not have to provide."""
     found = {}
     for binary in binaries:
-        for line in subprocess.run(["ldd", str(binary)], check=True, capture_output=True, text=True).stdout.splitlines():
-            name = line.split()[0].rsplit("/", 1)[-1]
-            if SYSTEM.fullmatch(name):
-                continue
-            if "not found" in line:
-                raise FileNotFoundError(f"{name}, needed by {binary}")
-            if "=>" in line:
-                found[name] = Path(line.split("=>")[1].split()[0])
-    return found
+        found.update(needed(binary))
+    system = {name for name in found if SYSTEM.fullmatch(name)}
+    # What a system library needs comes from the system too: an older copy in lib/ would be loaded in its place.
+    for name in list(system):
+        system.update(needed(found[name]))
+    return {name: path for name, path in found.items() if name not in system}
 
 
 def license_files(bundled: dict) -> tuple:
@@ -82,7 +95,8 @@ def license_files(bundled: dict) -> tuple:
     return files, "Ubuntu/Debian packages the libraries in lib/ come from (sources: the distribution's archive):\n" + "".join(sorted(versions))
 
 
-def package(root: Path, runtime: Path, plugins: Path, archive: Path) -> None:
+def package(root: Path, runtime: Path, plugins: Path, libs: Path, archive: Path) -> None:
+    folder_in_package = plugin_folder(plugins, libs)
     files = {PROGRAM: runtime / PROGRAM}
     files.update({f"modules/lib{name}_module.so": runtime / f"modules/lib{name}_module.so" for name in MODULES})
     for pattern in PLUGINS:
@@ -91,7 +105,7 @@ def package(root: Path, runtime: Path, plugins: Path, archive: Path) -> None:
             raise FileNotFoundError(plugins / pattern)
         if not matches:
             print("Not in the package (no such Qt plugin here):", pattern)
-        files.update({PLUGIN_FOLDER + path.relative_to(plugins).as_posix(): path for path in matches})
+        files.update({folder_in_package + path.relative_to(plugins).as_posix(): path for path in matches})
     for path in files.values():
         if not path.is_file():
             raise FileNotFoundError(path)
@@ -110,7 +124,7 @@ def package(root: Path, runtime: Path, plugins: Path, archive: Path) -> None:
         if not entries:
             raise ValueError(f"Missing release inputs: {folder}")
         files.update({path.relative_to(root).as_posix(): path for path in entries})
-    generated = {"qt.conf": "[Paths]\nPrefix=.\nPlugins=lib/qt6/plugins\n",
+    generated = {"qt.conf": f"[Paths]\nPrefix=.\nPlugins={folder_in_package.rstrip('/')}\n",
                  "installer/60-lighting-studio.rules": udev_rules(sorted((root / "profiles").rglob("*.json")))}
     if sources:
         generated["third_party/licenses/linux/PACKAGES.txt"] = sources
@@ -139,10 +153,9 @@ if __name__ == "__main__":
     root = Path(__file__).resolve().parents[1]
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--runtime", type=Path, default=root / "build/linux-release/Release")
-    parser.add_argument("--plugins", type=Path, help="Qt plugin directory (default: ask qmake6)")
     parser.add_argument("--archive", type=Path, default=root / "build/dist/LightingStudio-linux-x86_64.tar.gz")
     args = parser.parse_args()
-    plugins = args.plugins or Path(subprocess.run(["qmake6", "-query", "QT_INSTALL_PLUGINS"], check=True,
-                                                  capture_output=True, text=True).stdout.strip())
-    package(root, args.runtime, plugins, args.archive)
+    plugins, libs = (Path(subprocess.run(["qmake6", "-query", key], check=True, capture_output=True, text=True).stdout.strip())
+                     for key in ("QT_INSTALL_PLUGINS", "QT_INSTALL_LIBS"))
+    package(root, args.runtime, plugins, libs, args.archive)
     print(args.archive)

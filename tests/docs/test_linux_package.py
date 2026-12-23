@@ -26,6 +26,10 @@ class LinuxPackageTest(unittest.TestCase):
         self.assertNotIn('"10de"', rules)  # graphics card
         self.assertEqual(rules.count("KERNEL=="), rules.count('TAG+="uaccess"'))
 
+    def test_plugins_keep_their_place_relative_to_the_qt_libraries(self):
+        self.assertEqual(release.plugin_folder(Path("/opt/Qt/gcc_64/plugins"), Path("/opt/Qt/gcc_64/lib")), "plugins/")
+        self.assertEqual(release.plugin_folder(Path("/usr/lib/qt6/plugins"), Path("/usr/lib")), "lib/qt6/plugins/")
+
     @unittest.skipUnless(os.name == "posix" and os.getuid() != 0, "POSIX user installer")
     def test_install_update_and_uninstall(self):
         with tempfile.TemporaryDirectory() as folder:
