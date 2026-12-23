@@ -157,15 +157,18 @@ Other hardware checks (no profile of their own):
   warning; GitLab mirror.
 - E. Linux support (later). The GPU preview needs no rewrite (QRhiWidget defaults to OpenGL off Windows; shaders carry
   GLSL and SPIR-V). Work: 55 `Q_OS_WIN` sites in 14 files and the WIN32-only CMake parts (service, WinUSB,
-  PawnIO/SMBus, device and power events, vendor-suite checks). Add a Linux CI build when it starts. First Linux build
-  2026-12-23 (ThinkPad T570, CachyOS, Qt 6.12.1, GCC, no RGB hardware): everything compiles; 21 of 24 tests pass
-  offscreen; `startup_conflicts`, `windows_service_contract` and `lighting_editor` (timeout) fail, cause not yet
-  checked. The app was not started on Linux; the GuiPrivate CMake change is not yet built with Qt 6.8 on Windows.
+  PawnIO/SMBus, device and power events, vendor-suite checks). Open: a Linux CI build. State
+  2026-12-23 (branch `linux-build`; ThinkPad T570, CachyOS, Qt 6.12.1, GCC, no RGB hardware): all 24 CTest suites pass in
+  Release and Debug, WebP import untested there (`qt6-imageformats` not installed). `scripts/package_linux.py` builds a
+  tar.gz with Qt, `install.sh` (per user, udev rule through sudo) and `uninstall.sh`; the installed editor opened its
+  window on Wayland and XWayland. Never run with RGB hardware on Linux; the udev rule was not installed yet. No service,
+  RAM, GPU, AGON or conflict check there. The package runs only on the build distribution's glibc or newer. The CMake and
+  source changes of this branch are not yet built with Qt 6.8 on Windows.
 
 ## Known limits (deliberate)
 
 - Port change is followed by the editor only; an identical, unassigned device may take over an unplugged one's setup.
-- Library cache trusts same size and mtime; saving one part rereads the folder (~0.3 s at 500 files); a variant forked
+- Library cache trusts same size and mtime for other programs' changes; saving one part rereads the folder (~0.3 s at 500 files); a variant forked
   on reopen has no `baseId`.
 - AK35I ACK read has no timeout (hidapi offers none; the service abandons a hung worker after 1 s).
 - Module interface 1.1: an older module DLL is refused and blocks all output; the installer replaces the whole folder.

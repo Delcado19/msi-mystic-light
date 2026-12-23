@@ -1,0 +1,112 @@
+"""Create the Linux package (tar.gz with installer) from a Release build. Run it on the distribution it is meant for."""
+import argparse
+import json
+from pathlib import Path
+import re
+import subprocess
+import tarfile
+
+PROGRAM = "msi_mystic_light"
+MODULES = ("msi_gen1", "peripherals", "auxiliary", "asrock_polychrome", "hp_omen", "gigabyte_fusion2", "msi_mystic185",
+           "asus_aura_usb")
+# Qt plugins by path below the plugin directory; a missing pattern is an error unless listed in OPTIONAL.
+PLUGINS = ("platforms/libqxcb.so", "platforms/libqwayland*.so", "platforms/libqoffscreen.so", "xcbglintegrations/*.so",
+           "wayland-shell-integration/libxdg-shell.so", "wayland-graphics-integration-client/libqt-plugin-wayland-egl.so",
+           "wayland-decoration-client/*.so", "platforminputcontexts/*.so", "imageformats/libqgif.so",
+           "imageformats/libqjpeg.so", "imageformats/libqsvg.so", "imageformats/libqwebp.so")
+# The place below lib/ that distributions use: their plugins look for the Qt libraries relative to it.
+PLUGIN_FOLDER = "lib/qt6/plugins/"
+OPTIONAL = ("imageformats/libqwebp.so", "wayland-decoration-client/*.so", "platforminputcontexts/*.so")
+# Taken from the system: the C/C++ runtime and everything that must match the graphics driver, display server or desktop.
+SYSTEM = re.compile(r"(ld-linux.*|linux-vdso|lib(c|m|dl|rt|pthread|resolv|stdc\+\+|gcc_s|GL|GLX|EGL|OpenGL|GLdispatch|gbm|drm"
+                    r"|X11|X11-xcb|xcb|Xau|Xdmcp|wayland-.*|udev|systemd|dbus-1|fontconfig|freetype"
+                    r"|(glib|gobject|gio|gmodule|gthread)-2\.0))\.so.*")
+
+
+def udev_rules(profiles) -> str:
+    """Access for the logged-in user to exactly the HID devices that have a profile."""
+    ids = set()
+    for path in profiles:
+        match = json.loads(path.read_text(encoding="utf-8"))["match"]
+        if match.get("transport", "hid") == "hid":
+            ids.add((match["vendorId"], match["productId"]))
+    lines = ["# Lighting Studio: the logged-in user may open supported lighting controllers."]
+    lines += [f'KERNEL=="hidraw*", ATTRS{{idVendor}}=="{vendor:04x}", ATTRS{{idProduct}}=="{product:04x}", TAG+="uaccess"'
+              for vendor, product in sorted(ids)]
+    return "\n".join(lines) + "\n"
+
+
+def libraries(binaries) -> dict:
+    """Library name -> file for everything the binaries need that the system does not have to provide."""
+    found = {}
+    for binary in binaries:
+        for line in subprocess.run(["ldd", str(binary)], check=True, capture_output=True, text=True).stdout.splitlines():
+            name = line.split()[0].rsplit("/", 1)[-1]
+            if SYSTEM.fullmatch(name):
+                continue
+            if "not found" in line:
+                raise FileNotFoundError(f"{name}, needed by {binary}")
+            if "=>" in line:
+                found[name] = Path(line.split("=>")[1].split()[0])
+    return found
+
+
+def package(root: Path, runtime: Path, plugins: Path, archive: Path) -> None:
+    files = {PROGRAM: runtime / PROGRAM}
+    files.update({f"modules/lib{name}_module.so": runtime / f"modules/lib{name}_module.so" for name in MODULES})
+    for pattern in PLUGINS:
+        matches = sorted(plugins.glob(pattern))
+        if not matches and pattern not in OPTIONAL:
+            raise FileNotFoundError(plugins / pattern)
+        if not matches:
+            print("Not in the package (no such Qt plugin here):", pattern)
+        files.update({PLUGIN_FOLDER + path.relative_to(plugins).as_posix(): path for path in matches})
+    for path in files.values():
+        if not path.is_file():
+            raise FileNotFoundError(path)
+    files.update({"lib/" + name: path for name, path in libraries(list(files.values())).items()})
+    for name in ("LICENSE", "THIRD_PARTY_NOTICES.md", "installer/install.sh", "installer/uninstall.sh"):
+        files[name] = root / name
+    files["README.txt"] = root / "installer/README-linux.txt"
+    files["installer/msi_mystic_light.desktop"] = root / "installer/msi_mystic_light.desktop"
+    files["installer/lighting-studio.png"] = root / "assets/branding/lighting-studio.png"
+    # Source catalogs, as in package_release.py: a reused build folder can hold stale profiles.
+    for folder, pattern in (("profiles", "*.json"), ("components", "*.json"), ("third_party/licenses", "*")):
+        entries = [path for path in (root / folder).rglob(pattern) if path.is_file()]
+        if not entries:
+            raise ValueError(f"Missing release inputs: {folder}")
+        files.update({path.relative_to(root).as_posix(): path for path in entries})
+    generated = {"qt.conf": "[Paths]\nPrefix=.\nPlugins=lib/qt6/plugins\n",
+                 "installer/60-lighting-studio.rules": udev_rules(sorted((root / "profiles").rglob("*.json")))}
+    archive.parent.mkdir(parents=True, exist_ok=True)
+    work = archive.with_suffix(".parts")
+    work.mkdir(exist_ok=True)
+    for name, text in generated.items():
+        files[name] = work / Path(name).name
+        files[name].write_text(text, encoding="utf-8")
+    temporary = archive.with_suffix(".tmp")  # A failed write must not replace the previous package.
+
+    def anonymous(info):
+        info.uid = info.gid = 0
+        info.uname = info.gname = "root"
+        return info
+    with tarfile.open(temporary, "w:gz", dereference=True) as output:
+        for name, path in sorted(files.items()):
+            output.add(path, "LightingStudio/" + name, filter=anonymous)
+    temporary.replace(archive)
+    for name in generated:
+        files[name].unlink()
+    work.rmdir()
+
+
+if __name__ == "__main__":
+    root = Path(__file__).resolve().parents[1]
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--runtime", type=Path, default=root / "build/linux-release/Release")
+    parser.add_argument("--plugins", type=Path, help="Qt plugin directory (default: ask qmake6)")
+    parser.add_argument("--archive", type=Path, default=root / "build/dist/LightingStudio-linux-x86_64.tar.gz")
+    args = parser.parse_args()
+    plugins = args.plugins or Path(subprocess.run(["qmake6", "-query", "QT_INSTALL_PLUGINS"], check=True,
+                                                  capture_output=True, text=True).stdout.strip())
+    package(root, args.runtime, plugins, args.archive)
+    print(args.archive)

@@ -178,6 +178,12 @@ add_executable(msi_mystic_light src/main.cpp src/service/ServicePanel.cpp)
 set_target_properties(msi_mystic_light PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/$<CONFIG>")
 target_link_libraries(msi_mystic_light PRIVATE Qt6::Widgets lighting_modules msi_hid lighting_startup lighting_editor lighting_output_ui lighting_service)
 add_dependencies(msi_mystic_light msi_gen1_module peripherals_module auxiliary_module asrock_polychrome_module hp_omen_module gigabyte_fusion2_module msi_mystic185_module asus_aura_usb_module)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    # scripts/package_linux.py puts Qt into lib/ beside the program. DT_RPATH instead of the default RUNPATH, because only
+    # that is also searched for the libraries of Qt plugins loaded at run time.
+    set_target_properties(msi_mystic_light PROPERTIES BUILD_RPATH "$ORIGIN/lib")
+    target_link_options(msi_mystic_light PRIVATE -Wl,--disable-new-dtags)
+endif()
 if(WIN32)
     target_sources(msi_mystic_light PRIVATE src/app.rc)
     # The resource scanner tracks #include only, not ICON files: rebuild app.rc when the icon changes.

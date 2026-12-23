@@ -132,6 +132,24 @@ prerequisite and is not in the ZIP. The script writes a `.zip.sha256` sidecar un
 (local test builds: `Downloads\LightingStudio-local-r<revision>.zip`, `--folder LightingStudio-r<revision> --no-checksum`).
 See the [release notes](docs/RELEASE_NOTES_0.1.0.md) for the public release format.
 
+### Linux (experimental)
+
+Never tested with RGB hardware; there is no background service, RAM, graphics card or AOC AGON lighting on Linux yet.
+Needs CMake, a C++ compiler, hidapi and Qt 6.8+ with Svg, Shader Tools, Wayland and (for WebP images) the image formats
+package. On Arch: `cmake gcc hidapi qt6-base qt6-svg qt6-shadertools qt6-wayland qt6-imageformats`.
+
+```sh
+cmake -S . -B build/linux-release -DCMAKE_BUILD_TYPE=Release
+cmake --build build/linux-release -j4
+ctest --test-dir build/linux-release --output-on-failure
+python3 scripts/package_linux.py   # build/dist/LightingStudio-linux-x86_64.tar.gz
+```
+
+Unpack the archive and run `LightingStudio/installer/install.sh` as your normal user. It installs to
+`~/.local/share/lighting-studio`, adds a menu entry and asks for sudo once, for the udev rule that lets the logged-in user
+open the supported USB controllers. `uninstall.sh` removes all of it and keeps projects and settings. The package
+contains Qt and runs on the distribution release it was built on, or a newer one.
+
 ## Documentation
 
 Current state and open checks: [`CONTINUE.md`](CONTINUE.md). Every file in `docs/` is listed here

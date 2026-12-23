@@ -18,6 +18,9 @@ the user's matching dynamically linked Qt SDK, under Qt's respective licenses.
 HIDAPI is separately supplied by the configured HIDAPI installation; see README.
 Research references do not add runtime code or change these licenses.
 
+The Linux package (`scripts/package_linux.py`) also copies the Qt, HIDAPI and dependent libraries of the build system into
+`lib/`. Their license texts are not collected yet; that is required before such a package is published.
+
 193 products in `components/` (IDs `hardware.*`) were converted once on
 2026-11-28 from the component metadata of a local SignalRGB 2.5.86 installation.
 They contain only product name, maker, LED count, LED positions and address

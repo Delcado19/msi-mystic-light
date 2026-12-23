@@ -9,6 +9,7 @@ decision); pixel data is unchanged. The SHA256 below is of the stripped file.
 | lighting-studio-header.png | Lighting-Studio-Logo.png (2026-11-15, corrected "Lighting" spelling) | 2172x724 RGBA | b38da96f154308fa95a041be50d2280aeafe7dbe42a88f37e69a646dfcdc0c0a |
 | lighting-studio-background.png | background.png | 3840x2160 RGBA | e0376d6d3b3ad55cee47107d63a71c26a2b6f7d484617305132a4c265aa6675f |
 | lighting-studio.ico | Lighting-Studio-Icon.png (2026-11-15), padded to square, 16-256 px | ICO, 9 sizes | 9768f65774e42ca08743c239497970606c7289b548d5123003a1f08503d8b2f6 |
+| lighting-studio.png | the 256 px entry of lighting-studio.ico, for the Linux menu entry | 256x256 RGBA | 8d7a42a22269901bddd066e3f9ca9d5f47d3295d0851530dec506d83cf673c5e |
 
 The logo is fitted proportionally to 360x120 DIP at the right of the branding
 row; its supplied transparency and full bounds are preserved. The photo covers

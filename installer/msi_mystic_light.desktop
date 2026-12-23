@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Lighting Studio
+Comment=Configure and drive RGB lighting
+Exec=msi_mystic_light
+Icon=lighting-studio
+Categories=Settings;HardwareSettings;
+Terminal=false
