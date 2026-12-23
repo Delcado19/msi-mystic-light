@@ -56,6 +56,8 @@ QVector<QPointF> placedPoints(const ComponentPlacement& placement,const Componen
     return points;
 }
 
+QHash<QByteArray, ComponentCatalog>& libraryCache() { static QHash<QByteArray, ComponentCatalog> cache; return cache; }
+
 // The user library is a folder with one JSON file per component (plan 2026-11-27 Task 3). Unreadable
 // files are skipped here; readComponentFolder() reports them so the UI can name them (Task 5).
 // Reading 500 files took ~135 ms and runs on many actions (plan 2026-11-28 Task 4), so an unchanged folder is
@@ -71,7 +73,7 @@ ComponentCatalog readLibrary(const QString& folder, const ComponentCatalog& buil
         key.addData(entry.fileName().toUtf8());
         key.addData(QByteArray::number(entry.size()) + ':' + QByteArray::number(entry.lastModified().toMSecsSinceEpoch()));
     }
-    static QHash<QByteArray, ComponentCatalog> cache;
+    auto& cache = libraryCache();
     const auto digest = key.result();
     if (const auto hit = cache.constFind(digest); hit != cache.cend()) return *hit;
     if (cache.size() > 8) cache.clear(); // a handful of folders per session; bound the memory
@@ -85,8 +87,12 @@ void writeLibrary(const QString& folder, const ComponentCatalog& components)
 {
     const auto current = readComponentFolder(folder, {}).components;
     for (const auto& definition : components)
-        if (!current.contains(definition.id) || current.value(definition.id).toJson() != definition.toJson())
+        if (!current.contains(definition.id) || current.value(definition.id).toJson() != definition.toJson()) {
             writeComponentFile(folder, definition);
+            // Two writes of the same size within one millisecond leave the cache key unchanged (seen on Linux: an edit
+            // right after the first save read back the old shape).
+            libraryCache().clear();
+        }
 }
 
 std::string lockFailure(const QLockFile& lock)

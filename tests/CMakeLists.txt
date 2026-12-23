@@ -121,7 +121,7 @@ add_test(NAME lighting_editor COMMAND test_editor)
 # same point after 240s in another (the point it stalled at moved between runs,
 # ruling out a fixed hang). QTRY_VERIFY/QTest::qWait-driven cases scale with real
 # wall-clock host contention, not just code speed. Budget 480s of margin for it.
-set_tests_properties(lighting_editor PROPERTIES TIMEOUT "$<IF:$<CONFIG:Debug>,360,480>"
+set_tests_properties(lighting_editor PROPERTIES TIMEOUT "$<IF:$<CONFIG:Debug>,1200,480>"
     ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QPA_PLATFORM_PLUGIN_PATH=$<TARGET_FILE_DIR:Qt6::QOffscreenIntegrationPlugin>;QT_FORCE_STDERR_LOGGING=1")
 
 # Offscreen Qt has no Windows font engine; use real fonts instead of oversized placeholder glyphs.
@@ -206,7 +206,8 @@ target_compile_definitions(test_service PRIVATE
     TEST_SERVICE_ARTIFACT_DIR="${CMAKE_BINARY_DIR}/service-artifacts")
 add_dependencies(test_service lighting_service_host msi_gen1_module)
 add_test(NAME windows_service_contract COMMAND test_service)
-set_tests_properties(windows_service_contract PROPERTIES TIMEOUT 90
+# Mostly real retry delays: 74 s on an idle ThinkPad T570, 78 s under load (2026-12-23).
+set_tests_properties(windows_service_contract PROPERTIES TIMEOUT 150
     ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QPA_PLATFORM_PLUGIN_PATH=$<TARGET_FILE_DIR:Qt6::QOffscreenIntegrationPlugin>;QT_FORCE_STDERR_LOGGING=1")
 
 if(WIN32)

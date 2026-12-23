@@ -64,6 +64,7 @@
 #include <QFontMetrics>
 #include <QJsonArray>
 #include <QImageReader>
+#include <QImageWriter>
 #include <QPainter>
 #include <QSvgRenderer>
 #include <QElapsedTimer>
@@ -5068,12 +5069,18 @@ void EditorTest::moveRefusesTakenComponentIds()
     QCOMPARE(QDir(target).entryList({"*.json"},QDir::Files),QStringList{"0 other.json"});
     QVERIFY2(window.statusBar()->currentMessage().contains("0 other.json"),qPrintable(window.statusBar()->currentMessage()));
     QVERIFY(QFile::remove(target+"/0 other.json"));
+#ifdef Q_OS_WIN
     // Another program holds a source open: the move succeeds, the file stays and is named.
     QFile held(componentFilePath(source,"custom.a")); const auto heldName=QFileInfo(held.fileName()).fileName(); QVERIFY(held.open(QIODevice::ReadOnly));
     QVERIFY(window.setComponentFolder(target));
     QVERIFY(QFileInfo::exists(held.fileName())); QVERIFY(window.document().customComponents().contains("custom.a"));
     QVERIFY2(window.statusBar()->currentMessage().contains(heldName),qPrintable(window.statusBar()->currentMessage()));
     held.close(); QCOMPARE(QDir(source).entryList(QDir::Files),QStringList{heldName}); // nothing half-moved left behind
+#else
+    // Elsewhere an open file can be deleted, so nothing stays behind.
+    QVERIFY(window.setComponentFolder(target)); QVERIFY(window.document().customComponents().contains("custom.a"));
+    QVERIFY(QDir(source).entryList(QDir::Files).isEmpty());
+#endif
 }
 void EditorTest::libraryWritesCheckTheFilesThemselves()
 {
@@ -5777,6 +5784,10 @@ void EditorTest::imageImportAndCrop()
     QVERIFY_EXCEPTION_THROWN(document.importImage(source), std::invalid_argument);
     QCOMPARE(document.state().layers.size(), 1);
     for (const auto& format : {"JPEG", "BMP", "WEBP"}) {
+#ifndef Q_OS_WIN
+        // The Windows build requires the WebP plugin (CMakeLists.txt); a Linux Qt may lack its image formats package.
+        if (!QImageWriter::supportedImageFormats().contains(QByteArray(format).toLower())) { qWarning() << format << "not tested: no Qt plugin"; continue; }
+#endif
         const auto path = directory.filePath(QString("fixture.") + format);
         QVERIFY(pixels.save(path, format));
         document.importImage(path);

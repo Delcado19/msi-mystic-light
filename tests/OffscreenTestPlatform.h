@@ -9,6 +9,10 @@ namespace {
 const bool offscreenTestPlatformConfigured = [] {
     if (!qEnvironmentVariableIsSet("QT_QPA_PLATFORM")) qputenv("QT_QPA_PLATFORM", "offscreen");
     if (!qEnvironmentVariableIsSet("QT_QPA_PLATFORM_PLUGIN_PATH")) qputenv("QT_QPA_PLATFORM_PLUGIN_PATH", TEST_QPA_PLUGIN_DIR);
+    // A desktop's platform theme (seen with qt6ct and Kvantum, Qt 6.12) also loads offscreen; there menus then never
+    // became visible or active, and a test waiting in QMenu::exec hung. Tests use Qt's own theme and style.
+    qunsetenv("QT_QPA_PLATFORMTHEME");
+    qunsetenv("QT_STYLE_OVERRIDE");
 #ifdef Q_OS_WIN
     // The offscreen plugin has no Windows font database; ctest sets the same directory.
     if (!qEnvironmentVariableIsSet("QT_QPA_FONTDIR")) qputenv("QT_QPA_FONTDIR", qgetenv("WINDIR") + "/Fonts");

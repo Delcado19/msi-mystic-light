@@ -19,7 +19,8 @@
 namespace {
 QString normalized(QString executable)
 {
-    return QFileInfo(QDir::fromNativeSeparators(executable)).fileName().toLower();
+    // Windows paths by definition: QDir::fromNativeSeparators keeps '\\' on Linux, where these checks are tested too.
+    return QFileInfo(executable.replace('\\', '/')).fileName().toLower();
 }
 }
 
@@ -77,8 +78,8 @@ QString signalRgbAdminStopError(const ConflictService& service,const QVector<Con
         return "Close the SignalRGB application before stopping its service; it may restart the service";
     for(const auto& process:processes)if(process.pid==service.pid && isSignalRgbService(process.executable)) {
         // Protected services may deny process metadata. Compare it when available; SCM remains the named-service authority.
-        if(!process.path.isEmpty() && QDir::cleanPath(QDir::fromNativeSeparators(process.path)).compare(
-            QDir::cleanPath(QDir::fromNativeSeparators(executable)),Qt::CaseInsensitive)!=0)
+        if(!process.path.isEmpty() && QDir::cleanPath(QString(process.path).replace('\\','/')).compare(
+            QDir::cleanPath(QString(executable).replace('\\','/')),Qt::CaseInsensitive)!=0)
             return "SignalRGB process path differs from the service configuration; rescan before trying again";
         return {};
     }

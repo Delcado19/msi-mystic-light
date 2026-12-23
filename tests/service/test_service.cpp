@@ -700,6 +700,8 @@ struct Rig {
         });
         runtime->setPresence([this]{return std::optional<QSet<QString>>(listed);});
         runtime->setTargetedScan([this](const QStringList& ids){targeted+=ids;return found();});
+        // The constructor queues one full scan. Let it run now: with fast workers a test read the counter before it.
+        QTRY_COMPARE(scans,1);
     }
     QVector<ProfileCandidate> found() {QVector<ProfileCandidate> result;for(const auto& path:listed){auto device=identity();device.path=path;result.append({device,profile.id});}return result;}
     QJsonObject output(int index) {return runtime->status().value("outputs").toArray()[index].toObject();}

@@ -28,10 +28,11 @@
 bool isExcludedImage(const QString& path, const QString& systemRoot, const QStringList& ownExecutables)
 {
     if (path.isEmpty()) return false; // Unknown image: shown to the user rather than silently trusted.
-    const auto clean = QDir::cleanPath(QDir::fromNativeSeparators(path));
+    // Windows paths by definition: QDir::fromNativeSeparators keeps '\\' on Linux, where these checks are tested too.
+    const auto clean = QDir::cleanPath(QString(path).replace('\\', '/'));
     for (const auto& own : ownExecutables)
-        if (clean.compare(QDir::cleanPath(QDir::fromNativeSeparators(own)), Qt::CaseInsensitive) == 0) return true;
-    const auto root = QDir::cleanPath(QDir::fromNativeSeparators(systemRoot));
+        if (clean.compare(QDir::cleanPath(QString(own).replace('\\', '/')), Qt::CaseInsensitive) == 0) return true;
+    const auto root = QDir::cleanPath(QString(systemRoot).replace('\\', '/'));
     return !root.isEmpty() && clean.startsWith(root + "/", Qt::CaseInsensitive);
 }
 
@@ -92,7 +93,7 @@ QStringList probeableEndpoints(const QStringList& endpoints)
 }
 
 namespace {
-QString folderOf(const QString& path) { return QFileInfo(QDir::cleanPath(QDir::fromNativeSeparators(path))).absolutePath(); }
+QString folderOf(const QString& path) { return QFileInfo(QDir::cleanPath(QString(path).replace('\\', '/'))).absolutePath(); }
 bool within(const QString& folder, const QString& root)
 {
     return folder.compare(root, Qt::CaseInsensitive) == 0 || folder.startsWith(root + "/", Qt::CaseInsensitive);
