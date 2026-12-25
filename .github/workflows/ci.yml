@@ -126,12 +126,14 @@ jobs:
           NAME: ${{ steps.package.outputs.name }}
         run: |
           mkdir "$RUNNER_TEMP/package" && tar -xzf "build/dist/$NAME.tar.gz" -C "$RUNNER_TEMP/package"
-          "$RUNNER_TEMP/package/LightingStudio/installer/install.sh"
+          "$RUNNER_TEMP/package/LightingStudio/installer/install.sh" --ram
           test -f /etc/udev/rules.d/60-lighting-studio.rules
+          test -f /etc/udev/rules.d/60-lighting-studio-ram.rules && test -f /etc/modules-load.d/lighting-studio.conf
           app="${XDG_DATA_HOME:-$HOME/.local/share}/lighting-studio"
           env -u LD_LIBRARY_PATH -u QT_PLUGIN_PATH QT_QPA_PLATFORM=offscreen "$app/msi_mystic_light" --inspect
           "$app/installer/uninstall.sh"
           test ! -e "$app" && test ! -e /etc/udev/rules.d/60-lighting-studio.rules
+          test ! -e /etc/udev/rules.d/60-lighting-studio-ram.rules && test ! -e /etc/modules-load.d/lighting-studio.conf
 
       # Another distribution with its own, newer Qt: the package must open its window there with the Qt it brings. Found
       # 2026-12-23 on CachyOS: --inspect without a window passed while no Qt platform plugin could be loaded.

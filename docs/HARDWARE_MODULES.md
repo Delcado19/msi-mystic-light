@@ -103,6 +103,10 @@ is never sent. Several matching GPUs are rejected.
 - Afterwards only changed LEDs are written; mode and apply repeat once a second. 15 frames per second on average
   (owner 2026-11-30). Each transfer busy-waits in the kernel (two modules: 2 x 24 % of a core on R58).
 - One shared SMBus mutex per frame. Other RAM models are not qualified.
+- Linux (built, not tested on hardware): the same protocol over the kernel's `i2c-piix4` and `i2c-dev`, port 0 only
+  (`src/backends/I2cDevBus.cpp`; Windows: `PawnIoBus.cpp`). `install.sh --ram` sets up access, separately because the
+  SPD chips share the bus. No lock against other RGB programs exists there. Modules not at 0x71/0x73 (OpenRGB finds
+  unassigned ones at 0x77 and remaps them) stay dark; we never remap.
 
 ### AOC AGON3 rear light (WinUSB)
 

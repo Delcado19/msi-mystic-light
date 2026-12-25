@@ -185,6 +185,11 @@ target_compile_definitions(test_peripherals PRIVATE
 add_dependencies(test_peripherals peripherals_module)
 add_test(NAME peripheral_reports COMMAND test_peripherals)
 
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    add_executable(test_i2c_bus output/test_i2c_bus.cpp)
+    target_link_libraries(test_i2c_bus PRIVATE lighting_backends Qt6::Test)
+    add_test(NAME i2c_bus COMMAND test_i2c_bus)
+endif()
 add_executable(test_auxiliary output/test_auxiliary.cpp)
 target_link_libraries(test_auxiliary PRIVATE lighting_output_ui lighting_backends Qt6::Test)
 target_compile_definitions(test_auxiliary PRIVATE AUX_MODULE_PATH="$<TARGET_FILE:auxiliary_module>"

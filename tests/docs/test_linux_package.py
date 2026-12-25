@@ -26,6 +26,10 @@ class LinuxPackageTest(unittest.TestCase):
         self.assertNotIn('"10de"', rules)  # graphics card
         self.assertEqual(rules.count("KERNEL=="), rules.count('TAG+="uaccess"'))
 
+    def test_ram_rule_opens_the_adapter_the_program_uses(self):
+        name = re.search(r'ATTR\{name\}=="([^"*]+)\*"', release.RAM_RULE).group(1)
+        self.assertIn(f'startsWith("{name}")', (ROOT / "src/backends/I2cDevBus.cpp").read_text(encoding="utf-8"))
+
     def test_plugins_keep_their_place_relative_to_the_qt_libraries(self):
         self.assertEqual(release.plugin_folder(Path("/opt/Qt/gcc_64/plugins"), Path("/opt/Qt/gcc_64/lib")), "plugins/")
         self.assertEqual(release.plugin_folder(Path("/usr/lib/qt6/plugins"), Path("/usr/lib")), "lib/qt6/plugins/")

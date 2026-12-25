@@ -163,9 +163,11 @@ Other hardware checks (no profile of their own):
   `uninstall.sh`), installs and removes it, and opens the window in an Arch container. That package also opened its window on
   CachyOS (ThinkPad T570, Wayland and XWayland). The Windows job passes with the same changes. First hardware
   test (owner, CachyOS live system, 2026-12-25): fans, strips and AiO on JARGB, I/O shield, Razer mouse and keyboard
-  worked; RAM did not (no Linux SMBus access). Not recorded: whether access came from the udev rule or from root.
+  worked; RAM did not (no Linux SMBus access then). Desktop KDE, keyboard AK35I. Not recorded: whether access came from
+  the udev rule or from root. RAM over `i2c-dev` is built since then (`install.sh --ram`), not tested on hardware; open:
+  whether the modules answer at 0x71/0x73 after a cold boot into Linux.
   Changed after that test, not yet confirmed on Linux: empty conflict dialog at every start, menu bar missing (inferred
-  cause: KDE global menu), advice to install PawnIO. Not there: service, RAM, GPU, AGON, conflict check, WebP import (not needed on Linux, owner 2026-12-23). `release.yml` does not build the Linux package.
+  cause: KDE global menu), advice to install PawnIO. Not there: service, GPU, AGON, conflict check, WebP import (not needed on Linux, owner 2026-12-23). `release.yml` does not build the Linux package.
 
 ## Known limits (deliberate)
 

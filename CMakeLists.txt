@@ -96,6 +96,11 @@ set_target_properties(asus_aura_usb_module PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/$<CONFIG>/modules")
 
 add_library(lighting_backends src/backends/AuxiliaryHardware.cpp src/backends/PawnIoRam.cpp src/backends/AgonLightFx.cpp)
+if(WIN32)
+    target_sources(lighting_backends PRIVATE src/backends/PawnIoBus.cpp)
+else()
+    target_sources(lighting_backends PRIVATE src/backends/I2cDevBus.cpp)
+endif()
 target_include_directories(lighting_backends PUBLIC src)
 target_link_libraries(lighting_backends PUBLIC lighting_modules Qt6::Core)
 if(WIN32)

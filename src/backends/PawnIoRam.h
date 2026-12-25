@@ -3,6 +3,8 @@
 #include "EneRamProtocol.h"
 #include <memory>
 
+// The two ENE RAM modules, on every operating system (RamBus.h does the bus access). The name and the "pawnio://"
+// endpoints date from the Windows-only version; projects store the endpoints, so they stay the same on Linux.
 class PawnIoRam {
 public:
     PawnIoRam();

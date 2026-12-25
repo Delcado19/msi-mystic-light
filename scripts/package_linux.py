@@ -23,6 +23,10 @@ SYSTEM = re.compile(r"(ld-linux.*|linux-vdso|lib(c|m|dl|rt|pthread|resolv|stdc\+
                     r"|X11|X11-xcb|xcb|Xau|Xdmcp|wayland-.*|udev|systemd|dbus-1|fontconfig|freetype"
                     r"|(glib|gobject|gio|gmodule|gthread)-2\.0))\.so.*")
 
+# install.sh --ram only. One adapter, the port findRamAdapter() in src/backends/I2cDevBus.cpp uses; not every i2c device.
+RAM_RULE = ('# Lighting Studio: the logged-in user may use the SMBus port the RAM sits on (AMD boards).\n'
+            'SUBSYSTEM=="i2c-dev", ATTR{name}=="SMBus PIIX4 adapter port 0 at *", TAG+="uaccess"\n')
+
 
 def udev_rules(profiles) -> str:
     """Access for the logged-in user to exactly the HID devices that have a profile."""
@@ -125,7 +129,8 @@ def package(root: Path, runtime: Path, plugins: Path, libs: Path, archive: Path)
             raise ValueError(f"Missing release inputs: {folder}")
         files.update({path.relative_to(root).as_posix(): path for path in entries})
     generated = {"qt.conf": f"[Paths]\nPrefix=.\nPlugins={folder_in_package.rstrip('/')}\n",
-                 "installer/60-lighting-studio.rules": udev_rules(sorted((root / "profiles").rglob("*.json")))}
+                 "installer/60-lighting-studio.rules": udev_rules(sorted((root / "profiles").rglob("*.json"))),
+                 "installer/60-lighting-studio-ram.rules": RAM_RULE}
     if sources:
         generated["third_party/licenses/linux/PACKAGES.txt"] = sources
     archive.parent.mkdir(parents=True, exist_ok=True)

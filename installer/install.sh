@@ -1,12 +1,17 @@
 #!/bin/sh
 # Installs Lighting Studio for the current user. Only the device access rule needs sudo; --no-udev leaves it out.
+# --ram also opens the SMBus of AMD boards for RAM lighting. It is a choice of its own: the RAM's configuration chips (SPD)
+# sit on the same bus, and any program of the logged-in user can then write to it.
 set -eu
 [ "$(id -u)" -ne 0 ] || { echo "Run this as your normal user, not as root." >&2; exit 1; }
 udev=yes
+ram=no
+[ $# -le 1 ] || { echo "Usage: $0 [--no-udev | --ram]" >&2; exit 2; }
 case "${1-}" in
     "") ;;
     --no-udev) udev=no ;;
-    *) echo "Usage: $0 [--no-udev]" >&2; exit 2 ;;
+    --ram) ram=yes ;;
+    *) echo "Usage: $0 [--no-udev | --ram]" >&2; exit 2 ;;
 esac
 source=$(cd "$(dirname "$0")/.." && pwd)
 data=${XDG_DATA_HOME:-$HOME/.local/share}
@@ -40,4 +45,16 @@ if [ "$udev" = yes ]; then
     fi
 else
     echo "Without the udev rule the program cannot open lighting devices."
+fi
+
+if [ "$ram" = yes ]; then
+    echo "RAM access: sudo installs /etc/udev/rules.d/60-lighting-studio-ram.rules and loads i2c-dev at every start"
+    if sudo install -m 644 "$source/installer/60-lighting-studio-ram.rules" /etc/udev/rules.d/60-lighting-studio-ram.rules &&
+        echo i2c-dev | sudo tee /etc/modules-load.d/lighting-studio.conf >/dev/null &&
+        sudo modprobe i2c-dev && sudo udevadm control --reload && sudo udevadm trigger --subsystem-match=i2c-dev; then
+        echo "RAM access is set up."
+    else
+        echo "The program is installed, but RAM access could not be set up." >&2
+        exit 1
+    fi
 fi

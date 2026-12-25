@@ -135,7 +135,8 @@ See the [release notes](docs/RELEASE_NOTES_0.1.0.md) for the public release form
 ### Linux (experimental)
 
 Tested once with RGB hardware (CachyOS live system, 2026-12-25): fans, strips and an AiO on the JARGB headers, the I/O
-shield, a Razer mouse and the keyboard worked. There is no background service, RAM, graphics card or AOC AGON lighting on Linux yet.
+shield, a Razer mouse and the keyboard worked. There is no background service, graphics card or AOC AGON lighting on Linux yet. RAM lighting
+(ADATA XPG on AMD boards) is built but not tested on Linux; it needs `install.sh --ram`, see the package's README.
 Needs CMake, a C++ compiler, hidapi and Qt 6.8+ with Svg, Shader Tools and Wayland. On Arch: `cmake gcc hidapi qt6-base qt6-svg qt6-shadertools qt6-wayland`. Every CI run offers a package built on
 Ubuntu 24.04 as an artifact; use that one to pass it on.
 
