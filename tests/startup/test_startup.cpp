@@ -228,6 +228,7 @@ private slots:
         QVERIFY(!conflictReason("SignalRgbService.exe").isEmpty());QVERIFY(!requiresManualStop("SignalRgbService.exe"));
         QVERIFY(conflictReason("SignalRgbServiceUpdater.exe").isEmpty());
         SystemConflictProcesses system;
+        system.scan(); // Must not throw on any system: a failed scan opens an empty dialog at every start (Linux, 2026-12-25).
         QVERIFY(!system.stop({}, true).isEmpty());
         ConflictProcess invalid{123, "SignalRgb.exe", {}, "", 0, false};
         QVERIFY(!system.stop(invalid, true).isEmpty());

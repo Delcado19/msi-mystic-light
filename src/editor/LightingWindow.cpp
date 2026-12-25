@@ -354,6 +354,9 @@ LightingWindow::LightingWindow(ComponentCatalog catalog,
     resize(1440, 900);
     setMinimumSize(1060, 680);
     applyStudioStyle(this);
+    // Always inside the window: where a desktop registers a global menu (KDE), Qt hides this bar and exports it over
+    // D-Bus instead. Owner test on CachyOS 2026-12-25: no menus anywhere, so Settings was out of reach.
+    menuBar()->setNativeMenuBar(false);
     auto* fileMenu = menuBar()->addMenu("File");
     auto* open = fileMenu->addAction("Open…"); open->setShortcut(QKeySequence::Open);
     connect(open, &QAction::triggered, this, [this] {
@@ -875,7 +878,7 @@ LightingWindow::LightingWindow(ComponentCatalog catalog,
     });
     auto* refreshHardware=button(hardwareControls,"Scan hardware",[this] { scanHeaders(); }); refreshHardware->setObjectName("refreshHeaders");
     addHardware->setText("Attach component…"); // plan 2026-11-27 Task 2: the dialog attaches, it does not create
-    refreshHardware->setToolTip("Refresh connected hardware and verify supported RAM identity through PawnIO. Discovery does not change colors; configured canvas output resumes automatically.");
+    refreshHardware->setToolTip("Refresh connected hardware and verify supported RAM identity. Discovery does not change colors; configured canvas output resumes automatically.");
     // Missing-hardware assistant, stage 0 (docs/ANALYSIS_ASSISTANT_PLAN.md): beside Scan hardware, both find hardware;
     // it becomes the primary action while no controller is found (refresh()).
     auto* missingDevice=button(hardwareControls,"Missing a device?",[this] { openMissingDeviceAssistant(); });

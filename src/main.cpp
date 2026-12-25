@@ -80,7 +80,7 @@ int main(int argc, char** argv)
     parser.addOption({"component-dir", "Read data-only component definitions from this directory.", "directory",
         QCoreApplication::applicationDirPath() + "/components"});
     parser.addOption({"scan", "List HID and read-only PCI profile candidates without changing lighting."});
-    parser.addOption({"probe-ram", "Verify qualified RAM identity through PawnIO; selects read registers but does not write colors."});
+    parser.addOption({"probe-ram", "Verify qualified RAM identity (Windows only, through PawnIO); selects read registers but does not write colors."});
     parser.addOption({"inspect", "Validate local catalogs only; do not show the startup conflict dialog."});
     parser.addOption({"editor", "Open the editor without the startup conflict dialog; configured hardware receives the canvas automatically."});
     parser.process(app);

@@ -13,6 +13,16 @@
 #define NOMINMAX
 #include <windows.h>
 #include <shlobj.h>
+namespace {
+constexpr auto ramUnavailable="RAM requires the official PawnIO 2.x installation from https://pawnio.eu";
+constexpr auto ramAdvice="Install PawnIO 2.x (https://pawnio.eu) if missing, run Lighting Studio as administrator, then use Hardware > Refresh.";
+}
+#else
+// PawnIO is a Windows driver; never tell users of other systems to install it (owner test on CachyOS 2026-12-25).
+namespace {
+constexpr auto ramUnavailable="RAM lighting is not available on this operating system yet.";
+constexpr auto ramAdvice="";
+}
 #endif
 
 namespace {
@@ -97,7 +107,7 @@ bool PawnIoRam::runtimeAvailable(QString* error) {
     ULONG value=0;
     if(version && SUCCEEDED(version(&value)) && (value>>16)==2) {if(error)error->clear();return true;}
 #endif
-    if(error)*error="RAM requires the official PawnIO 2.x installation from https://pawnio.eu";
+    if(error)*error=ramUnavailable;
     return false;
 }
 bool PawnIoRam::open(int address) {
@@ -188,4 +198,5 @@ QVector<int> scanPawnIoRam(bool activeProbe) {
     if(current!=result)error+="; retaining previously verified RAM presence until the next probe";
     verifiedAddresses=current;discoveryError=error;return current;
 }
+QString pawnIoRamAdvice() {return QString::fromLatin1(ramAdvice);}
 QString pawnIoRamDiscoveryError() {QMutexLocker lock(&cacheMutex);return discoveryError;}

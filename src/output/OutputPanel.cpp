@@ -208,7 +208,7 @@ void OutputPanel::refresh()
     // RAM refused for lack of rights has no row until it is detected and assigned; the removed endpoint list showed it as
     // "Run as administrator", so the hint stays visible here (2026-12-08).
     const auto ramFailure=pawnIoRamDiscoveryError();
-    const auto ramHint=ramFailure.isEmpty() ? QString{} : "\nRAM: "+ramFailure+" Install PawnIO 2.x (https://pawnio.eu) if missing, run Lighting Studio as administrator, then use Hardware > Refresh.";
+    const auto ramHint=ramFailure.isEmpty() ? QString{} : "\nRAM: "+ramFailure+" "+pawnIoRamAdvice();
     status_->setText((authorizing_ ? QString("Connecting output...") : message_)+ramHint);
     QVector<QPair<QString,QString>> devices;
     const auto append=[&](const QString& endpoint,const QString& profile) {
@@ -230,7 +230,7 @@ void OutputPanel::refresh()
         const bool ram=profile.match.value("transport")=="pawnio";
         const auto ramError=ram && !detected ? pawnIoRamDiscoveryError() : QString{};
         if(error.isEmpty() && !detected && ram)
-            error=ramError+"\nRAM requires the official PawnIO 2.x driver (https://pawnio.eu) and a supported AMD/ENE module. Install PawnIO if missing, run Lighting Studio as administrator, then use Hardware > Refresh. No OpenRGB installation is needed.";
+            error=(ramError+"\n"+pawnIoRamAdvice()).trimmed();
         for(const auto& assignment:window_.document().state().assignments) if(assignment.endpoint==device.first && assignment.profileId==device.second) {
             const auto key=channelKey(device.first,device.second,assignment.channelId);
             const bool paused=pausedChannels_.contains(key);

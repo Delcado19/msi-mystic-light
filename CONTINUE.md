@@ -161,9 +161,11 @@ Other hardware checks (no profile of their own):
   the CI job `linux` (Ubuntu 24.04, Qt 6.8.3) passes all 24 CTest suites, builds the tar.gz
   (`scripts/package_linux.py`: Qt and license texts inside, `install.sh` per user with a udev rule through sudo,
   `uninstall.sh`), installs and removes it, and opens the window in an Arch container. That package also opened its window on
-  CachyOS (ThinkPad T570, Wayland and XWayland). The Windows job passes with the same changes. Not checked: any RGB
-  hardware on Linux, and whether the udev rule gives access to a real controller. Not there: service, RAM, GPU, AGON,
-  conflict check, WebP import (not needed on Linux, owner 2026-12-23). `release.yml` does not build the Linux package.
+  CachyOS (ThinkPad T570, Wayland and XWayland). The Windows job passes with the same changes. First hardware
+  test (owner, CachyOS live system, 2026-12-25): fans, strips and AiO on JARGB, I/O shield, Razer mouse and keyboard
+  worked; RAM did not (no Linux SMBus access). Not recorded: whether access came from the udev rule or from root.
+  Changed after that test, not yet confirmed on Linux: empty conflict dialog at every start, menu bar missing (inferred
+  cause: KDE global menu), advice to install PawnIO. Not there: service, RAM, GPU, AGON, conflict check, WebP import (not needed on Linux, owner 2026-12-23). `release.yml` does not build the Linux package.
 
 ## Known limits (deliberate)
 

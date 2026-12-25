@@ -22,6 +22,8 @@ private:
 // Passive callers only obtain identities verified by an earlier GUI scan.
 QVector<int> scanPawnIoRam(bool activeProbe);
 QString pawnIoRamDiscoveryError();
+// What the user can do about that error on this operating system, or empty.
+QString pawnIoRamAdvice();
 
 // Retain historical presence only after a transient bus failure; opening still verifies identity.
 QVector<int> reconcilePawnIoRamAddresses(const QVector<int>& previous,const QVector<int>& verified,

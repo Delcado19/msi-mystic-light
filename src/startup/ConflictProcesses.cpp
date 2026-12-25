@@ -388,7 +388,10 @@ QVector<ConflictProcess> SystemConflictProcesses::scan()
         throw std::runtime_error(winError("Process enumeration incomplete").toStdString());
     return result;
 #else
-    throw std::runtime_error("Process conflict detection is currently supported on Windows only");
+    // The suites in conflictReason() are Windows programs. Throwing here opened an empty conflict dialog at every
+    // start (owner test on CachyOS 2026-12-25).
+    // shortcut: a running OpenRGB is not noticed on Linux, add a /proc scan when the conflict check is ported.
+    return {};
 #endif
 }
 
