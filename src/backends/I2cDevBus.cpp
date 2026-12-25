@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // RAM access on Linux through the kernel's i2c-piix4 driver and i2c-dev. The kernel selects the controller port and locks
-// the bus for each transfer. Register selection and data are two transfers, so another RGB program writing to the same
-// module can come between them; Windows has a shared lock for that, Linux has none.
+// the bus for each transfer only. Register selection and data are two transfers: a hardware scan between them would move
+// the register pointer and send a color block to the wrong register, so every operation holds a lock on the device file.
+// It covers all threads and processes of Lighting Studio. Other RGB programs do not take it (Windows has a shared lock).
 #include "I2cDevBus.h"
 #include "RamBus.h"
 #include <QDir>
@@ -11,7 +12,10 @@
 #include <cstring>
 #include <fcntl.h>
 #include <linux/i2c-dev.h>
+#include <sys/file.h>
 #include <sys/ioctl.h>
+#include <chrono>
+#include <thread>
 #include <unistd.h>
 
 namespace {
@@ -41,7 +45,11 @@ public:
     bool onPrimary(const std::function<bool(EneRamProtocol&)>& operation) override {
         temporaryFailure=false;
         EneRamProtocol protocol(address_,[this](const auto& in,auto& out) {return transfer(in,out);});
-        return operation(protocol);
+        bool result=false;
+        const auto lock=withBusLock(file_,[&] {result=operation(protocol);});
+        if(lock==LockResult::Busy) {temporaryFailure=true;error="SMBus lock timed out after 250 ms; Lighting Studio is using the bus elsewhere";}
+        if(lock==LockResult::Failed)error="SMBus lock failed";
+        return result;
     }
 private:
     bool transfer(const EneRamProtocol::Input& in,EneRamProtocol::Output& out) {
@@ -90,6 +98,19 @@ bool toI2cTransfer(const EneRamProtocol::Input& in,I2cTransfer& out)
     if(byte)out.data.byte=quint8(in[4]);
     if(block)for(int i=0;i<4;++i)out.data.block[i]=quint8(in[4]>>(8*i)); // length 3, then the colors
     return true;
+}
+
+LockResult withBusLock(int file,const std::function<void()>& operation)
+{
+    const auto deadline=std::chrono::steady_clock::now()+std::chrono::milliseconds(250);
+    while(flock(file,LOCK_EX|LOCK_NB)!=0) {
+        if(errno!=EWOULDBLOCK && errno!=EINTR)return LockResult::Failed;
+        if(std::chrono::steady_clock::now()>=deadline)return LockResult::Busy;
+        std::this_thread::sleep_for(std::chrono::milliseconds(2));
+    }
+    struct Release {int file;~Release(){flock(file,LOCK_UN);}} release{file};
+    operation();
+    return LockResult::Locked;
 }
 
 std::unique_ptr<RamBus> createRamBus() {return std::make_unique<I2cDevBus>();}

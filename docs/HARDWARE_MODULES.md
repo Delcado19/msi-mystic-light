@@ -105,7 +105,8 @@ is never sent. Several matching GPUs are rejected.
 - One shared SMBus mutex per frame. Other RAM models are not qualified.
 - Linux (built, not tested on hardware): the same protocol over the kernel's `i2c-piix4` and `i2c-dev`, port 0 only
   (`src/backends/I2cDevBus.cpp`; Windows: `PawnIoBus.cpp`). `install.sh --ram` sets up access, separately because the
-  SPD chips share the bus. No lock against other RGB programs exists there. Modules not at 0x71/0x73 (OpenRGB finds
+  SPD chips share the bus. A lock on the device file keeps
+  our own scans and writes apart; other RGB programs do not take it. Modules not at 0x71/0x73 (OpenRGB finds
   unassigned ones at 0x77 and remaps them) stay dark; we never remap.
 
 ### AOC AGON3 rear light (WinUSB)

@@ -156,8 +156,8 @@ Other hardware checks (no profile of their own):
 - D. Deferred by the owner: AK35I still frame on the keyboard, charge measurement, letter to AJAZZ; live JRGB; power
   warning; GitLab mirror.
 - E. Linux support (later). The GPU preview needs no rewrite (QRhiWidget defaults to OpenGL off Windows; shaders carry
-  GLSL and SPIR-V). Work: 55 `Q_OS_WIN` sites in 14 files and the WIN32-only CMake parts (service, WinUSB,
-  PawnIO/SMBus, device and power events, vendor-suite checks). State 2026-12-23:
+  GLSL and SPIR-V). Work: 49 `Q_OS_WIN` sites in 13 files and the WIN32-only CMake parts (service, WinUSB,
+  device and power events, vendor-suite checks). State 2026-12-23:
   the CI job `linux` (Ubuntu 24.04, Qt 6.8.3) passes all 24 CTest suites, builds the tar.gz
   (`scripts/package_linux.py`: Qt and license texts inside, `install.sh` per user with a udev rule through sudo,
   `uninstall.sh`), installs and removes it, and opens the window in an Arch container. That package also opened its window on

@@ -3,6 +3,8 @@
 #include <QFile>
 #include <QTemporaryDir>
 #include <QtTest>
+#include <fcntl.h>
+#include <unistd.h>
 
 // Linux only: which adapter the RAM path uses, and which transfers can leave it. No real bus is opened.
 class I2cBusTest : public QObject {
@@ -36,6 +38,17 @@ private slots:
         QCOMPARE(QByteArray(reinterpret_cast<const char*>(block.data.block),4),QByteArray("\x03\x0b\x21\x16",4)); // R, B, G
         sent.clear();(void)ram.verify();
         QCOMPARE(int(sent[1].direction),I2C_SMBUS_READ);QCOMPARE(int(sent[1].command),0x81);QCOMPARE(sent[1].size,I2C_SMBUS_BYTE_DATA);
+    }
+    void scanNeverCutsIntoAWrite() {
+        // A hardware scan opens the device a second time while the output worker writes; it must wait, then report "busy".
+        QTemporaryDir root;const auto path=QFile::encodeName(root.filePath("bus"));
+        const int worker=::open(path.constData(),O_RDWR|O_CREAT|O_CLOEXEC,0600),scan=::open(path.constData(),O_RDWR|O_CLOEXEC);
+        QVERIFY(worker>=0 && scan>=0);
+        bool scanned=false;auto during=LockResult::Locked;
+        const auto writing=withBusLock(worker,[&]{during=withBusLock(scan,[&]{scanned=true;});});
+        QVERIFY(writing==LockResult::Locked);QVERIFY(during==LockResult::Busy);QVERIFY(!scanned);
+        QVERIFY(withBusLock(scan,[&]{scanned=true;})==LockResult::Locked);QVERIFY(scanned);
+        ::close(worker);::close(scan);QVERIFY(withBusLock(-1,[]{})==LockResult::Failed);
     }
     void refusesEverythingElse() {
         I2cTransfer t;
