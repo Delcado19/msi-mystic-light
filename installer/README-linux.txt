@@ -1,6 +1,6 @@
 LIGHTING STUDIO - LINUX PACKAGE (EXPERIMENTAL)
 
-Tested once with RGB hardware on Linux. It runs on the distribution release it
+Tested with RGB hardware on one Linux PC. It runs on the distribution release it
 was built on, or a newer one (x86_64). Qt is included.
 
 Install:    installer/install.sh      (as your normal user, no root shell)
@@ -11,7 +11,7 @@ install.sh copies the program to ~/.local/share/lighting-studio, adds a menu
 entry and asks for sudo once: the udev rule 60-lighting-studio.rules lets the
 logged-in user open the supported USB lighting controllers.
 
-RAM lighting (ADATA XPG on AMD boards, never tested on Linux):
+RAM lighting (ADATA XPG on AMD boards):
 installer/install.sh --ram      also loads i2c-dev and opens the SMBus for you.
 The RAM's configuration chips (SPD) sit on the same bus; with this option any
 program you run can write to it. Lighting Studio writes only to the lighting

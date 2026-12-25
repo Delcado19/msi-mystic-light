@@ -8,7 +8,7 @@ Driver plugins, device profiles and component definitions. Per-device test statu
 |---|---|---|---|
 | `msi.gen1` | `msi_gen1_module.dll` | MSI 800-series boards (MS-7E62 + 75 opt-in) | 75 profiles opt-in |
 | `lighting.peripherals` (API 3) | `peripherals_module.dll` | Roccat Vulcan 100/120, Kone Aimo; Razer Basilisk V3; SteelSeries Apex 3; AJAZZ AK35I V4 (experimental setting) | |
-| `lighting.auxiliary` | `auxiliary_module.dll` | MSI I/O shield, RTX 5080 AERO OC (NVAPI), XPG RAM (PawnIO; Linux i2c-dev, untested), AOC AGON3 (WinUSB) | AGON3: one color over USB (R78) |
+| `lighting.auxiliary` | `auxiliary_module.dll` | MSI I/O shield, RTX 5080 AERO OC (NVAPI), XPG RAM (PawnIO; Linux i2c-dev), AOC AGON3 (WinUSB) | AGON3: one color over USB (R78) |
 | `gigabyte.fusion2-usb` | `gigabyte_fusion2_module.dll` | 459 Gigabyte Fusion2 USB board profiles (opt-in) | `GIGABYTE_FUSION2_USB.md` |
 | `asus.aura-usb` | `asus_aura_usb_module.dll` | ASUS boards with five Aura USB controllers, ARGB headers (opt-in) | `ASUS_AURA_USB_PROTOCOL.md` |
 | `msi.mystic185` | `msi_mystic185_module.dll` | Older MSI boards, 69 USB product IDs (opt-in) | `MSI_MYSTIC_185_PROTOCOL.md` |
@@ -92,7 +92,7 @@ MSVC and SDK. No remote module installation.
 
 `nvapi://10de:2c02/1458:4179` = one RTX 5080 AERO OC (PCI `2C0210DE`, subsystem `41791458`). Opening verifies the
 lighting signature over NVAPI I2C V3; output is volatile 64-byte `0x16` RGB on port 1 / address 0x75. Flash save `0x13`
-is never sent. Several matching GPUs are rejected.
+is never sent. Several matching GPUs are rejected. Windows only: there is no Linux path yet.
 
 ### XPG RAM (PawnIO, Linux i2c-dev)
 
@@ -103,7 +103,7 @@ is never sent. Several matching GPUs are rejected.
 - Afterwards only changed LEDs are written; mode and apply repeat once a second. 15 frames per second on average
   (owner 2026-11-30). Each transfer busy-waits in the kernel (two modules: 2 x 24 % of a core on R58).
 - One shared SMBus mutex per frame. Other RAM models are not qualified.
-- Linux (built, not tested on hardware): the same protocol over the kernel's `i2c-piix4` and `i2c-dev`, port 0 only
+- Linux (owner-confirmed 2026-12-25): the same protocol over the kernel's `i2c-piix4` and `i2c-dev`, port 0 only
   (`src/backends/I2cDevBus.cpp`; Windows: `PawnIoBus.cpp`). `install.sh --ram` sets up access, separately because the
   SPD chips share the bus. A lock on the device file keeps our own scans and writes apart; other RGB programs do not
   take it. Modules not at 0x71/0x73 (OpenRGB finds unassigned ones at 0x77 and remaps them) stay dark; we never remap.

@@ -167,10 +167,13 @@ Other hardware checks (no profile of their own):
   CachyOS (ThinkPad T570, Wayland and XWayland). The Windows job passes with the same changes. First hardware
   test (owner, CachyOS live system, 2026-12-25): fans, strips and AiO on JARGB, I/O shield, Razer mouse and keyboard
   worked; RAM did not (no Linux SMBus access then). Desktop KDE, keyboard AK35I. Not recorded: whether access came from
-  the udev rule or from root. RAM over `i2c-dev` is built since then (`install.sh --ram`), not tested on hardware; open:
-  whether the modules answer at 0x71/0x73 after a cold boot into Linux.
-  Changed after that test, not yet confirmed by the owner on Linux: empty conflict dialog at every start, menu bar missing
-  (inferred cause: KDE global menu), advice to install PawnIO. Not there: service, GPU, AGON, conflict check, WebP import
+  the udev rule or from root. Second test (owner, 2026-12-25): RAM over `i2c-dev` (`install.sh --ram`) works, the menu bar
+  is there, no conflict dialog at start. Not recorded: whether the RAM test followed a cold boot (modules at 0x71/0x73).
+  GPU: not detected and shows a color of its own. Cause: `AeroBackend` loads the Windows library `nvapi64`; there is no
+  Linux path. Possible path, not built: `i2c-dev` on NVIDIA's kernel adapter. Its driver passes plain I2C transfers
+  (`nv-i2c.c`), and OpenRGB lists this card (2C02, 1458:4179, address 0x75) with the same handshake. Inferred, to check
+  on the PC: NVAPI port 1 is "NVIDIA i2c adapter 1".
+  Not there: service, GPU, AGON, conflict check, WebP import
   (not needed on Linux, owner 2026-12-23). `release.yml` does not build the Linux package.
 
 ## Known limits (deliberate)
@@ -187,7 +190,7 @@ Other hardware checks (no profile of their own):
 
 | Build | Content |
 |---|---|
-| R87 | One naming scheme for shipped parts; Linux: first package after the owner's hardware test (menu bar in the window, no empty conflict dialog, RAM over i2c-dev, untested); shorter RAM hint on Windows |
+| R87 | One naming scheme for shipped parts; Linux: first package after the owner's hardware test (menu bar in the window, no empty conflict dialog, RAM over i2c-dev); shorter RAM hint on Windows |
 | R86 | Component Editor: SHAPE arranges only the selected LEDs when two or more are selected |
 | R85 | Component Editor: the drawn strip follows the LED addresses, LEDs snap to other LEDs while dragging; boards of 2026-12-19 (Gigabyte, MSI 185, ASUS, ASRock), HP Omen 30L opt-in |
 | R84 | Devices page layout: hardware actions in the title row, output buttons as the list's footer, Connector settings beside the connector name |
