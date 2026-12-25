@@ -1,18 +1,21 @@
-# Continue here - state 2026-12-19
+# Continue here - state 2026-12-25
 
 Current state, rules and open points only. The full build diary is in git (`git log -p -- CONTINUE.md`, before the
 commit "docs: CONTINUE.md rewritten" of 2026-12-07).
 
 ## State
 
-- Branch: `master` only (owner rule 2026-12-04: no feature branches or worktrees). Last package **R86**
-  of 2026-12-20 (`Downloads\LightingStudio-local-r86.zip`, build ID `GS-06-R86`). Not installed or seen by the owner yet.
+- Branch: `master` only (owner rule 2026-12-04: no feature branches or worktrees). Current build ID `GS-06-R87` (2026-12-25), packages
+  for Windows and Linux from the CI run of its commit. The last locally built package is R86 (2026-12-20).
+- CI (`.github/workflows/ci.yml`) builds and tests both systems on every push and offers both packages as artifacts.
 - R85 and R86 ship the board support of 2026-12-19 for the first time (455 Gigabyte profiles, `msi.mystic185`,
   `asus.aura-usb`, `asrock.polychrome-usb`; see "Next"), untested on hardware. Bump the build ID before the next package.
 - Build `build\r36-build.cmd`, tests `build\r36-ctest.cmd`: 26 CTest suites.
 - Package: bump `studioBuildId` in `src/editor/LightingWindow.cpp`, then `python -I scripts/package_release.py
   --runtime build/r36/Release --archive <Downloads zip> --folder LightingStudio-rNN --no-checksum`.
-- Not in a package yet (2026-12-20): component names and file names follow one scheme (`docs/HARDWARE_MODULES.md`, "Component
+- To check on Windows with R87: RAM still lights. Its PawnIO code moved to `src/backends/PawnIoBus.cpp` with the same
+  calls; the test suites do not touch real RAM.
+- New in R87 (since R86): component names and file names follow one scheme (`docs/HARDWARE_MODULES.md`, "Component
   schema"), IDs unchanged; older projects that embed a renamed part use the shipped one instead of making a copy.
 - The owner runs the installed service; the editor streams every edit to it (`ServicePanel`, every 80 ms).
 
@@ -155,10 +158,10 @@ Other hardware checks (no profile of their own):
   `ASUSAuraMBHal.Hal` (its controller search writes to SMBus); no trial writes.
 - D. Deferred by the owner: AK35I still frame on the keyboard, charge measurement, letter to AJAZZ; live JRGB; power
   warning; GitLab mirror.
-- E. Linux support (later). The GPU preview needs no rewrite (QRhiWidget defaults to OpenGL off Windows; shaders carry
+- E. Linux support (experimental). The GPU preview needs no rewrite (QRhiWidget defaults to OpenGL off Windows; shaders carry
   GLSL and SPIR-V). Work: 49 `Q_OS_WIN` sites in 13 files and the WIN32-only CMake parts (service, WinUSB,
-  device and power events, vendor-suite checks). State 2026-12-23:
-  the CI job `linux` (Ubuntu 24.04, Qt 6.8.3) passes all 24 CTest suites, builds the tar.gz
+  device and power events, vendor-suite checks). State 2026-12-25:
+  the CI job `linux` (Ubuntu 24.04, Qt 6.8.3) passes its CTest suites, builds the tar.gz
   (`scripts/package_linux.py`: Qt and license texts inside, `install.sh` per user with a udev rule through sudo,
   `uninstall.sh`), installs and removes it, and opens the window in an Arch container. That package also opened its window on
   CachyOS (ThinkPad T570, Wayland and XWayland). The Windows job passes with the same changes. First hardware
@@ -166,8 +169,9 @@ Other hardware checks (no profile of their own):
   worked; RAM did not (no Linux SMBus access then). Desktop KDE, keyboard AK35I. Not recorded: whether access came from
   the udev rule or from root. RAM over `i2c-dev` is built since then (`install.sh --ram`), not tested on hardware; open:
   whether the modules answer at 0x71/0x73 after a cold boot into Linux.
-  Changed after that test, not yet confirmed on Linux: empty conflict dialog at every start, menu bar missing (inferred
-  cause: KDE global menu), advice to install PawnIO. Not there: service, GPU, AGON, conflict check, WebP import (not needed on Linux, owner 2026-12-23). `release.yml` does not build the Linux package.
+  Changed after that test, not yet confirmed by the owner on Linux: empty conflict dialog at every start, menu bar missing
+  (inferred cause: KDE global menu), advice to install PawnIO. Not there: service, GPU, AGON, conflict check, WebP import
+  (not needed on Linux, owner 2026-12-23). `release.yml` does not build the Linux package.
 
 ## Known limits (deliberate)
 
@@ -183,6 +187,7 @@ Other hardware checks (no profile of their own):
 
 | Build | Content |
 |---|---|
+| R87 | One naming scheme for shipped parts; Linux: first package after the owner's hardware test (menu bar in the window, no empty conflict dialog, RAM over i2c-dev, untested); shorter RAM hint on Windows |
 | R86 | Component Editor: SHAPE arranges only the selected LEDs when two or more are selected |
 | R85 | Component Editor: the drawn strip follows the LED addresses, LEDs snap to other LEDs while dragging; boards of 2026-12-19 (Gigabyte, MSI 185, ASUS, ASRock), HP Omen 30L opt-in |
 | R84 | Devices page layout: hardware actions in the title row, output buttons as the list's footer, Connector settings beside the connector name |

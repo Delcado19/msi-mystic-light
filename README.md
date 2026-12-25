@@ -117,12 +117,12 @@ The build also needs matching Release and Debug WebP image-format plugins
 (`qwebp(d).dll`). If your Qt install already includes the ImageFormats addon, nothing further
 is needed; otherwise run `tools/build-webp.ps1` once to build them from the pinned Qt
 ImageFormats source — see [third-party notices](THIRD_PARTY_NOTICES.md) for details. RAM
-lighting additionally needs the official [PawnIO](https://pawnio.eu) 2.x runtime; the service
+lighting on Windows additionally needs the official [PawnIO](https://pawnio.eu) 2.x runtime; the service
 installer installs the bundled official PawnIO 2.2.0 installer when it is missing, the portable app
 needs it installed separately. See `third_party/pawnio/README.md`.
 
-`.github/workflows/ci.yml` builds the project and runs the full hardware-free CTest suite on
-every push; see [`CONTINUE.md`](CONTINUE.md) for current implementation status and the
+`.github/workflows/ci.yml` builds the Windows and the Linux package and runs the hardware-free CTest suites on
+every push (packages: artifacts of the run); see [`CONTINUE.md`](CONTINUE.md) for current implementation status and the
 hardware-qualification log, which stays separate from automated CI.
 
 Use `python scripts/package_release.py --runtime <release-directory> --archive <zip-path>`
@@ -135,8 +135,9 @@ See the [release notes](docs/RELEASE_NOTES_0.1.0.md) for the public release form
 ### Linux (experimental)
 
 Tested once with RGB hardware (CachyOS live system, 2026-12-25): fans, strips and an AiO on the JARGB headers, the I/O
-shield, a Razer mouse and the keyboard worked. There is no background service, graphics card or AOC AGON lighting on Linux yet. RAM lighting
-(ADATA XPG on AMD boards) is built but not tested on Linux; it needs `install.sh --ram`, see the package's README.
+shield, a Razer mouse and the AJAZZ AK35I keyboard worked. RAM lighting (ADATA XPG on AMD boards) is built but not tested on
+Linux; it needs `install.sh --ram`, see the package's README. Not there yet: background service, graphics card and AOC
+AGON lighting, and the check for other RGB programs (close them yourself).
 Needs CMake, a C++ compiler, hidapi and Qt 6.8+ with Svg, Shader Tools and Wayland. On Arch: `cmake gcc hidapi qt6-base qt6-svg qt6-shadertools qt6-wayland`. Every CI run offers a package built on
 Ubuntu 24.04 as an artifact; use that one to pass it on.
 

@@ -45,7 +45,7 @@ The restored AeroBackend derives from the original Lighting Studio
 GigabyteAeroDriver, with GPL-2.0-or-later provenance to OpenRGB's
 GigabyteRGBFusion2BlackwellGPUController and i2c_smbus_nvapi. The NVIDIA
 NVAPI driver is not bundled. Source headers retain their attribution.
-No OpenRGB executable, PawnIO driver/library or RAM helper is distributed.
+No OpenRGB executable or RAM helper is distributed; for PawnIO see below.
 
 The ASRock Polychrome USB motherboard module (`modules/asrock-polychrome`,
 `src/protocol/AsrockPolychromeProtocol.*`) is a from-scratch reimplementation
@@ -55,7 +55,9 @@ from it), compared with SignalRGB's plugin and ASRock's own software; see
 docs/ASROCK_POLYCHROME_USB_PROTOCOL.md. No ASRock file or data is included.
 Source comments retain provenance.
 
-RAM support directly calls the installed official PawnIOLib ABI. ENE register
+On Windows, RAM support directly calls the installed official PawnIOLib ABI; on
+Linux it uses the kernel's i2c-dev interface, and the Linux package contains no
+PawnIO file. ENE register
 encoding and AMD SMBus transfer layout follow OpenRGB's GPL-2.0-or-later
 ENESMBusController/ENESMBusInterface and i2c_smbus_pawnio references; source
 comments retain provenance. The unchanged signed SmbusPIIX4.bin is from

@@ -6,7 +6,7 @@
 
 desktop
 
-<!-- Native desktop app (C++ / Qt 6 Widgets), not web, iOS or Android; Impeccable's platform values do not cover it. Windows now, Linux is a later, not yet scoped target (owner, 2026-11-26). -->
+<!-- Native desktop app (C++ / Qt 6 Widgets), not web, iOS or Android; Impeccable's platform values do not cover it. Windows is the main target; Linux is experimental since 2026-12-23 (CONTINUE.md, item E). -->
 
 ## Users
 
@@ -36,9 +36,9 @@ Confirmed by the owner (2026-11-26):
 - Three work areas with one job each: Devices = which hardware, including the library of component types; Layout = where it sits; Effects = what it shows. Every function has exactly one entry point (owner, 2026-11-26).
 - Low system load is a requirement: Lighting Studio is a lighting control, not a CPU/GPU stress test. No extra background checks or polling beyond what the output needs (owner, 2026-11-26).
 - Coexistence with vendor software: conflicts are detected by behaviour on the device (how often another process sends lighting commands), never by a list of program names. Vendor software is not uninstalled or stopped by default; the preferred path is to switch its lighting off and keep it running for its other functions (confirmed with Razer Synapse 4: brightness OFF, 2026-11-26). Stopping a process happens only on request and only for the current session.
-- Known gap: conflict detection sees only HID SET_REPORT control transfers; software writing through interrupt OUT, SMBus or its own USB protocol is not detected.
+- Known gap: conflict detection sees only HID SET_REPORT control transfers; software writing through interrupt OUT, SMBus or its own USB protocol is not detected. On Linux there is no conflict detection at all.
 - Hardware support is per module with an explicit "hardware-confirmed" status (see README). Confirmed: MSI mainboard JARGB headers, MSI I/O shield, Gigabyte AERO OC GPU (NVAPI), ADATA XPG RAM (via the signed PawnIO driver); Razer Basilisk V3 output observed by the owner on 2026-11-26. Other peripherals and boards are implemented but not confirmed.
-- License: original code GPL-2.0-or-later (README). Undecided: distribution beyond local ZIPs and GitHub releases; code signing (binaries are unsigned); Linux scope.
+- License: original code GPL-2.0-or-later (README). Undecided: distribution beyond local ZIPs and GitHub releases; code signing (binaries are unsigned); how far Linux support goes and whether releases include it.
 
 ## Brand Commitments
 

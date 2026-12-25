@@ -1,7 +1,7 @@
 LIGHTING STUDIO - PACKAGE README
 
-Requires the Microsoft Visual C++ x64 runtime. The installer downloads the
-official PawnIO driver if it is missing.
+Requires the Microsoft Visual C++ x64 runtime. The installer installs the
+official PawnIO driver from this package if it is missing.
 
 Two ways to use this package:
 

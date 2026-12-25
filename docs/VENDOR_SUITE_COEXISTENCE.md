@@ -29,7 +29,7 @@ trigger.
 | Item | Status |
 |---|---|
 | Synapse resetting brightness 0 on start, profile switch or resume | not measured |
-| Suites writing via interrupt OUT, SMBus or bulk | not detected by our capture |
+| Suites writing via interrupt OUT, SMBus or bulk | not detected by our capture (Linux: no conflict check at all) |
 | Aqua Computer, ARCTIC, ASUS Armoury Crate, be quiet!, Cooler Master, Corsair iCUE, DeepCool, EK, Fractal, HYTE, InWin, Lian Li, NZXT CAM, Phanteks NexLinq, Thermaltake; board suites (ASRock, Biostar, Colorful, ECS, EVGA, Gigabyte, Maxsun) | not measured |
 
 ## Open owner questions

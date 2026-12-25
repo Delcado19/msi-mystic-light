@@ -10,7 +10,7 @@ Reference for the editor's behavior. Current state and open checks: `CONTINUE.md
 | Identify flash on real fans | owner-confirmed (2026-11-15); from the redesigned Devices page 2026-12-19 |
 | Live drag output, MSI configuration-first packet order | owner-confirmed (2026-10-25, R28) |
 | GPU preview: RTX 5080, AMD, WARP | tested (picture tests) |
-| GPU preview: Intel, OpenGL, Metal | not tested |
+| GPU preview: Intel, OpenGL (Linux included), Metal | not tested |
 | Physical color calibration, Photoshop blend parity | not claimed |
 | Particle glow on real fans | simulated only |
 
@@ -21,12 +21,13 @@ Reference for the editor's behavior. Current state and open checks: `CONTINUE.md
   **Edit LEDs** in the Layout inspector.
 - **Effects**: what lights (layers, masks, motion).
 - The menu bar is the same everywhere; entries that do not apply are disabled, not hidden. Settings: **File > Settings...**.
+  It stays inside the window even where the desktop offers a global menu (KDE); not yet confirmed on Linux.
 - Reopening restores the project (or recovery copy) and the last workspace tab (`window/workspace`).
 - Layout and Effects share camera and zoom and keep their selections. Workspace changes never stop output.
 - Window narrower than 1180 logical pixels collapses the inspector once. **Panels** / View hide Navigator (Ctrl+Shift+L)
   and Inspector (Ctrl+Shift+P); F6/Shift+F6 cycle focus. Window state version 6: older dock layouts reset once.
 - Layout has a fullscreen button (Escape returns); Effects has none.
-- `--editor` skips the startup process-conflict dialog.
+- `--editor` skips the startup process-conflict dialog. Linux has no conflict check, so no dialog appears there.
 
 ## Canvas basics
 
@@ -249,5 +250,6 @@ Always full window; **Back** asks Save/Discard/Cancel for unsaved edits.
 - Phanteks M25: 12 points on 6 addresses, cable at 6 o'clock. JARGB2 layout: [JARGB2 topology](JARGB2_TOPOLOGY_TEST.md).
 - Phanteks NV5 MKII strip: 16 addresses (17 stays dark). D30-120: 30 physical LEDs, 15 addresses.
 - Vulcan: 105 keys plus 39 reserved slots (`nonPhysicalSlots`) in a 144-slot buffer.
-- XPG RAM: 8 LEDs, 0.9 units apart; PawnIO, needs administrator rights (the service has them).
+- XPG RAM: 8 LEDs, 0.9 units apart; Windows: PawnIO, needs administrator rights (the service has them); Linux: `install.sh --ram`,
+  not tested on hardware.
 - I/O shield: whole-board shared color (0x50), no per-LED control. RTX 5080 AERO OC: NVAPI.

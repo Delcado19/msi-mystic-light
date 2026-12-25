@@ -8,7 +8,7 @@ Driver plugins, device profiles and component definitions. Per-device test statu
 |---|---|---|---|
 | `msi.gen1` | `msi_gen1_module.dll` | MSI 800-series boards (MS-7E62 + 75 opt-in) | 75 profiles opt-in |
 | `lighting.peripherals` (API 3) | `peripherals_module.dll` | Roccat Vulcan 100/120, Kone Aimo; Razer Basilisk V3; SteelSeries Apex 3; AJAZZ AK35I V4 (experimental setting) | |
-| `lighting.auxiliary` | `auxiliary_module.dll` | MSI I/O shield, RTX 5080 AERO OC (NVAPI), XPG RAM (PawnIO), AOC AGON3 (WinUSB) | AGON3: one color over USB (R78) |
+| `lighting.auxiliary` | `auxiliary_module.dll` | MSI I/O shield, RTX 5080 AERO OC (NVAPI), XPG RAM (PawnIO; Linux i2c-dev, untested), AOC AGON3 (WinUSB) | AGON3: one color over USB (R78) |
 | `gigabyte.fusion2-usb` | `gigabyte_fusion2_module.dll` | 459 Gigabyte Fusion2 USB board profiles (opt-in) | `GIGABYTE_FUSION2_USB.md` |
 | `asus.aura-usb` | `asus_aura_usb_module.dll` | ASUS boards with five Aura USB controllers, ARGB headers (opt-in) | `ASUS_AURA_USB_PROTOCOL.md` |
 | `msi.mystic185` | `msi_mystic185_module.dll` | Older MSI boards, 69 USB product IDs (opt-in) | `MSI_MYSTIC_185_PROTOCOL.md` |
@@ -46,7 +46,7 @@ MSVC and SDK. No remote module installation.
 
 - Required: `schemaVersion: 1`, `id`, `driverId`, `name`, `match`, nonempty `channels`. Max 1 MiB.
 - `match`: `vendorId`, `productId` (1..65535); optional `usagePage`, `usage`, `interfaceNumber`, `boardManufacturer`,
-  `boardModel`, `transport` (`hid` default, `nvapi`, `pawnio`, `winusb`), `endpoint`. Unknown selectors are rejected.
+  `boardModel`, `transport` (`hid` default, `nvapi`, `pawnio` = the RAM bus on both systems, `winusb`), `endpoint`. Unknown selectors are rejected.
   Strings match trimmed and case-insensitive; a missing identity field never matches. Board fields are optional (the
   ASUS profiles name only the manufacturer).
 - Channel: unique `id`, `maxLeds` (1..65535), `direct`, `nativeModes`, `address`; optional `fixedLeds`, `label`
@@ -94,7 +94,7 @@ MSVC and SDK. No remote module installation.
 lighting signature over NVAPI I2C V3; output is volatile 64-byte `0x16` RGB on port 1 / address 0x75. Flash save `0x13`
 is never sent. Several matching GPUs are rejected.
 
-### PawnIO RAM
+### XPG RAM (PawnIO, Linux i2c-dev)
 
 - AMD `1022:790b` SMBus, bus 0, ENE `AUDA0-E6K5-0101` at 0x71 and 0x73, 8 LEDs each, R-B-G order. Official PawnIO 2.x
   plus the signed `SmbusPIIX4` module (source and license in `third_party/pawnio/`).
@@ -105,9 +105,8 @@ is never sent. Several matching GPUs are rejected.
 - One shared SMBus mutex per frame. Other RAM models are not qualified.
 - Linux (built, not tested on hardware): the same protocol over the kernel's `i2c-piix4` and `i2c-dev`, port 0 only
   (`src/backends/I2cDevBus.cpp`; Windows: `PawnIoBus.cpp`). `install.sh --ram` sets up access, separately because the
-  SPD chips share the bus. A lock on the device file keeps
-  our own scans and writes apart; other RGB programs do not take it. Modules not at 0x71/0x73 (OpenRGB finds
-  unassigned ones at 0x77 and remaps them) stay dark; we never remap.
+  SPD chips share the bus. A lock on the device file keeps our own scans and writes apart; other RGB programs do not
+  take it. Modules not at 0x71/0x73 (OpenRGB finds unassigned ones at 0x77 and remaps them) stay dark; we never remap.
 
 ### AOC AGON3 rear light (WinUSB)
 

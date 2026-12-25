@@ -47,5 +47,5 @@ editor's `OutputPanel` does it directly.
 | MSI boards, peripherals, Gigabyte Fusion2, HP Omen | hidapi |
 | I/O shield | MSI 0x50 shared color |
 | RTX 5080 AERO OC | NVAPI (handshake when the worker opens it) |
-| XPG RAM | PawnIO (ENE identity verified on discovery and again on open) |
+| XPG RAM | PawnIO, on Linux i2c-dev (ENE identity verified on discovery and again on open) |
 | AOC AGON3 | WinUSB |
