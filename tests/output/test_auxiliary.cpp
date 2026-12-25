@@ -17,7 +17,7 @@ private slots:
     void ramDiscoveryContention() {
         // PawnIO exists on Windows only; no other system may be told to install it (Linux test 2026-12-25).
         if(QSysInfo::productType()!="windows") {
-            QString error;QCOMPARE(PawnIoRam::runtimeAvailable(&error),error.isEmpty());
+            QString error;const bool available=PawnIoRam::runtimeAvailable(&error);QCOMPARE(available,error.isEmpty());
             QVERIFY(!(error+pawnIoRamAdvice()).contains("PawnIO"));
         }
         // Lock contention keeps only an earlier verified identity, never a new or foreign endpoint.
