@@ -1,4 +1,5 @@
 #include "HidApiDevice.h"
+#include "HidApiLock.h"
 
 #include <hidapi.h>
 #include <limits>
@@ -7,8 +8,8 @@
 
 namespace {
 struct HidRuntime {
-    bool ready = hid_init() == 0;
-    ~HidRuntime() { if (ready) hid_exit(); }
+    bool ready = [] { const auto lock = hidApiLock(); return hid_init() == 0; }();
+    ~HidRuntime() { const auto lock = hidApiLock(); if (ready) hid_exit(); }
 };
 
 bool initializeHid()
@@ -31,6 +32,7 @@ bool HidApiDevice::open(std::uint16_t vendorId, std::uint16_t productId)
 {
     close();
     if (!initialized_) return false;
+    const auto lock = hidApiLock();
     handle_ = hid_open(vendorId, productId, nullptr);
     return isOpen();
 }
@@ -38,6 +40,7 @@ bool HidApiDevice::open(std::uint16_t vendorId, std::uint16_t productId)
 std::vector<HidDescriptor> HidApiDevice::enumerate(std::uint16_t vendorId, std::uint16_t productId)
 {
     if (!initializeHid()) throw std::runtime_error("HIDAPI initialization failed");
+    const auto lock = hidApiLock(); // Until hid_error() below is read.
     std::unique_ptr<hid_device_info, decltype(&hid_free_enumeration)> list(
         hid_enumerate(vendorId, productId), hid_free_enumeration);
     if (!list) {
@@ -67,7 +70,7 @@ std::vector<HidDescriptor> HidApiDevice::enumerate(std::uint16_t vendorId, std::
 std::vector<std::uint8_t> HidApiDevice::reportDescriptor(const std::string& path)
 {
     if (!initializeHid() || path.empty() || path.find('\0') != std::string::npos) return {};
-    std::unique_ptr<hid_device, decltype(&hid_close)> handle(hid_open_path(path.c_str()), hid_close);
+    std::unique_ptr<hid_device, decltype(&hid_close)> handle([&] { const auto lock = hidApiLock(); return hid_open_path(path.c_str()); }(), hid_close);
     if (!handle) return {};
     std::vector<std::uint8_t> descriptor(HID_API_MAX_REPORT_DESCRIPTOR_SIZE);
     const int length = hid_get_report_descriptor(handle.get(), descriptor.data(), descriptor.size());
@@ -80,6 +83,7 @@ bool HidApiDevice::openPath(const std::string& path)
 {
     close();
     if (!initialized_ || path.empty() || path.find('\0') != std::string::npos) return false;
+    const auto lock = hidApiLock();
     handle_ = hid_open_path(path.c_str());
     return isOpen();
 }

@@ -87,7 +87,7 @@ void OutputPanel::enableAutomaticOutput()
 void OutputPanel::reconnectAfterResume()
 {
     if(!automatic_->isActive()) return;
-    stop("Reconnecting after Windows resumed.");
+    stop("Reconnecting after standby.");
     start(true);
 }
 void OutputPanel::stopOutput() { automatic_->stop(); stop("Output stopped. Devices retain their last applied state."); }

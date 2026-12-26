@@ -10,6 +10,7 @@
 #include "components/ComponentCatalog.h"
 #include "discovery/HardwareDiscovery.h"
 #include "startup/ConflictDialog.h"
+#include "platform/SystemEvents.h"
 #include "editor/HardwareIdentity.h"
 #include "editor/LightingWindow.h"
 #include "output/HardwareOutput.h"
@@ -259,6 +260,8 @@ int main(int argc, char** argv)
         app.installNativeEventFilter(&resume);
 #endif
     }
+    // Linux; empty on Windows, where the native event filters above do the same.
+    watchSystemEvents(&window,[&window]{window.hardwareChanged();},[outputPanel]{if(outputPanel)outputPanel->reconnectAfterResume();});
     AppSession session(window,settings,QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation)+"/recovery.lighting.json");
     bool recovered=false;
     session.restore([&window,&recovered] {

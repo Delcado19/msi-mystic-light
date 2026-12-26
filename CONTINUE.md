@@ -1,4 +1,4 @@
-# Continue here - state 2026-12-25
+# Continue here - state 2026-12-26
 
 Current state, rules and open points only. The full build diary is in git (`git log -p -- CONTINUE.md`, before the
 commit "docs: CONTINUE.md rewritten" of 2026-12-07).
@@ -108,6 +108,7 @@ Other hardware checks (no profile of their own):
 
 | Item | Status |
 |---|---|
+| Desktop (MS-7E62) could not be switched on after a CachyOS live session, 2026-12-25 between 17:05 and 17:57 | cause unknown. Reported by the owner: Linux shut down normally, then no reaction to the power button; it started again after mains off, power button held for 30 s and about 30 min of waiting. At the next Windows start the Hello PIN was unusable (`HelloForBusiness` 7002, 0xD0000225); no TPM warning or error logged. RAM lighting over `i2c-dev` was in use that day; Windows had started normally at 16:57, before the owner reported the RAM test as successful. Earlier sessions with JARGB only: no problem. Review of our Linux code and of kernel 6.18's `i2c-piix4.c` (2026-12-26): no write outside 0x71/0x73, no save command, and ending our program cannot cut a transfer short. Not known: whether the kernel also signals the chipset's microcontroller (IMC) for each color block (`notify_imc`, bit 7 of register 0x40 at PCI 00:14.3; read-only check `sudo setpci -s 00:14.3 40.b`). Also not checked: the powered USB hub feeding the PC while it is off. The owner keeps RAM access on Linux enabled; recommended: no further RAM test there on this PC. In any later Linux session save `journalctl -k` before shutting down |
 | PC powered off when the Kone (2E27) was plugged in, 2026-12-07 16:48 | cause unknown. Vulcan unplugged 16:48:32, Kone into the same port; power-off began ~2 s later (winlogon/SYSTEM, code 0x500ff = power-button pattern), no crash. Power button not touched, Swarm not installed. The Kone has a HID System Control collection; whether it or our first write after hotplug sent the power usage is not known. A reboot with the Kone plugged in was fine. Not reproduced 2026-12-07: one swap with output stopped and one with output running, PC stayed on both times; a pressed mouse button at the first plug-in is the remaining guess |
 | Basilisk scroll-wheel failures (2026-11-30) | cause unknown; none during an 80 min pause of our output |
 | Both layers hidden in the running R53 project | cause unknown |
@@ -173,6 +174,10 @@ Other hardware checks (no profile of their own):
   Linux path. Possible path, not built: `i2c-dev` on NVIDIA's kernel adapter. Its driver passes plain I2C transfers
   (`nv-i2c.c`), and OpenRGB lists this card (2C02, 1458:4179, address 0x75) with the same handshake. Inferred, to check
   on the PC: NVAPI port 1 is "NVIDIA i2c adapter 1".
+  Review 2026-12-26, written and not yet compiled or tested on Linux: hidapi calls are locked (two threads could free its error
+  text twice and crash the program), and the program notices replugged HID devices and the end of standby
+  (`src/platform/SystemEventsLinux.cpp`, a check every 2 s; a replug also repeats the RAM identity check). Known limit:
+  `/dev/hidrawN` numbers change between starts, so a saved device can be reported as found at another USB port.
   Not there: service, GPU, AGON, conflict check, WebP import
   (not needed on Linux, owner 2026-12-23). `release.yml` does not build the Linux package.
 

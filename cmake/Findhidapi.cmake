@@ -1,6 +1,7 @@
 # Accept either a packaged HIDAPI installation or an explicit SDK root.
 find_path(hidapi_INCLUDE_DIR NAMES hidapi.h PATH_SUFFIXES hidapi include/hidapi include)
-find_library(hidapi_LIBRARY NAMES hidapi hidapi-hidraw hidapi-libusb PATH_SUFFIXES lib x64)
+# Not hidapi-libusb: it detaches the kernel driver of the keyboard or mouse it opens, and our udev rule covers hidraw only.
+find_library(hidapi_LIBRARY NAMES hidapi hidapi-hidraw PATH_SUFFIXES lib x64)
 include(FindPackageHandleStandardArgs)
 if(WIN32)
     get_filename_component(hidapi_LIBRARY_DIR "${hidapi_LIBRARY}" DIRECTORY)
