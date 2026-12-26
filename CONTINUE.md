@@ -174,7 +174,7 @@ Other hardware checks (no profile of their own):
   Linux path. Possible path, not built: `i2c-dev` on NVIDIA's kernel adapter. Its driver passes plain I2C transfers
   (`nv-i2c.c`), and OpenRGB lists this card (2C02, 1458:4179, address 0x75) with the same handshake. Inferred, to check
   on the PC: NVAPI port 1 is "NVIDIA i2c adapter 1".
-  Review 2026-12-26, written and not yet compiled or tested on Linux: hidapi calls are locked (two threads could free its error
+  Review 2026-12-26, built and passing its CTest suites in CI, not tested on hardware: hidapi calls are locked (two threads could free its error
   text twice and crash the program), and the program notices replugged HID devices and the end of standby
   (`src/platform/SystemEventsLinux.cpp`, a check every 2 s; a replug also repeats the RAM identity check). Known limit:
   `/dev/hidrawN` numbers change between starts, so a saved device can be reported as found at another USB port.
