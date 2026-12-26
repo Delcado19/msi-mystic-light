@@ -5,7 +5,7 @@ commit "docs: CONTINUE.md rewritten" of 2026-12-07).
 
 ## State
 
-- Branch: `master` only (owner rule 2026-12-04: no feature branches or worktrees). Current build ID `GS-06-R87` (2026-12-25), packages
+- Branch: `master` only (owner rule 2026-12-04: no feature branches or worktrees). Current build ID `GS-06-R88` (2026-12-26), packages
   for Windows and Linux from the CI run of its commit. The last locally built package is R86 (2026-12-20).
 - CI (`.github/workflows/ci.yml`) builds and tests both systems on every push and offers both packages as artifacts.
 - R85 and R86 ship the board support of 2026-12-19 for the first time (455 Gigabyte profiles, `msi.mystic185`,
@@ -13,8 +13,10 @@ commit "docs: CONTINUE.md rewritten" of 2026-12-07).
 - Build `build\r36-build.cmd`, tests `build\r36-ctest.cmd`: 26 CTest suites.
 - Package: bump `studioBuildId` in `src/editor/LightingWindow.cpp`, then `python -I scripts/package_release.py
   --runtime build/r36/Release --archive <Downloads zip> --folder LightingStudio-rNN --no-checksum`.
-- To check on Windows with R87: RAM still lights. Its PawnIO code moved to `src/backends/PawnIoBus.cpp` with the same
+- To check on Windows with R88: RAM still lights (open since R87). Its PawnIO code moved to `src/backends/PawnIoBus.cpp` with the same
   calls; the test suites do not touch real RAM.
+- New in R88 (since R87), Linux only: hidapi calls are locked against each other; replugged devices and standby are
+  noticed. Built and tested in CI, not on hardware.
 - New in R87 (since R86): component names and file names follow one scheme (`docs/HARDWARE_MODULES.md`, "Component
   schema"), IDs unchanged; older projects that embed a renamed part use the shipped one instead of making a copy.
 - The owner runs the installed service; the editor streams every edit to it (`ServicePanel`, every 80 ms).
@@ -195,6 +197,7 @@ Other hardware checks (no profile of their own):
 
 | Build | Content |
 |---|---|
+| R88 | Linux: hidapi calls locked, replug and standby noticed, no `hidapi-libusb` fallback; Windows: no functional change intended |
 | R87 | One naming scheme for shipped parts; Linux: first package after the owner's hardware test (menu bar in the window, no empty conflict dialog, RAM over i2c-dev); shorter RAM hint on Windows |
 | R86 | Component Editor: SHAPE arranges only the selected LEDs when two or more are selected |
 | R85 | Component Editor: the drawn strip follows the LED addresses, LEDs snap to other LEDs while dragging; boards of 2026-12-19 (Gigabyte, MSI 185, ASUS, ASRock), HP Omen 30L opt-in |
