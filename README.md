@@ -22,6 +22,8 @@ with its own reverse-engineered hardware drivers rather than wrapping an existin
   third-party lighting app.
 - **Hardware workspace** — a flat endpoint/profile/state overview with per-channel
   Stop/Resume, automatic reconnection and read-only `--scan`/`--inspect` discovery.
+- **Unknown hardware** — a notice names connected lighting hardware the app cannot control yet, and **Missing a
+  device?** saves a report for it. Both only read what the system already lists.
 - **Background service** — hardware output keeps running without the editor open; see
   [service installation and limits](docs/WINDOWS_SERVICE.md).
 - **Snap-to-grid, autosave/recovery, and a portable project format.**
@@ -162,7 +164,7 @@ Current state and open checks: [`CONTINUE.md`](CONTINUE.md). Every file in `docs
 - [`docs/OUTPUT_SESSION.md`](docs/OUTPUT_SESSION.md) / [`docs/WINDOWS_SERVICE.md`](docs/WINDOWS_SERVICE.md) — output scheduling and the background service.
 - [`docs/EFFECT_BACKLOG.md`](docs/EFFECT_BACKLOG.md) — implemented and planned effects.
 - [`docs/VENDOR_SUITE_COEXISTENCE.md`](docs/VENDOR_SUITE_COEXISTENCE.md) — running next to vendor suites.
-- [`docs/ANALYSIS_ASSISTANT_PLAN.md`](docs/ANALYSIS_ASSISTANT_PLAN.md) — missing-hardware assistant.
+- [`docs/ANALYSIS_ASSISTANT_PLAN.md`](docs/ANALYSIS_ASSISTANT_PLAN.md) — missing-hardware assistant and the notice about unknown hardware.
 - [`docs/RELEASE_NOTES_0.1.0.md`](docs/RELEASE_NOTES_0.1.0.md) — release notes.
 
 **Hardware**
@@ -175,7 +177,7 @@ Current state and open checks: [`CONTINUE.md`](CONTINUE.md). Every file in `docs
   [`ASUS_AURA_USB_PROTOCOL`](docs/ASUS_AURA_USB_PROTOCOL.md),
   [`ASROCK_POLYCHROME_USB_PROTOCOL`](docs/ASROCK_POLYCHROME_USB_PROTOCOL.md),
   [`HP_OMEN_MIGRATION`](docs/HP_OMEN_MIGRATION.md).
-- [`docs/hardware-inventory/README.md`](docs/hardware-inventory/README.md) — generated OpenRGB/SignalRGB inventory (reference data).
+- [`docs/hardware-inventory/README.md`](docs/hardware-inventory/README.md) — generated OpenRGB/SignalRGB inventory (reference data; source of the ID list behind **Missing a device?**).
 
 **Archive** — [`docs/archive/`](docs/archive/): finished research (MSI vendor software, RAM/PawnIO access, OpenRGB and
 SignalRGB studies, other board vendors, ASUS Aura). Historical, not maintained; never a source of current state.

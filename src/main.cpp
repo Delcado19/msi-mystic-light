@@ -10,6 +10,7 @@
 #include "components/ComponentCatalog.h"
 #include "discovery/HardwareDiscovery.h"
 #include "startup/ConflictDialog.h"
+#include "platform/DeviceInventory.h"
 #include "platform/SystemEvents.h"
 #include "editor/HardwareIdentity.h"
 #include "editor/LightingWindow.h"
@@ -211,13 +212,14 @@ int main(int argc, char** argv)
     window.setLegacyComponentLibrary(legacyLibrary);
     // Missing-hardware assistant: enumeration only, in this process also beside the installed service (listing
     // HID devices opens none of them). The descriptor reader runs only for the device the user picks.
-    window.hardwareSurvey=[] {
+    window.hardwareInventory=[] {
         HardwareSurvey survey;
         const auto board=readBoardIdentity(); survey.boardManufacturer=board.manufacturer; survey.boardModel=board.model;
-#ifdef Q_OS_WIN
-        const QSettings bios("HKEY_LOCAL_MACHINE\\HARDWARE\\DESCRIPTION\\System\\BIOS",QSettings::NativeFormat);
-        survey.biosVendor=bios.value("BIOSVendor").toString().trimmed(); survey.biosVersion=bios.value("BIOSVersion").toString().trimmed();
-#endif
+        const auto system=readSystemInventory(); survey.biosVendor=system.biosVendor; survey.biosVersion=system.biosVersion; survey.inventory=system.devices;
+        return survey;
+    };
+    window.hardwareSurvey=[inventory=window.hardwareInventory] {
+        auto survey=inventory();
         for(const auto& d:HidApiDevice::enumerate()) survey.interfaces.append({d.vendorId,d.productId,d.usagePage,d.usage,d.interfaceNumber,
             QString::fromStdWString(d.manufacturer),QString::fromStdWString(d.product),QString::fromUtf8(d.path.c_str())});
         return survey;

@@ -75,6 +75,8 @@ MSVC and SDK. No remote module installation.
 - `--scan`: OS board identity (Windows registry `BaseBoardManufacturer`/`BaseBoardProduct`; Linux
   `/sys/class/dmi/id/board_vendor`, `board_name`), HID endpoints, every matching profile/endpoint pair. Opens nothing.
   RAM is skipped in `--scan`.
+- Hardware without a usable profile: `src/platform/DeviceInventory*.cpp` reads the system's lists of USB devices, graphics cards
+  and (Windows) memory for **Missing a device?** and the notice on Devices (`ANALYSIS_ASSISTANT_PLAN.md`). Opens nothing.
 - All candidates are kept; no automatic first match. Board headers are never assigned automatically (only peripherals
   and the I/O shield of tested boards).
 

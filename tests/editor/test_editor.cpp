@@ -5355,6 +5355,70 @@ void EditorTest::missingDeviceAssistantReadsOnly()
     shortcut.show(); auto* jump=shortcut.findChild<QPushButton*>("assistantShortcut"); QVERIFY(jump->isVisible());
     jump->click(); QVERIFY(openedUntested); QCOMPARE(shortcut.result(),int(QDialog::Accepted));
 
+    // Devices without HID (2026-12-27): graphics cards, memory and other USB devices, with OpenRGB's names for the ID.
+    const auto inventory=[](InventoryDevice::Bus bus,quint16 vid,quint16 pid,const QString& name,quint16 subVid=0,quint16 subPid=0) {
+        return InventoryDevice{bus,vid,pid,subVid,subPid,name};
+    };
+    using Bus=InventoryDevice::Bus;
+    HardwareSurvey system; system.boardManufacturer="Gigabyte"; system.boardModel="B TEST";
+    system.interfaces={vendorDefined(0x1B1C,0x0C10,0xFF00,"Commander")};
+    system.inventory={inventory(Bus::Usb,0x1B1C,0x0C10,"Commander PRO"),inventory(Bus::Usb,0x0BDA,0x9210,"Drive"),
+        inventory(Bus::Pci,0x10DE,0x2C02,"RTX 5080",0x1458,0x4179),inventory(Bus::Memory,0,0,"ADATA AX5U"),inventory(Bus::Memory,0,0,"ADATA AX5U"),
+        inventory(Bus::Usb,0x0B05,0x1866,"Two names"),inventory(Bus::Pci,0x1B1C,0x0C10,"Same numbers",1,1)};
+    const auto all=surveyDevices(system); QCOMPARE(all.size(),6); // the HID row and its USB entry are one device, equal modules too
+    const auto row=[&](const QString& name) { return &*std::find_if(all.cbegin(),all.cend(),[&](const SurveyDevice& d){return d.name==name;}); };
+    QCOMPARE(row("Commander")->interfaces.size(),1); QCOMPARE(row("RTX 5080")->ids(),QString("10DE:2C02/1458:4179"));
+    QCOMPARE(knownModels(*row("Commander")),QStringList{"Corsair Commander Pro"});
+    QCOMPARE(knownModels(*row("Two names")),(QStringList{"ASUS Aura Core","ASUS ROG Strix SCAR 17"}));
+    QVERIFY(knownModels(*row("Same numbers")).isEmpty()); // USB numbers on the PCI bus are another device
+    const auto known=classifyMissingDevice(row("Commander"),system,{},hidden,{});
+    QCOMPARE(known.finding,AssistantFinding::KnownElsewhere); QVERIFY(assistantFindingText(known,false).contains("Corsair Commander Pro"));
+    QCOMPARE(classifyMissingDevice(row("Drive"),system,{},hidden,{}).finding,AssistantFinding::Unknown);
+    auto card=channelProfile(); card.id="card"; card.match=QJsonObject{{"transport","nvapi"},{"endpoint","nvapi://10de:2c02/1458:4179"},{"vendorId",0x10DE},{"productId",0x2C02}};
+    auto memory=channelProfile(); memory.id="ram"; memory.match=QJsonObject{{"transport","pawnio"},{"endpoint","pawnio://amd-piix4/0/0x71"},{"vendorId",0x1022},{"productId",0x790B}};
+    const auto usable=[](const DeviceProfile&) { return true; };
+    QCOMPARE(classifyMissingDevice(row("RTX 5080"),system,{card},usable,{},{"card"}).finding,AssistantFinding::Supported);
+    QCOMPARE(classifyMissingDevice(row("RTX 5080"),system,{card},usable,{}).finding,AssistantFinding::NotReached); // Linux
+    QCOMPARE(classifyMissingDevice(row("ADATA AX5U"),system,{memory},usable,{},{"ram"}).finding,AssistantFinding::Supported);
+    QCOMPARE(classifyMissingDevice(row("ADATA AX5U"),system,{memory},usable,{}).finding,AssistantFinding::Unknown);
+    const auto gpuReport=QJsonDocument(assistantReport(system,row("RTX 5080"),{},{})).toJson();
+    QVERIFY(gpuReport.contains("Gigabyte GeForce RTX 5080 Aero OC") && gpuReport.contains("\"0x4179\"") && !gpuReport.contains("fake://"));
+
+    // The unasked notice: silent for unknown drives, memory and everything a usable profile covers.
+    const auto noticed=[&](const QVector<DeviceProfile>& loaded,const std::function<bool(const DeviceProfile&)>& detectable,const QVector<DeviceProfile>& optional={}) {
+        QStringList names; for(const auto& d:noticeableDevices(system,loaded,detectable,optional,{})) names.append(d.name);
+        return names;
+    };
+    QCOMPARE(noticed({},usable),(QStringList{"Commander","RTX 5080","Two names"}));
+    auto commander=channelProfile(); commander.id="commander"; commander.match=QJsonObject{{"vendorId",0x1B1C},{"productId",0x0C10},{"usagePage",0xFF42},{"interfaceNumber",7}};
+    QCOMPARE(noticed({commander,card},usable),QStringList{"Two names"}); // usage page and interface do not matter here
+    commander.match["boardManufacturer"]="Gigabyte"; commander.match["boardModel"]="Another board";
+    QCOMPARE(noticed({commander,card},usable),(QStringList{"Commander","Two names"})); // same controller, board without a profile
+    auto drive=channelProfile(); drive.id="drive"; drive.untested=true; drive.match=QJsonObject{{"vendorId",0x0BDA},{"productId",0x9210}};
+    QVERIFY(noticed({drive},hidden).contains("Drive")); QVERIFY(noticed({},usable,{drive}).contains("Drive")); QVERIFY(!noticed({drive},usable).contains("Drive"));
+
+    QSettings().remove(hiddenHardwareNotices);
+    {
+        bool fail=false;
+        LightingWindow shown(catalog(),[&fail] { if(fail) throw std::runtime_error("scan failed"); return QVector<ProfileCandidate>{}; },nullptr,{},false);
+        shown.hardwareInventory=[&] { auto copy=system; copy.interfaces.clear(); return copy; };
+        auto* notice=shown.findChild<QWidget*>("unknownHardwareNotice"); auto* scan=shown.findChild<QPushButton*>("refreshHeaders");
+        QVERIFY(notice->isHidden()); fail=true; scan->click(); QVERIFY(!notice->isHidden()); // also after a failed scan
+        const auto text=shown.findChild<QLabel*>("unknownHardwareText")->text(); QVERIFY2(text.endsWith("Commander PRO (1B1C:0C10), RTX 5080 (10DE:2C02/1458:4179), Two names (0B05:1866)"),qPrintable(text));
+        fail=false; scan->click(); QVERIFY(!shown.statusBar()->currentMessage().contains("See Devices")); // said only when a device newly appears
+        shown.findChild<QPushButton*>("unknownHardwareHide")->click(); QVERIFY(notice->isHidden());
+        scan->click(); QVERIFY(notice->isHidden());
+        system.inventory.append(inventory(Bus::Usb,0x048D,0x8297,"New controller"));
+        scan->click(); QVERIFY(!notice->isHidden()); QVERIFY(shown.statusBar()->currentMessage().contains("See Devices"));
+    }
+    LightingWindow restarted(catalog(),[] { return QVector<ProfileCandidate>{}; },nullptr,{},false); // hidden devices stay hidden
+    system.inventory.removeLast(); restarted.hardwareInventory=[&] { return system; };
+    restarted.findChild<QPushButton*>("refreshHeaders")->click(); QVERIFY(restarted.findChild<QWidget*>("unknownHardwareNotice")->isHidden());
+    QSettings().remove(hiddenHardwareNotices);
+    MissingDeviceAssistant chosen(system,{},usable,{}); chosen.selectDevice("pci:10DE:2C02/1458:4179");
+    QVERIFY(chosen.findChild<QListWidget*>("assistantDevices")->currentItem()->text().startsWith("RTX 5080"));
+    QVERIFY(chosen.findChild<QPushButton*>("assistantNext")->isEnabled());
+
     // Devices: the entry point is the primary action while no controller is found.
     LightingWindow window(catalog(),[] { return QVector<ProfileCandidate>{}; },nullptr,{});
     window.show(); QVERIFY(QTest::qWaitForWindowExposed(&window));

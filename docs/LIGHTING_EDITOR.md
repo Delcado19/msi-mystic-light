@@ -152,7 +152,7 @@ Stored ranges can be larger; older values outside the UI range stay unchanged.
 ## Devices
 
 - Layout (owner 2026-12-08): the left column holds the title row (**Scan hardware**, **Missing a device?**, **Component
-  Editor**), the action bar for the selection, the list, and below it the output footer for everything (**Resume all
+  Editor**), the action bar for the selection, a notice about unknown hardware when there is any, the list, and below it the output footer for everything (**Resume all
   output**, **Stop all output**, **Resolve conflicts...** with the service; the status line in both modes). The right
   column shows only the chosen connector: its name with **Connector settings...** beside it, details and preview.
 - One list (device > connector > component) with one action bar: **Attach component...**, **Pause selected**, **Resume selected** (enabled only
@@ -180,9 +180,12 @@ Stored ranges can be larger; older values outside the UI range stay unchanged.
   Unplugged devices (state **Not connected**) sit in the closed branch **Not connected (n)** at the end of the list;
   it stays open once opened. **More > Assign to another device...** (same product) and **Remove device from project**
   work only for them; after 30 days (service) one prompt offers removal.
-- **Missing a device?**: lists the board and every USB HID device, tells whether a profile exists, is untested, needs a
-  Settings opt-in, or is unknown; **Save report...** writes JSON without paths, serials or names. Reads only; no
-  hardware writes (`ANALYSIS_ASSISTANT_PLAN.md`).
+- **Missing a device?**: lists the board, USB devices (also without HID), graphics cards and, on Windows, memory; tells
+  whether a profile exists, is untested or needs a Settings opt-in, else which models OpenRGB lists under the same ID (a
+  hint, not proof), else that it is unknown. **Save report...** writes JSON without paths, serial numbers, user or computer
+  name. Reads only; no hardware writes (`ANALYSIS_ASSISTANT_PLAN.md`).
+- Notice above the list: after a scan it names connected lighting hardware without a usable profile. **Check...** opens the
+  assistant with the first one selected, **Hide** silences it for good (`devices/hiddenUnknownHardware`).
 - **File > Untested hardware...**: profiles with `"untested": true` stay undetected until enabled here; enabling asks two
   Yes/No/Cancel boxes (No default): `⚠️ WARNING` with the risk and no-liability text, then `⚠️ SECOND WARNING` about
   permanent damage. Setting `devices/untestedEnabled`.

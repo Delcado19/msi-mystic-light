@@ -202,7 +202,7 @@ protected:
         if (event->isAccepted() && reordered) reordered();
     }
 };
-QPushButton* button(QVBoxLayout* layout, const QString& label, std::function<void()> action)
+QPushButton* button(QBoxLayout* layout, const QString& label, std::function<void()> action)
 {
     auto* result = new QPushButton(label);
     layout->addWidget(result);
@@ -883,13 +883,25 @@ LightingWindow::LightingWindow(ComponentCatalog catalog,
     // it becomes the primary action while no controller is found (refresh()).
     auto* missingDevice=button(hardwareControls,"Missing a device?",[this] { openMissingDeviceAssistant(); });
     missingDevice->setObjectName("missingDevice");
-    missingDevice->setToolTip("Check what Windows knows about hardware Lighting Studio does not show, and save a report for us. Sends nothing to your hardware.");
+    missingDevice->setToolTip("Check what your system knows about hardware Lighting Studio does not show, and save a report for us. Sends nothing to your hardware.");
     // One explicit order for the Devices column (owner 2026-12-08 "button chaos": actions in four rows and two places):
     // title row with the hardware and library actions, help, offline controller, the action bar for the selection, the
-    // list, then the output panel for everything (installOutputPanel) as its footer.
+    // notice about unknown hardware (only when there is any), the list, then the output panel for everything (installOutputPanel) as its footer.
     for(auto* control:{refreshHardware,missingDevice}) hardwareControls->removeWidget(control);
     titleRow->insertWidget(1,refreshHardware); titleRow->insertWidget(2,missingDevice);
     hardwareControls->addLayout(deviceBar);
+    // Unasked notice about connected hardware without a usable profile (owner request 2026-12-27). A line, no dialog.
+    auto* unknown=new QWidget; unknown->setObjectName("unknownHardwareNotice"); unknown->hide();
+    auto* unknownRow=new QHBoxLayout(unknown); unknownRow->setContentsMargins(0,0,0,0);
+    auto* unknownText=new QLabel; unknownText->setObjectName("unknownHardwareText"); unknownText->setWordWrap(true); unknownText->setTextFormat(Qt::PlainText);
+    unknownRow->addWidget(unknownText,1);
+    auto* unknownCheck=button(unknownRow,"Check...",[this] { openMissingDeviceAssistant(unknownHardware_.value(0)); }); unknownCheck->setObjectName("unknownHardwareCheck");
+    auto* unknownHide=button(unknownRow,"Hide",[this] {
+        auto hidden=QSettings().value(hiddenHardwareNotices).toStringList(); hidden+=unknownHardware_; hidden.removeDuplicates();
+        QSettings().setValue(hiddenHardwareNotices,hidden); updateUnknownHardware();
+    }); unknownHide->setObjectName("unknownHardwareHide");
+    unknownHide->setToolTip("Do not mention this hardware again. Missing a device? still lists it.");
+    hardwareControls->addWidget(unknown);
     hardwareControls->addWidget(hardwareTree,1);
     hardwareControls->addWidget(hardwareStatus);
     scan_=std::move(scan);
@@ -2130,13 +2142,35 @@ QVector<ProfileCandidate> LightingWindow::detectable(QVector<ProfileCandidate> c
     return candidates;
 }
 
-void LightingWindow::openMissingDeviceAssistant()
+QSet<QString> LightingWindow::discoveredProfiles() const
+{
+    QSet<QString> result; for(const auto& candidate:discovered_) result.insert(candidate.profileId);
+    return result;
+}
+
+bool LightingWindow::updateUnknownHardware()
+{
+    if(!hardwareInventory) return false;
+    const auto hidden=QSettings().value(hiddenHardwareNotices).toStringList();
+    const auto before=unknownHardware_; unknownHardware_.clear();
+    auto devices=noticeableDevices(hardwareInventory(),document_.profiles(),[this](const DeviceProfile& profile) { return profileDetectable(profile); },optInProfiles,discoveredProfiles());
+    devices.removeIf([&](const SurveyDevice& device) { return hidden.contains(device.key()); });
+    QStringList names; // all of them: Hide silences every device named here
+    for(const auto& device:devices) { unknownHardware_.append(device.key()); names.append(device.name+" ("+device.ids()+")"); }
+    findChild<QWidget*>("unknownHardwareNotice")->setVisible(!devices.isEmpty());
+    if(devices.isEmpty()) return false;
+    findChild<QLabel*>("unknownHardwareText")->setText("Lighting Studio does not control this hardware yet: "+names.join(", "));
+    return std::any_of(unknownHardware_.cbegin(),unknownHardware_.cend(),[&](const QString& key) { return !before.contains(key); });
+}
+
+void LightingWindow::openMissingDeviceAssistant(const QString& preselect)
 {
     if(!hardwareSurvey) { statusBar()->showMessage("The hardware check is not available in this build.",6000); return; }
     HardwareSurvey survey;
     try { survey=hardwareSurvey(); }
-    catch(const std::exception& error) { statusBar()->showMessage(QString("Windows did not list the devices: %1").arg(QString::fromUtf8(error.what())),8000); return; }
-    MissingDeviceAssistant assistant(survey,document_.profiles(),[this](const DeviceProfile& profile) { return profileDetectable(profile); },optInProfiles,this);
+    catch(const std::exception& error) { statusBar()->showMessage(QString("The system did not list the devices: %1").arg(QString::fromUtf8(error.what())),8000); return; }
+    MissingDeviceAssistant assistant(survey,document_.profiles(),[this](const DeviceProfile& profile) { return profileDetectable(profile); },optInProfiles,this,discoveredProfiles());
+    if(!preselect.isEmpty()) assistant.selectDevice(preselect);
     assistant.readDescriptor=readReportDescriptor;
     assistant.openUntestedHardware=[this] { if(auto* action=findChild<QAction*>("untestedHardware")) action->trigger(); };
     assistant.openSettings=[this] { if(auto* action=findChild<QAction*>("programSettings")) action->trigger(); };
@@ -2191,8 +2225,10 @@ void LightingWindow::scanHeaders()
             }
         }
         refresh(); emit hardwareDiscovered();
-        statusBar()->showMessage(!moved.isEmpty() ? moved.join(" ") : discovered_.isEmpty() ? "No supported controller detected. Saved layouts remain available." : "Controllers detected. Select a header to attach fans and strips.");
+        const bool unknown=updateUnknownHardware(); // Also said here: the notice itself is only visible on Devices.
+        statusBar()->showMessage(!moved.isEmpty() ? moved.join(" ") : unknown ? "Found hardware Lighting Studio does not control yet. See Devices." : discovered_.isEmpty() ? "No supported controller detected. Saved layouts remain available." : "Controllers detected. Select a header to attach fans and strips.");
     } catch(const std::exception& error) {
+        updateUnknownHardware(); // Independent of the controllers, so a failed scan does not hide it.
         statusBar()->showMessage("Header discovery failed: "+QString::fromUtf8(error.what()));
     }
 }

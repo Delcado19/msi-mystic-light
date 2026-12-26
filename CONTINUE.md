@@ -1,4 +1,4 @@
-# Continue here - state 2026-12-26
+# Continue here - state 2026-12-27
 
 Current state, rules and open points only. The full build diary is in git (`git log -p -- CONTINUE.md`, before the
 commit "docs: CONTINUE.md rewritten" of 2026-12-07).
@@ -10,11 +10,16 @@ commit "docs: CONTINUE.md rewritten" of 2026-12-07).
 - CI (`.github/workflows/ci.yml`) builds and tests both systems on every push and offers both packages as artifacts.
 - R85 and R86 ship the board support of 2026-12-19 for the first time (455 Gigabyte profiles, `msi.mystic185`,
   `asus.aura-usb`, `asrock.polychrome-usb`; see "Next"), untested on hardware. Bump the build ID before the next package.
-- Build `build\r36-build.cmd`, tests `build\r36-ctest.cmd`: 26 CTest suites.
+- Build `build\r36-build.cmd`, tests `build\r36-ctest.cmd`: 27 CTest suites (Linux: 26).
 - Package: bump `studioBuildId` in `src/editor/LightingWindow.cpp`, then `python -I scripts/package_release.py
   --runtime build/r36/Release --archive <Downloads zip> --folder LightingStudio-rNN --no-checksum`.
 - R88 on Windows (owner, 2026-12-26): works, RAM included, so the PawnIO code moved to `src/backends/PawnIoBus.cpp` in
   R87 is confirmed on real RAM. The test suites do not touch real RAM.
+- On `master` after R88, not in a numbered build yet (CI packages of these commits still call themselves R88; bump the ID before the
+  next package): **Missing a device?** also lists USB devices without HID, graphics cards and (Windows) memory, and names the
+  models OpenRGB lists under an unknown ID; Devices shows a notice about such hardware by itself, with **Check...** and
+  **Hide** (`docs/ANALYSIS_ASSISTANT_PLAN.md`, "Stage 0 as built"). Built and tested; not yet seen by the owner, and
+  not yet tried with a real unknown device. To check: no notice on the owner's PC (none expected, checked against its IDs).
 - New in R88 (since R87), Linux only: hidapi calls are locked against each other; replugged devices and standby are
   noticed. Built and tested in CI, not on hardware.
 - New in R87 (since R86): component names and file names follow one scheme (`docs/HARDWARE_MODULES.md`, "Component
@@ -157,7 +162,7 @@ Other hardware checks (no profile of their own):
 
 - A. More boards, only beyond doubt: the exact board in OpenRGB or SignalRGB, the protocol in both, no save/flash command.
 - B. Compatibility list generated from the profiles (`docs/COMPATIBILITY.md`), to decide.
-- C. Analysis assistant stages 1-3 (`docs/ANALYSIS_ASSISTANT_PLAN.md`): ship USBPcap 1.5.4.0 unchanged; never use
+- C. Analysis assistant stages 1-3 (stage 0 is built and was extended 2026-12-27; `docs/ANALYSIS_ASSISTANT_PLAN.md`): ship USBPcap 1.5.4.0 unchanged; never use
   `ASUSAuraMBHal.Hal` (its controller search writes to SMBus); no trial writes.
 - D. Deferred by the owner: AK35I still frame on the keyboard, charge measurement, letter to AJAZZ; live JRGB; power
   warning; GitLab mirror.
@@ -180,6 +185,7 @@ Other hardware checks (no profile of their own):
   text twice and crash the program), and the program notices replugged HID devices and the end of standby
   (`src/platform/SystemEventsLinux.cpp`, a check every 2 s; a replug also repeats the RAM identity check). Known limit:
   `/dev/hidrawN` numbers change between starts, so a saved device can be reported as found at another USB port.
+  Missing a device? on Linux lists no memory modules and no graphics card names (built 2026-12-27, tested in CI only).
   Not there: service, GPU, AGON, conflict check, WebP import
   (not needed on Linux, owner 2026-12-23). `release.yml` does not build the Linux package.
 

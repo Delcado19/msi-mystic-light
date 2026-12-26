@@ -1,6 +1,7 @@
 # Missing-hardware assistant
 
-Entry: Devices > **Missing a device?** (primary action while no controller is found). Result for the user is a report
+Entry: Devices > **Missing a device?** (primary action while no controller is found), or **Check...** in the notice that
+appears by itself (below). Result for the user is a report
 they send us; we build and test the driver.
 
 ## Status
@@ -8,10 +9,43 @@ they send us; we build and test the driver.
 | Stage | Status |
 |---|---|
 | 0 Check (board/BIOS, HID list, report descriptor of the chosen device, classification, JSON report) | built 2026-12-06 (R76); tests `missingDeviceAssistantReadsOnly`, `reportDescriptor`; owner-confirmed on real devices (2026-12-19) |
+| 0 Check, extension: unasked notice, OpenRGB names for unknown IDs, devices without HID | built 2026-12-27; tests `missingDeviceAssistantReadsOnly`, `device_inventory` (Windows), `linux_system` (Linux), `test_known_hardware.py`; on the owner's PC the USB list equals Windows' own (2026-12-27; the AGON monitor was not connected by USB); the notice was not yet seen on a real unknown device |
 | 1 Tools (USBPcap install with consent) | not built |
 | 2 Recording (static green/red/blue, off, brightness, optional area and music/screen mode) | not built |
 | 3 Report as ZIP, prefilled GitHub issue | not built |
 | 4 Zone test with a finished driver, after explicit consent | not built |
+
+## Stage 0 as built
+
+**What is listed.** The board, every HID device, and from `src/platform/DeviceInventory*.cpp` every USB device (hubs and the
+parts of a composite device are left out), every graphics card and, on Windows, the memory modules.
+
+| System | Source | Not available |
+|---|---|---|
+| Windows | SetupAPI (present devices), SMBIOS table via `GetSystemFirmwareTable`, BIOS registry key | - |
+| Linux | `/sys/bus/usb/devices`, `/sys/bus/pci/devices`, `/sys/class/dmi/id` | memory modules (that table is readable by root only); graphics card names |
+
+These are lists the system already has: no device is opened, nothing is sent, no SMBus access. Never copied: serial numbers,
+instance IDs, device paths, the Windows friendly name (a user can put a personal name there). Reading takes about 7 ms on the
+owner's PC. The report descriptor is still read only for the device the user picks.
+
+**Answers.** Supported, untested profile, Settings opt-in, Windows Dynamic Lighting, and:
+- *OpenRGB lists the same ID as ...*: from `assets/reference/known-hardware.json` (1146 USB IDs, 895 graphics cards by all four PCI
+  IDs), built by `scripts/known_hardware.py`. All names of a shared ID are shown. It is a hint: an ID does not prove the
+  model, and an entry does not mean that we can support the device (live effects, protocol, risk are separate questions).
+- *Not reached*: a graphics card has a profile, but the last scan did not find its lighting (always so on Linux).
+- Graphics cards and memory count as supported only if the last scan found them. Memory has no usable ID, so one supported
+  module makes all of them "supported"; otherwise the answer is unknown.
+
+**Unasked notice.** After every scan (start, **Scan hardware**, hotplug) a line on Devices names all connected hardware that no
+usable profile covers and that either has an untested or opt-in profile or is in the reference list. **Check...** opens the
+assistant with the first one selected, **Hide** silences the named devices for good (setting `devices/hiddenUnknownHardware`; the
+assistant still lists them). The status bar says it when a device newly appears. Other unknown devices (webcam, drive) and memory
+never cause a notice. With the installed service the first scan starts when the service has answered.
+Limit: on Linux only HID devices trigger the automatic rescan; any other USB device appears after the next scan.
+
+**Left out of the reference list:** Realtek RTL9201/9209/9210/9220. These bridge chips sit in many SSD enclosures; OpenRGB asks each
+one whether it has lighting, so the ID alone would produce false notices (seen with the owner's enclosure).
 
 ## Rules (owner 2026-12-03/04)
 
@@ -51,7 +85,7 @@ Mode: Operate. The visitor wants one task done: "make Lighting Studio see my har
 - **Power user:** knows Wireshark, wants to see the raw data, check what is recorded and keep a copy.
   They need the details on demand, not a separate expert mode.
 
-Entry point (one, per Product Principle 4): a **"Missing a device?"** button beside **Scan hardware** in the
+Entry point (built; the notice above the list was added 2026-12-27 as a second way in): a **"Missing a device?"** button beside **Scan hardware** in the
 Devices title row. In the existing empty state ("No compatible controller detected") the same button is the primary action.
 
 #### Outcome and proof
@@ -64,8 +98,8 @@ The report contains only what the user saw listed before saving:
 | Source | How it is read | Vendor-neutral |
 |---|---|---|
 | Board maker and model, BIOS version | Windows SMBIOS/WMI | yes |
-| USB devices: VID/PID, names, HID report descriptor | Windows device APIs; Windows already read the descriptor | yes |
-| Match against known controller families | our own list plus OpenRGB VID/PID lists as reference | yes |
+| USB devices, graphics cards, memory: IDs and names; HID report descriptor | system lists; the system already read the descriptor | yes |
+| Match against known hardware | our profiles, then the OpenRGB list as reference | yes |
 | Windows Dynamic Lighting (HID LampArray) support | Windows API | yes |
 | Capture of the selected device per step | USBPcap, filtered to that device | yes |
 | User answers ("did everything turn green?") | assistant pages | yes |
@@ -107,8 +141,7 @@ never have to open it.
 
 1. Intro page: what the assistant does, about 10 minutes, may need one restart, nothing is sent to your hardware,
    nothing leaves your PC unless you send it. Buttons: Start / Not now.
-2. Pick the missing hardware: list of USB devices that are lighting candidates, plus "My motherboard lighting".
-   Device names come from Windows; known families are labelled.
+2. Pick the missing hardware (built, see "Stage 0 as built").
 3. Shortcuts that end the assistant early:
    - device has a profile under Untested hardware → offer to open that dialog;
    - device speaks Windows Dynamic Lighting → say it can be supported without a capture, add it to the report;

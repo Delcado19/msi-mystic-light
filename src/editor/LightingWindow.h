@@ -91,6 +91,8 @@ public:
     // descriptor reader; the editor itself never opens HID devices. optInProfiles: profiles that load only after
     // a Settings opt-in (AJAZZ AK35I V4), so the assistant can point there instead of saying "unknown".
     std::function<HardwareSurvey()> hardwareSurvey;
+    // The same without HID interfaces, for the notice after every scan: only system lists, no HID device is asked for its name.
+    std::function<HardwareSurvey()> hardwareInventory;
     std::function<QByteArray(const QString& path)> readReportDescriptor;
     QVector<DeviceProfile> optInProfiles;
     // Whether Devices shows a device of this profile: untested ones only after opt-in or project use.
@@ -117,7 +119,11 @@ private:
     void scanHeaders();
     // Scan results the editor may show: drops untested devices the user has not enabled (owner 2026-12-03).
     QVector<ProfileCandidate> detectable(QVector<ProfileCandidate> candidates) const;
-    void openMissingDeviceAssistant();
+    void openMissingDeviceAssistant(const QString& preselect = {});
+    // Shows or hides the Devices notice about hardware without a usable profile; true when it names something new.
+    bool updateUnknownHardware();
+    QSet<QString> discoveredProfiles() const;
+    QStringList unknownHardware_; // SurveyDevice::key() of the devices the notice names
     void refreshHeader();
     QString offlineProfile_;
     void addHeaderComponents(const QString& preselect = {});

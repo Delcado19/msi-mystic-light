@@ -108,6 +108,11 @@ The command regenerates reference JSON/CSV files, not the handwritten plan or
 installed-vendor snapshot. Vendor metadata was gathered from the owner-provided
 installation roots, using SteelSeries apps/engine/deviceSpecifications files,
 Roccat data/*/*.dll and Razer/G-Menu app.asar files, without decoding or execution.
+`python scripts/known_hardware.py` then rebuilds `assets/reference/known-hardware.json`, the only part of this inventory that ships
+with the program: IDs and model names for **Missing a device?** (`../ANALYSIS_ASSISTANT_PLAN.md`). It takes the USB IDs from
+`openrgb-registrations.csv` and resolves the graphics cards (registered there by constant name) with `pci_ids.h` of the same
+pinned OpenRGB commit; 912 of 913 resolve, `MSI GeForce RTX 5070 Ti VANGUARD SOC` has no constant there. The docs test
+fails when the CSV and the shipped list differ. SignalRGB data is not in it.
 Hashes in manufacturer-sources.json bind those observations to installed bytes.
 
 The remaining module count cannot yet be deduplicated reliably. Start with P0,

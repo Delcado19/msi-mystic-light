@@ -153,7 +153,7 @@ if(FXC_EXECUTABLE)
 endif()
 qt_add_shaders(lighting_editor lighting_shaders PREFIX "/shaders" BASE "assets/shaders" GLSL "150,310 es" HLSL 50 MSL 12 ${SHADER_PRECOMPILE}
     FILES assets/shaders/effect.vert assets/shaders/effect.frag assets/shaders/led.vert assets/shaders/led.frag assets/shaders/light.vert assets/shaders/light.frag)
-qt_add_resources(HARDWARE_RESOURCES assets/hardware/hardware.qrc assets/branding/branding.qrc assets/icons/icons.qrc)
+qt_add_resources(HARDWARE_RESOURCES assets/hardware/hardware.qrc assets/branding/branding.qrc assets/icons/icons.qrc assets/reference/reference.qrc)
 target_sources(lighting_editor PRIVATE ${HARDWARE_RESOURCES})
 
 add_library(lighting_output src/output/OutputSession.cpp src/output/OutputScheduler.cpp)
@@ -189,9 +189,10 @@ set_target_properties(msi_mystic_light PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CM
 target_link_libraries(msi_mystic_light PRIVATE Qt6::Widgets lighting_modules msi_hid lighting_startup lighting_editor lighting_output_ui lighting_service)
 add_dependencies(msi_mystic_light msi_gen1_module peripherals_module auxiliary_module asrock_polychrome_module hp_omen_module gigabyte_fusion2_module msi_mystic185_module asus_aura_usb_module)
 if(WIN32)
-    target_sources(msi_mystic_light PRIVATE src/platform/SystemEventsWindows.cpp)
+    target_sources(msi_mystic_light PRIVATE src/platform/SystemEventsWindows.cpp src/platform/DeviceInventoryWindows.cpp)
+    target_link_libraries(msi_mystic_light PRIVATE setupapi) # DeviceInventoryWindows.cpp
 else()
-    target_sources(msi_mystic_light PRIVATE src/platform/SystemEventsLinux.cpp)
+    target_sources(msi_mystic_light PRIVATE src/platform/SystemEventsLinux.cpp src/platform/DeviceInventoryLinux.cpp)
 endif()
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     # scripts/package_linux.py puts Qt into lib/ beside the program. DT_RPATH instead of the default RUNPATH, because only
