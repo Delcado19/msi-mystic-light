@@ -5,7 +5,7 @@ commit "docs: CONTINUE.md rewritten" of 2026-12-07).
 
 ## State
 
-- Branch: `master` only (owner rule 2026-12-04: no feature branches or worktrees). Current build ID `GS-06-R88` (2026-12-26), packages
+- Branch: `master` only (owner rule 2026-12-04: no feature branches or worktrees). Current build ID `GS-06-R89` (2026-12-27), packages
   for Windows and Linux from the CI run of its commit. The last locally built package is R86 (2026-12-20).
 - CI (`.github/workflows/ci.yml`) builds and tests both systems on every push and offers both packages as artifacts.
 - R85 and R86 ship the board support of 2026-12-19 for the first time (455 Gigabyte profiles, `msi.mystic185`,
@@ -15,8 +15,7 @@ commit "docs: CONTINUE.md rewritten" of 2026-12-07).
   --runtime build/r36/Release --archive <Downloads zip> --folder LightingStudio-rNN --no-checksum`.
 - R88 on Windows (owner, 2026-12-26): works, RAM included, so the PawnIO code moved to `src/backends/PawnIoBus.cpp` in
   R87 is confirmed on real RAM. The test suites do not touch real RAM.
-- On `master` after R88, not in a numbered build yet (CI packages of these commits still call themselves R88; bump the ID before the
-  next package): **Missing a device?** also lists USB devices without HID, graphics cards and (Windows) memory, and names the
+- New in R89 (since R88): **Missing a device?** also lists USB devices without HID, graphics cards and (Windows) memory, and names the
   models OpenRGB lists under an unknown ID; Devices shows a notice about such hardware by itself, with **Check...** and
   **Hide** (`docs/ANALYSIS_ASSISTANT_PLAN.md`, "Stage 0 as built"). Built and tested; not yet seen by the owner, and
   not yet tried with a real unknown device. To check: no notice on the owner's PC (none expected, checked against its IDs).
@@ -203,6 +202,7 @@ Other hardware checks (no profile of their own):
 
 | Build | Content |
 |---|---|
+| R89 | Notice about connected lighting hardware without a usable profile; **Missing a device?** names OpenRGB models for unknown IDs and lists USB devices without HID, graphics cards and (Windows) memory |
 | R88 | Linux: hidapi calls locked, replug and standby noticed, no `hidapi-libusb` fallback; Windows: no functional change intended |
 | R87 | One naming scheme for shipped parts; Linux: first package after the owner's hardware test (menu bar in the window, no empty conflict dialog, RAM over i2c-dev); shorter RAM hint on Windows |
 | R86 | Component Editor: SHAPE arranges only the selected LEDs when two or more are selected |
